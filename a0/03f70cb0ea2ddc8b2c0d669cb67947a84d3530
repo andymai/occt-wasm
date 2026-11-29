@@ -1,0 +1,87 @@
+crate/README.md
+  s_7d43a91b74d3e6::t_a1bf7c75209c68 64
+crate/src/types.rs
+  s_7d43a91b74d3e6::t_c721f0f673df81 58,77,91,104-115,118,375,393
+  s_7d43a91b74d3e6::t_a1bf7c75209c68 70-71,99-100,321-324
+  s_7d43a91b74d3e6::t_d5af02067ea6f6 325
+facade/include/occt_kernel.h
+  s_7d43a91b74d3e6::t_f99382ec98f297 227-228,251,834-835,841-842
+  s_7d43a91b74d3e6::t_4fb85e622ec3e7 134,140,163,166,245-247,838-839
+  s_7d43a91b74d3e6::t_e8789ef80962d1 225-226
+crate/tests/integration.rs
+  s_7d43a91b74d3e6::t_4fb85e622ec3e7 361-394
+  s_7d43a91b74d3e6::t_cabfddde3f6fb1 329-335,337-339,341-360
+  s_7d43a91b74d3e6::t_37923381b49442 336,340
+crate/src/kernel_generated.rs
+  s_7d43a91b74d3e6::t_37923381b49442 8-9,3268,3295
+ts/src/index.ts
+  s_7d43a91b74d3e6::t_f99382ec98f297 1591,1603-1604
+ts/src/types.ts
+  s_7d43a91b74d3e6::t_a1bf7c75209c68 25-27,642-643
+README.md
+  s_7d43a91b74d3e6::t_a1bf7c75209c68 412-413
+test/indexed-mesh-groups.test.ts
+  s_7d43a91b74d3e6::t_a1bf7c75209c68 145,149
+xtask/src/codegen/config.rs
+  s_7d43a91b74d3e6::t_c721f0f673df81 3060,6537-6539,6553-6556
+  s_7d43a91b74d3e6::t_e8789ef80962d1 2814,2835,2857,3018,3044-3045
+  s_7d43a91b74d3e6::t_a1bf7c75209c68 3046-3050
+  s_7d43a91b74d3e6::t_4cb5e4c66a8341 3070
+  s_7d43a91b74d3e6::t_f99382ec98f297 3016,3042,6474-6475
+  s_7d43a91b74d3e6::t_0e7ba928325b1d 3043
+xtask/src/codegen/rust_emitter.rs
+  s_7d43a91b74d3e6::t_c721f0f673df81 62,296,516,531-536,604
+ts/src/worker.ts
+  s_7d43a91b74d3e6::t_c721f0f673df81 19,103-104
+xtask/src/codegen/types.rs
+  s_7d43a91b74d3e6::t_c721f0f673df81 152-154
+facade/src/kernel.cpp
+  s_7d43a91b74d3e6::t_a1bf7c75209c68 1514-1515,1519-1522,1526-1530
+  s_7d43a91b74d3e6::t_f99382ec98f297 1651,1807
+  s_7d43a91b74d3e6::t_4fb85e622ec3e7 1524-1525
+  s_7d43a91b74d3e6::t_ea6483e1f57e48 1592-1596,1599-1605,1609-1611,1613,1617-1618
+  s_7d43a91b74d3e6::t_e8789ef80962d1 1475-1476,1479-1488
+  s_7d43a91b74d3e6::t_6bebe7c51547cd 1477-1478
+xtask/src/codegen/wasi_emitter.rs
+  s_7d43a91b74d3e6::t_cabfddde3f6fb1 129,161,259
+  s_7d43a91b74d3e6::t_5b4e4c498f615e 175-188
+  s_7d43a91b74d3e6::t_2a3c4a025bddad 278,280,282
+crate/src/kernel.rs
+  s_7d43a91b74d3e6::t_551192fd4c0914 620-623
+  s_7d43a91b74d3e6::t_cabfddde3f6fb1 937-948
+  s_7d43a91b74d3e6::t_37923381b49442 15-16
+  s_0eaada1aff8e6a::t_66d67f79d02049 14,624-625,949-950
+test/indexed-ancestors.test.ts
+  s_7d43a91b74d3e6::t_f99382ec98f297 88
+  s_7d43a91b74d3e6::t_a1bf7c75209c68 151,156
+xtask/src/codegen/emitter.rs
+  s_7d43a91b74d3e6::t_c721f0f673df81 230
+test/sub-shapes-indexed.test.ts
+  s_7d43a91b74d3e6::t_f99382ec98f297 94-95,97-98,125,189
+facade/generated/kernel.cpp
+  s_7d43a91b74d3e6::t_0e5d8c08fcec90 3592,3606,3615,3736,3753-3759,3775,6151-6152,6214-6216,6230-6233
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a003f70cb0ea2ddc8b2c0d669cb67947a84d3530",
+  "prompts": {},
+  "sessions": {
+    "s_0eaada1aff8e6a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "18064946-4471-43f0-a5e5-f15b03b56205",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    },
+    "s_7d43a91b74d3e6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "39450fac-7068-42f6-be11-91f5dd78cc33",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
