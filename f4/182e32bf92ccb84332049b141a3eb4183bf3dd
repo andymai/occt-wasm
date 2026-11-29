@@ -1,0 +1,53 @@
+crate/src/kernel.rs
+  s_7d43a91b74d3e6::t_f9bc640f222178 81-82,99-100,359-360,375-376,645-650,657,696-699,704
+crate/src/kernel_generated.rs
+  s_7d43a91b74d3e6::t_2b8ff2ceeeaa91 220-221,504-506,3238-3297
+crate/src/types.rs
+  s_7d43a91b74d3e6::t_7005fac8890c5e 67-70,93-97
+crate/tests/integration.rs
+  s_7d43a91b74d3e6::t_0a5b216df7e0bb 259-329
+facade/generated/bindings.cpp
+  s_7d43a91b74d3e6::t_24c57d1f2675a1 35-37,63,65-66,275-276,424-426
+facade/generated/kernel.cpp
+  s_7d43a91b74d3e6::t_0c273f2c9cd1f3 1086-1087,1093,1141-1145,1192,1321-1322,1358-1361,1833,3603-3604,3628-3629,3648-3649,3768-3822,5543,6011,6019,6197,6213-6216,6261,6273-6275,6295-6297,6407-6422
+facade/include/occt_kernel.h
+  s_7d43a91b74d3e6::t_51cb642c36ed4f 3,21,135,141,152,164,167,175,201-205,230-264,385,565-568,836-842,844,847-855
+facade/src/kernel.cpp
+  s_7d43a91b74d3e6::t_b335a98b915cd8 1431,1436-1439,1446,1469-1535,1548,1586-1607,1640-1646,1688-1690,1695-1696,1797-1799,1849,1853-1855,1859,1869-1872
+test/indexed-ancestors.test.ts
+  s_7d43a91b74d3e6::t_585c6fca7acd77 1-169
+test/indexed-mesh-groups.test.ts
+  s_7d43a91b74d3e6::t_df7c1aa28c2bf4 1-187
+test/sub-shapes-indexed.test.ts
+  s_7d43a91b74d3e6::t_72477aa9ab55b8 1-239
+ts/src/index.ts
+  s_7d43a91b74d3e6::t_5ce2a7a8cd66a1 43,123,1580-1633,1677-1683,3262-3267
+ts/src/raw-types.ts
+  s_7d43a91b74d3e6::t_bd46f62ace3c25 51,56,75,78,205-206,369-370
+ts/src/types.ts
+  s_7d43a91b74d3e6::t_176638de205bfb 22-27,620-630,637-643,652-654,657-659
+xtask/src/codegen/config.rs
+  s_7d43a91b74d3e6::t_b18d60451e49e4 489,2824-2825,2856-2857,2889-2890,3039-3122,5630,6306,6323,6530,6546-6549,6594,6606-6608,6628-6630,6771-6790
+xtask/src/codegen/emitter.rs
+  s_7d43a91b74d3e6::t_ec52e9c32cf368 1442-1443,1449,1497-1501,1548,1696-1697,1739-1742,2072-2080,2122-2125,2132-2136
+xtask/src/codegen/types.rs
+  s_7d43a91b74d3e6::t_5e9611c50b9a2a 219-220,222
+xtask/src/codegen/wasi_emitter.rs
+  s_7d43a91b74d3e6::t_cad464c1f36528 550-557,614-621
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f4182e32bf92ccb84332049b141a3eb4183bf3dd",
+  "prompts": {},
+  "sessions": {
+    "s_7d43a91b74d3e6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "39450fac-7068-42f6-be11-91f5dd78cc33",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
