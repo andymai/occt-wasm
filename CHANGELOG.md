@@ -1,5 +1,17 @@
 # Changelog
 
+## [5.19.0](https://github.com/andymai/occt-wasm/compare/v5.18.6...v5.19.0) (2026-11-30)
+
+
+### Features
+
+* **facade:** name a part's sub-shapes by position within a shape ([#525](https://github.com/andymai/occt-wasm/issues/525)) ([608ff8b](https://github.com/andymai/occt-wasm/commit/608ff8b02be1a740f8c4b192f845322cc75818ef))
+
+
+### Bug Fixes
+
+* **crate:** keep the mesh buffers sound after a failed mesh call ([#532](https://github.com/andymai/occt-wasm/issues/532)) ([315a5e4](https://github.com/andymai/occt-wasm/commit/315a5e47731e24bdaa4347a849cc1244d1fea624))
+
 ## [5.18.6](https://github.com/andymai/occt-wasm/compare/v5.18.5...v5.18.6) (2026-11-25)
 
 
