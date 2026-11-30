@@ -1513,7 +1513,8 @@ const TopologyIndex::Ancestors& TopologyIndex::ancestors(TopAbs_ShapeEnum sub,
         for (int k = 1; k <= own.Extent(); k++) {
             const int at = subs.FindIndex(own.FindKey(k)) - 1;
             if (at < 0) {
-                throw std::runtime_error("a sub-shape's holder holds a sub-shape its shape does not");
+                throw std::runtime_error(
+                    "a sub-shape's holder holds a sub-shape its shape does not");
             }
             heldBy.emplace_back(at, a - 1);
             counts[static_cast<size_t>(at)]++;
