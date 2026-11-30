@@ -6563,7 +6563,9 @@ result.edgeGroups =
 result.edgeGroupsIndexedCount = numEdges;
 result.edgeGroupsIndexed =
     static_cast<int32_t*>(std::malloc(result.edgeGroupsIndexedCount * sizeof(int32_t)));
-if (!result.points && result.pointCount > 0) {
+if ((!result.points && result.pointCount > 0) ||
+    (!result.edgeGroups && result.edgeGroupCount > 0) ||
+    (!result.edgeGroupsIndexed && result.edgeGroupsIndexedCount > 0)) {
     throw std::runtime_error(\"wireframe: allocation failed\");
 }
 
@@ -6577,14 +6579,10 @@ for (const auto& es : edgeSamples) {
         result.points[offset + 2] = static_cast<float>(p.Z());
         offset += 3;
     }
-    if (result.edgeGroups) {
-        result.edgeGroups[edgeIdx * 3] = edgeStart;
-        result.edgeGroups[edgeIdx * 3 + 1] = offset - edgeStart;
-        result.edgeGroups[edgeIdx * 3 + 2] = es.hash;
-    }
-    if (result.edgeGroupsIndexed) {
-        result.edgeGroupsIndexed[edgeIdx] = es.position;
-    }
+    result.edgeGroups[edgeIdx * 3] = edgeStart;
+    result.edgeGroups[edgeIdx * 3 + 1] = offset - edgeStart;
+    result.edgeGroups[edgeIdx * 3 + 2] = es.hash;
+    result.edgeGroupsIndexed[edgeIdx] = es.position;
     edgeIdx++;
 }
 
