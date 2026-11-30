@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.21.0](https://github.com/andymai/occt-wasm/compare/v5.20.0...v5.21.0) (2026-11-30)
+
+
+### Features
+
+* **facade:** add a crate type and worker methods for the position queries ([#538](https://github.com/andymai/occt-wasm/issues/538)) ([ab436d5](https://github.com/andymai/occt-wasm/commit/ab436d59b7915625467c746884bb2ad81459dbf2))
+
 ## [5.20.0](https://github.com/andymai/occt-wasm/compare/v5.19.0...v5.20.0) (2026-11-30)
 
 
