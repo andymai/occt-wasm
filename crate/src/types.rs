@@ -55,6 +55,7 @@ pub struct BoundingBox {
 
 /// Triangle mesh data from tessellation.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct Mesh {
     /// Vertex positions, xyz interleaved. Length = `vertex_count * 3`.
     pub positions: Vec<f32>,
@@ -72,6 +73,7 @@ pub struct Mesh {
 
 /// Batched mesh data for multiple shapes.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct MeshBatch {
     /// Concatenated vertex positions.
     pub positions: Vec<f32>,
@@ -85,6 +87,7 @@ pub struct MeshBatch {
 
 /// Wireframe edge data.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct EdgeData {
     /// Edge points, xyz interleaved.
     pub points: Vec<f32>,
@@ -99,6 +102,7 @@ pub struct EdgeData {
 
 /// NURBS/BSpline curve data.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct NurbsCurveData {
     /// Polynomial degree.
     pub degree: i32,
@@ -350,6 +354,7 @@ impl EvolutionData {
 
 /// Hidden line removal projection result.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct ProjectionData {
     /// Visible outline edges.
     pub visible_outline: ShapeHandle,
@@ -367,6 +372,7 @@ pub struct ProjectionData {
 
 /// XCAF document label information.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct LabelInfo {
     /// Label ID within the document.
     pub label_id: i32,
