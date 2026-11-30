@@ -1,5 +1,19 @@
 # Changelog
 
+## [8.0.0](https://github.com/andymai/occt-wasm/compare/crate-v7.4.0...crate-v8.0.0) (2026-11-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* **crate:** Mesh, MeshBatch, EdgeData, NurbsCurveData, ProjectionData and LabelInfo are #[non_exhaustive]. Code outside the crate cannot build one with a struct literal, and each pattern needs `..`. Mesh and EdgeData also have a new field for group positions.
+
+### Features
+
+* **crate:** mark returned data structs #[non_exhaustive] ([#537](https://github.com/andymai/occt-wasm/issues/537)) ([d4dcf7a](https://github.com/andymai/occt-wasm/commit/d4dcf7a1159e06adc58e6b279f48d642edadb190))
+* **facade:** add a crate type and worker methods for the position queries ([#538](https://github.com/andymai/occt-wasm/issues/538)) ([ab436d5](https://github.com/andymai/occt-wasm/commit/ab436d59b7915625467c746884bb2ad81459dbf2))
+* **facade:** name mesh and wireframe groups by position ([#533](https://github.com/andymai/occt-wasm/issues/533)) ([36c0ad8](https://github.com/andymai/occt-wasm/commit/36c0ad84eb52850d066a716876086b5f4b16672d))
+* **facade:** name which sub-shapes hold each sub-shape, by position ([#536](https://github.com/andymai/occt-wasm/issues/536)) ([7cd7ffb](https://github.com/andymai/occt-wasm/commit/7cd7ffb27d2669a596784533532f142782a106a6))
+
 ## [7.4.0](https://github.com/andymai/occt-wasm/compare/crate-v7.3.6...crate-v7.4.0) (2026-11-30)
 
 
