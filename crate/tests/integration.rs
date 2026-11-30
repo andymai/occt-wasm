@@ -257,6 +257,41 @@ fn tessellate_box() {
 }
 
 #[test]
+fn a_failed_mesh_call_leaves_the_result_buffers_sound() {
+    let Some(mut kernel) = try_kernel() else {
+        return;
+    };
+    let shape = kernel.make_sphere(10.0).unwrap();
+    let released = kernel.make_box(1.0, 1.0, 1.0).unwrap();
+    kernel.release(released).unwrap();
+
+    // Each round reads, fails, and allocates again: a buffer freed twice shows up
+    // as a trap or as one block handed to two results.
+    for _ in 0..4 {
+        let mesh = kernel.mesh_shape(shape, 0.1, 0.5).unwrap();
+        assert!(kernel.mesh_shape(released, 0.1, 0.5).is_err());
+        assert_eq!(
+            kernel.mesh_shape(shape, 0.1, 0.5).unwrap().positions,
+            mesh.positions
+        );
+
+        let edges = kernel.wireframe(shape, 0.1, 0).unwrap();
+        assert!(kernel.wireframe(released, 0.1, 0).is_err());
+        assert_eq!(
+            kernel.wireframe(shape, 0.1, 0).unwrap().points,
+            edges.points
+        );
+
+        let batch = kernel.mesh_batch(&[shape], 0.1, 0.5).unwrap();
+        assert!(kernel.mesh_batch(&[released], 0.1, 0.5).is_err());
+        assert_eq!(
+            kernel.mesh_batch(&[shape], 0.1, 0.5).unwrap().positions,
+            batch.positions
+        );
+    }
+}
+
+#[test]
 fn step_roundtrip() {
     let Some(mut kernel) = try_kernel() else {
         return;

@@ -233,7 +233,9 @@ class TopologyIndex {
 
     /// The shape's sub-shapes of `kind`, in position order.
     const Map& of(TopAbs_ShapeEnum kind);
-    int count(TopAbs_ShapeEnum kind) { return of(kind).Extent(); }
+    int count(TopAbs_ShapeEnum kind) {
+        return of(kind).Extent();
+    }
     /// `s`'s position among the shape's sub-shapes of its kind, or -1 where the shape
     /// does not hold it.
     int positionOf(const TopoDS_Shape& s);

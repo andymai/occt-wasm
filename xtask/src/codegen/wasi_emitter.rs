@@ -170,6 +170,20 @@ const fn error_sentinel(rt: ReturnType) -> &'static str {
     }
 }
 
+/// Replaces a result buffer that has a deleted `operator=`. The kernel call comes
+/// first: if it threw after the destructor ran, the next call would free the old
+/// pointers again.
+fn emit_replace_buffer(buf: &mut String, spec: &MethodSpec, args: &str, global: &str, ty: &str) {
+    let _ = writeln!(
+        buf,
+        "        {ty} fresh(g_kernel->{name}({args}));",
+        name = spec.name
+    );
+    let _ = writeln!(buf, "        {global}.~{ty}();");
+    let _ = writeln!(buf, "        new (&{global}) {ty}(fresh);");
+    let _ = writeln!(buf, "        return 0;");
+}
+
 /// Generate the body of a WASI export wrapper for one method.
 #[allow(clippy::too_many_lines)]
 fn emit_wasi_method(buf: &mut String, spec: &MethodSpec) {
@@ -259,34 +273,11 @@ fn emit_wasi_method(buf: &mut String, spec: &MethodSpec) {
             );
             let _ = writeln!(buf, "        return 0;");
         }
-        ReturnType::MeshData => {
-            // MeshData has deleted operator=, use destroy + placement new
-            let _ = writeln!(buf, "        g_mesh_buf.~MeshData();");
-            let _ = writeln!(
-                buf,
-                "        new (&g_mesh_buf) MeshData(g_kernel->{name}({args}));",
-                name = spec.name
-            );
-            let _ = writeln!(buf, "        return 0;");
-        }
+        ReturnType::MeshData => emit_replace_buffer(buf, spec, &args, "g_mesh_buf", "MeshData"),
         ReturnType::MeshBatchData => {
-            let _ = writeln!(buf, "        g_mesh_batch_buf.~MeshBatchData();");
-            let _ = writeln!(
-                buf,
-                "        new (&g_mesh_batch_buf) MeshBatchData(g_kernel->{name}({args}));",
-                name = spec.name
-            );
-            let _ = writeln!(buf, "        return 0;");
+            emit_replace_buffer(buf, spec, &args, "g_mesh_batch_buf", "MeshBatchData");
         }
-        ReturnType::EdgeData => {
-            let _ = writeln!(buf, "        g_edge_buf.~EdgeData();");
-            let _ = writeln!(
-                buf,
-                "        new (&g_edge_buf) EdgeData(g_kernel->{name}({args}));",
-                name = spec.name
-            );
-            let _ = writeln!(buf, "        return 0;");
-        }
+        ReturnType::EdgeData => emit_replace_buffer(buf, spec, &args, "g_edge_buf", "EdgeData"),
         ReturnType::NurbsCurveData => {
             let _ = writeln!(
                 buf,
