@@ -1472,6 +1472,20 @@ uint32_t MeshData::getFaceGroupsIndexedPtr() const {
 
 // --- TopologyIndex implementation ---
 
+TopAbs_ShapeEnum parseShapeType(const std::string& name) {
+    static const std::pair<const char*, TopAbs_ShapeEnum> kKinds[] = {
+        {"vertex", TopAbs_VERTEX},       {"edge", TopAbs_EDGE},         {"wire", TopAbs_WIRE},
+        {"face", TopAbs_FACE},           {"shell", TopAbs_SHELL},       {"solid", TopAbs_SOLID},
+        {"compsolid", TopAbs_COMPSOLID}, {"compound", TopAbs_COMPOUND},
+    };
+    for (const auto& [key, kind] : kKinds) {
+        if (name == key) {
+            return kind;
+        }
+    }
+    throw std::runtime_error("Unknown shape type: " + name);
+}
+
 const TopologyIndex::Map& TopologyIndex::of(TopAbs_ShapeEnum kind) {
     std::unique_ptr<Map>& held = maps_[static_cast<size_t>(kind)];
     if (!held) {
@@ -1497,22 +1511,24 @@ const TopologyIndex::Ancestors& TopologyIndex::ancestors(TopAbs_ShapeEnum sub,
     }
     const Map& subs = of(sub);
     const Map& holders = of(ancestor);
-    // A holder's own map lists each of its sub-shapes once (a seam edge too), so a
-    // holder is named once per sub-shape it holds. Holders are walked in position
+    // An explorer visits a sub-shape once per occurrence (a seam edge twice in its face),
+    // so each remembers the last holder that named it. Holders are walked in position
     // order, so each sub-shape's holders come out ascending.
     std::vector<std::pair<int, int>> heldBy;
     std::vector<int> counts(static_cast<size_t>(subs.Extent()), 0);
-    for (int a = 1; a <= holders.Extent(); a++) {
-        Map own;
-        TopExp::MapShapes(holders.FindKey(a), sub, own);
-        for (int k = 1; k <= own.Extent(); k++) {
-            const int at = subs.FindIndex(own.FindKey(k)) - 1;
+    std::vector<int> lastHolder(static_cast<size_t>(subs.Extent()), -1);
+    for (int a = 0; a < holders.Extent(); a++) {
+        for (TopExp_Explorer ex(holders.FindKey(a + 1), sub); ex.More(); ex.Next()) {
+            const int at = subs.FindIndex(ex.Current()) - 1;
             if (at < 0) {
                 throw std::runtime_error(
                     "a sub-shape's holder holds a sub-shape its shape does not");
             }
-            heldBy.emplace_back(at, a - 1);
-            counts[static_cast<size_t>(at)]++;
+            if (lastHolder[static_cast<size_t>(at)] != a) {
+                lastHolder[static_cast<size_t>(at)] = a;
+                heldBy.emplace_back(at, a);
+                counts[static_cast<size_t>(at)]++;
+            }
         }
     }
     auto built = std::make_unique<Ancestors>();
@@ -1525,7 +1541,6 @@ const TopologyIndex::Ancestors& TopologyIndex::ancestors(TopAbs_ShapeEnum sub,
     for (const auto& [at, a] : heldBy) {
         built->values[static_cast<size_t>(next[static_cast<size_t>(at)]++)] = a;
     }
-    // Kept only once it is whole, as a kind's map is.
     return *ancestors_.emplace(key, std::move(built)).first->second;
 }
 
@@ -1574,33 +1589,33 @@ std::vector<uint32_t> OcctKernel::BatchScope::take() {
     return taken;
 }
 
-const TopoDS_Shape& OcctKernel::get(uint32_t id) const {
-    auto it = arena_.find(id);
-    if (it == arena_.end()) {
+namespace {
+
+template <class Arena> auto& arenaEntry(Arena& arena, uint32_t id) {
+    auto it = arena.find(id);
+    if (it == arena.end()) {
         throw std::runtime_error("Invalid shape ID: " + std::to_string(id));
     }
-    return it->second.shape;
+    return it->second;
+}
+
+} // namespace
+
+const TopoDS_Shape& OcctKernel::get(uint32_t id) const {
+    return arenaEntry(arena_, id).shape;
 }
 
 TopologyIndex& OcctKernel::keptTopology(uint32_t id) {
-    auto it = arena_.find(id);
-    if (it == arena_.end()) {
-        throw std::runtime_error("Invalid shape ID: " + std::to_string(id));
+    auto& entry = arenaEntry(arena_, id);
+    if (!entry.topology) {
+        entry.topology = std::make_unique<TopologyIndex>(entry.shape);
     }
-    // Held through a unique_ptr, so the reference survives the arena growing.
-    std::unique_ptr<TopologyIndex>& index = it->second.topology;
-    if (!index) {
-        index = std::make_unique<TopologyIndex>(it->second.shape);
-    }
-    return *index;
+    return *entry.topology;
 }
 
 TopologyIndex& OcctKernel::topologyFor(uint32_t id, TopologyIndex& scratch) {
-    auto it = arena_.find(id);
-    if (it == arena_.end()) {
-        throw std::runtime_error("Invalid shape ID: " + std::to_string(id));
-    }
-    return it->second.topology ? *it->second.topology : scratch;
+    const auto& kept = arenaEntry(arena_, id).topology;
+    return kept ? *kept : scratch;
 }
 
 // A profile face whose normal opposes the sweep direction yields an inside-out
@@ -1633,8 +1648,7 @@ TopoDS_Shape OcctKernel::normalizeSolidOrientation(const TopoDS_Shape& shape) {
 }
 
 // Shared mesh builder for tessellate() and tessellateRelative(). `relative`
-// selects per-edge size-relative deflection vs. absolute. Each face group is
-// named twice: by its face's hash, and by its face's position in the shape.
+// selects per-edge size-relative deflection vs. absolute.
 MeshData OcctKernel::buildMeshData(uint32_t id, double linearDeflection, double angularDeflection,
                                    bool relative) {
     const TopoDS_Shape& shape = get(id);
@@ -1790,8 +1804,7 @@ MeshData OcctKernel::buildMeshData(uint32_t id, double linearDeflection, double 
         result.faceGroups[faceGroupIdx + 0] = faceTriStart;
         result.faceGroups[faceGroupIdx + 1] = nbTri * 3;
         result.faceGroups[faceGroupIdx + 2] = faceHash;
-        // The explorer visits a face once per parent; its position is its one place
-        // in the shape, so a face visited twice names one position both times.
+        // A face under two parents gets one group for each visit, both with the same position.
         result.faceGroupsIndexed[faceGroupIdx / 3] = index.positionOf(face);
         faceGroupIdx += 3;
 

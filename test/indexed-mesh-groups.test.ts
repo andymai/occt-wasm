@@ -142,9 +142,11 @@ describe("faceGroupsIndexed", () => {
         const shape = plate();
         const before = raw.topologyIndexCount();
         const fresh = Array.from(kernel.meshShape(shape).faceGroupsIndexed!);
+        const freshEdges = Array.from(kernel.wireframe(shape).edgeGroupsIndexed);
         expect(raw.topologyIndexCount()).toBe(before);
         kernel.subShapesIndexed(shape, shape, "face");
         expect(Array.from(kernel.meshShape(shape).faceGroupsIndexed!)).toEqual(fresh);
+        expect(Array.from(kernel.wireframe(shape).edgeGroupsIndexed)).toEqual(freshEdges);
         expect(raw.topologyIndexCount()).toBe(before + 1);
     });
 });

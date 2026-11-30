@@ -59,6 +59,7 @@ const fn rust_return_type(rt: ReturnType) -> &'static str {
         ReturnType::VectorShapeIds => "OcctResult<Vec<ShapeHandle>>",
         ReturnType::VectorDouble => "OcctResult<Vec<f64>>",
         ReturnType::VectorInt => "OcctResult<Vec<i32>>",
+        ReturnType::Ancestors => "OcctResult<IndexedAncestors>",
         ReturnType::BBoxData => "OcctResult<BoundingBox>",
         ReturnType::MeshData => "OcctResult<Mesh>",
         ReturnType::MeshBatchData => "OcctResult<MeshBatch>",
@@ -292,6 +293,7 @@ fn wasm_typed_func_type(spec: &MethodSpec) -> String {
         | ReturnType::VectorShapeIds
         | ReturnType::VectorDouble
         | ReturnType::VectorInt
+        | ReturnType::Ancestors
         | ReturnType::BBoxData
         | ReturnType::NurbsCurveData
         | ReturnType::CurveData
@@ -511,7 +513,7 @@ fn emit_rust_method(buf: &mut String, spec: &MethodSpec) {
             let _ = writeln!(buf, "        }}");
             let _ = writeln!(buf, "        self.read_vec_f64_result()");
         }
-        ReturnType::VectorInt => {
+        ReturnType::VectorInt | ReturnType::Ancestors => {
             let _ = writeln!(
                 buf,
                 "        let len = self.{fn_field}.call(&mut self.store, {call_tuple}){call_suffix};"
@@ -526,7 +528,12 @@ fn emit_rust_method(buf: &mut String, spec: &MethodSpec) {
                 "            return Err(self.read_last_error(\"{snake_name}\"));"
             );
             let _ = writeln!(buf, "        }}");
-            let _ = writeln!(buf, "        self.read_vec_i32_result()");
+            let reader = if spec.return_type == ReturnType::Ancestors {
+                "read_ancestors_result"
+            } else {
+                "read_vec_i32_result"
+            };
+            let _ = writeln!(buf, "        self.{reader}()");
         }
         ReturnType::BBoxData => emit_struct_result(buf, "self.read_bbox_result()"),
         ReturnType::MeshData => emit_struct_result(buf, "self.read_mesh_result()"),
@@ -594,7 +601,7 @@ pub fn emit_rust_host(methods: &[&MethodSpec]) -> String {
     let _ = writeln!(buf, "use crate::types::{{");
     let _ = writeln!(
         buf,
-        "    BoundingBox, CurveData, EdgeData, EvolutionData, LabelInfo, Mesh, MeshBatch,"
+        "    BoundingBox, CurveData, EdgeData, EvolutionData, IndexedAncestors, LabelInfo, Mesh, MeshBatch,"
     );
     let _ = writeln!(
         buf,

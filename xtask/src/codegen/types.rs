@@ -149,6 +149,9 @@ pub enum ReturnType {
     Int,
     /// `std::vector<int>` return.
     VectorInt,
+    /// `std::vector<int>` packed as `[n, n + 1 offsets, values]`. Identical to
+    /// `VectorInt` across the boundary; the crate maps it to `IndexedAncestors`.
+    Ancestors,
     /// `BBoxData` return (bounding box struct).
     BBoxData,
     /// `NurbsCurveData` return (NURBS curve data struct).

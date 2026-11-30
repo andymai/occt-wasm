@@ -192,7 +192,6 @@
 #include <vector>
 
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -3589,19 +3588,8 @@ std::string OcctKernel::getShapeType(uint32_t id) {
 
 std::vector<uint32_t> OcctKernel::getSubShapes(uint32_t id, const std::string& shapeType) {
     try {
-        auto parseType = [](const std::string& t) -> TopAbs_ShapeEnum {
-            if (t == "vertex") return TopAbs_VERTEX;
-            if (t == "edge") return TopAbs_EDGE;
-            if (t == "wire") return TopAbs_WIRE;
-            if (t == "face") return TopAbs_FACE;
-            if (t == "shell") return TopAbs_SHELL;
-            if (t == "solid") return TopAbs_SOLID;
-            if (t == "compsolid") return TopAbs_COMPSOLID;
-            if (t == "compound") return TopAbs_COMPOUND;
-            throw std::runtime_error("Unknown shape type: " + t);
-        };
         TopologyIndex scratch(get(id));
-        const TopologyIndex::Map& map = topologyFor(id, scratch).of(parseType(shapeType));
+        const TopologyIndex::Map& map = topologyFor(id, scratch).of(parseShapeType(shapeType));
         BatchScope result(*this, static_cast<size_t>(map.Extent()));
         for (int i = 1; i <= map.Extent(); i++) {
             result.add(map.FindKey(i));
@@ -3614,19 +3602,8 @@ std::vector<uint32_t> OcctKernel::getSubShapes(uint32_t id, const std::string& s
 
 int OcctKernel::subShapeCount(uint32_t id, const std::string& shapeType) {
     try {
-        auto parseType = [](const std::string& t) -> TopAbs_ShapeEnum {
-            if (t == "vertex") return TopAbs_VERTEX;
-            if (t == "edge") return TopAbs_EDGE;
-            if (t == "wire") return TopAbs_WIRE;
-            if (t == "face") return TopAbs_FACE;
-            if (t == "shell") return TopAbs_SHELL;
-            if (t == "solid") return TopAbs_SOLID;
-            if (t == "compsolid") return TopAbs_COMPSOLID;
-            if (t == "compound") return TopAbs_COMPOUND;
-            throw std::runtime_error("Unknown shape type: " + t);
-        };
         TopologyIndex scratch(get(id));
-        return topologyFor(id, scratch).count(parseType(shapeType));
+        return topologyFor(id, scratch).count(parseShapeType(shapeType));
     } catch (const Standard_Failure& e) {
         throw std::runtime_error(std::string("subShapeCount: ") + e.what());
     }
@@ -3634,19 +3611,8 @@ int OcctKernel::subShapeCount(uint32_t id, const std::string& shapeType) {
 
 std::vector<int> OcctKernel::subShapeHashes(uint32_t id, const std::string& shapeType, int hashUpperBound) {
     try {
-        auto parseType = [](const std::string& t) -> TopAbs_ShapeEnum {
-            if (t == "vertex") return TopAbs_VERTEX;
-            if (t == "edge") return TopAbs_EDGE;
-            if (t == "wire") return TopAbs_WIRE;
-            if (t == "face") return TopAbs_FACE;
-            if (t == "shell") return TopAbs_SHELL;
-            if (t == "solid") return TopAbs_SOLID;
-            if (t == "compsolid") return TopAbs_COMPSOLID;
-            if (t == "compound") return TopAbs_COMPOUND;
-            throw std::runtime_error("Unknown shape type: " + t);
-        };
         TopologyIndex scratch(get(id));
-        const TopologyIndex::Map& map = topologyFor(id, scratch).of(parseType(shapeType));
+        const TopologyIndex::Map& map = topologyFor(id, scratch).of(parseShapeType(shapeType));
         std::vector<int> result;
         result.reserve(map.Extent());
         for (int i = 1; i <= map.Extent(); i++) {
@@ -3767,18 +3733,7 @@ std::vector<int> OcctKernel::edgeToFaceMap(uint32_t id, int hashUpperBound) {
 
 std::vector<int> OcctKernel::subShapesIndexed(uint32_t shapeId, uint32_t partId, const std::string& shapeType) {
     try {
-        auto parseType = [](const std::string& t) -> TopAbs_ShapeEnum {
-            if (t == "vertex") return TopAbs_VERTEX;
-            if (t == "edge") return TopAbs_EDGE;
-            if (t == "wire") return TopAbs_WIRE;
-            if (t == "face") return TopAbs_FACE;
-            if (t == "shell") return TopAbs_SHELL;
-            if (t == "solid") return TopAbs_SOLID;
-            if (t == "compsolid") return TopAbs_COMPSOLID;
-            if (t == "compound") return TopAbs_COMPOUND;
-            throw std::runtime_error("Unknown shape type: " + t);
-        };
-        const TopAbs_ShapeEnum kind = parseType(shapeType);
+        const TopAbs_ShapeEnum kind = parseShapeType(shapeType);
         TopologyIndex scratch(get(partId));
         TopologyIndex& whole = keptTopology(shapeId);
         const TopologyIndex::Map& subs = topologyFor(partId, scratch).of(kind);
@@ -3795,19 +3750,8 @@ std::vector<int> OcctKernel::subShapesIndexed(uint32_t shapeId, uint32_t partId,
 
 std::vector<int> OcctKernel::ancestorsIndexed(uint32_t id, const std::string& subType, const std::string& ancestorType) {
     try {
-        auto parseType = [](const std::string& t) -> TopAbs_ShapeEnum {
-            if (t == "vertex") return TopAbs_VERTEX;
-            if (t == "edge") return TopAbs_EDGE;
-            if (t == "wire") return TopAbs_WIRE;
-            if (t == "face") return TopAbs_FACE;
-            if (t == "shell") return TopAbs_SHELL;
-            if (t == "solid") return TopAbs_SOLID;
-            if (t == "compsolid") return TopAbs_COMPSOLID;
-            if (t == "compound") return TopAbs_COMPOUND;
-            throw std::runtime_error("Unknown shape type: " + t);
-        };
-        const TopAbs_ShapeEnum sub = parseType(subType);
-        const TopAbs_ShapeEnum ancestor = parseType(ancestorType);
+        const TopAbs_ShapeEnum sub = parseShapeType(subType);
+        const TopAbs_ShapeEnum ancestor = parseShapeType(ancestorType);
         // TopAbs orders kinds from the compound down to the vertex. Checked before
         // keptTopology, so a refused query keeps no index.
         if (ancestor >= sub) {
@@ -3828,18 +3772,7 @@ std::vector<int> OcctKernel::ancestorsIndexed(uint32_t id, const std::string& su
 uint32_t OcctKernel::downcast(uint32_t id, const std::string& targetType) {
     try {
         const auto& shape = get(id);
-        auto parseType = [](const std::string& t) -> TopAbs_ShapeEnum {
-            if (t == "vertex") return TopAbs_VERTEX;
-            if (t == "edge") return TopAbs_EDGE;
-            if (t == "wire") return TopAbs_WIRE;
-            if (t == "face") return TopAbs_FACE;
-            if (t == "shell") return TopAbs_SHELL;
-            if (t == "solid") return TopAbs_SOLID;
-            if (t == "compsolid") return TopAbs_COMPSOLID;
-            if (t == "compound") return TopAbs_COMPOUND;
-            throw std::runtime_error("Unknown shape type: " + t);
-        };
-        TopAbs_ShapeEnum target = parseType(targetType);
+        TopAbs_ShapeEnum target = parseShapeType(targetType);
         if (shape.ShapeType() != target) {
             throw std::runtime_error("downcast: shape type mismatch");
         }
@@ -6215,8 +6148,8 @@ EdgeData OcctKernel::wireframe(uint32_t id, double deflection, int source) {
             }
         };
         
-        // The shape's edges, each once (not once per face that uses it) and in position
-        // order, so an edge this skips leaves the others' positions as they are.
+        // Walk the index map itself, so `ei - 1` is the position of an edge, skipped
+        // edges included.
         TopologyIndex scratch(shape);
         const TopologyIndex::Map& edgeMap = topologyFor(id, scratch).of(TopAbs_EDGE);
         for (int ei = 1; ei <= edgeMap.Extent(); ei++) {

@@ -67,7 +67,8 @@ pub struct Mesh {
     pub face_groups: Vec<i32>,
     /// Each face group's face by position, one per group: its index in
     /// `get_sub_shapes(shape, "face")`. Unlike the group's hash, no two faces
-    /// share one.
+    /// share one. A face with no triangulation has no group, and a face that two
+    /// parents share has two, so a group's index is not always its face's position.
     pub face_groups_indexed: Vec<i32>,
 }
 
@@ -95,9 +96,21 @@ pub struct EdgeData {
     pub edge_groups: Vec<i32>,
     /// Each edge group's edge by position, one per group: its index in
     /// `get_sub_shapes(shape, "edge")`. Unlike the group's hash, no two edges
-    /// share one. A degenerate edge has no group, so a group's index is not
-    /// always its edge's position.
+    /// share one. An edge with nothing to draw, such as a degenerate one, has no
+    /// group, so a group's index is not always its edge's position.
     pub edge_groups_indexed: Vec<i32>,
+}
+
+/// Which sub-shapes of one kind hold each sub-shape of a lower kind, all by
+/// position: sub-shape `i`'s holders are `values[offsets[i]..offsets[i + 1]]`,
+/// each once and ascending.
+#[derive(Debug, Clone)]
+#[non_exhaustive]
+pub struct IndexedAncestors {
+    /// Where each sub-shape's holders start in `values`, with one last entry for the end.
+    pub offsets: Vec<i32>,
+    /// Holder positions, in `get_sub_shapes` order of the holder's kind.
+    pub values: Vec<i32>,
 }
 
 /// NURBS/BSpline curve data.
@@ -304,6 +317,11 @@ pub enum SurfaceData {
 /// for every edge of the input, best effort: if OCCT fails while answering for
 /// an input's edges, that input contributes no edge entries and the operation
 /// still succeeds.
+///
+/// To track every face, pass every input face's hash
+/// (`sub_shape_hashes(shape, "face", bound)`). An empty list tracks none. Where an
+/// input sub-shape the operation left untouched sits in the result is
+/// `sub_shapes_indexed(result, input, kind)`.
 ///
 /// `modified`, `generated`, `edge_modified` and `edge_generated` are run-length
 /// encoded as `[input_hash, count, result_hash, ...]`, one group per input

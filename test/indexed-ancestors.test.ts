@@ -85,7 +85,7 @@ function expected(shape: ShapeHandle, sub: Sub, holder: Holder): number[][] {
 }
 
 describe("ancestorsIndexed", () => {
-    it("names each sub-shape's holders as isSame finds them, for every pair the app reads", () => {
+    it("names each sub-shape's holders as isSame finds them, for each pair", () => {
         const shape = plate();
         const pairs: [Sub, Holder][] = [
             ["edge", "face"],

@@ -22,7 +22,9 @@ export interface Mesh {
     /**
      * Each face group's face by position, one per group: its index in
      * `getSubShapes(shape, "face")`. Unlike the group's hash, no two faces share
-     * one. Present when using meshShape().
+     * one. A face with no triangulation has no group, and a face that two parents
+     * share has two, so a group's index is not always its face's position.
+     * Present when using meshShape().
      */
     faceGroupsIndexed?: Int32Array | undefined;
     /** Number of face groups. Present when using meshShape(). */
@@ -637,8 +639,8 @@ export interface EdgeData {
     /**
      * Each edge group's edge by position, one per group: its index in
      * `getSubShapes(shape, "edge")`. Unlike the group's hash, no two edges share
-     * one. A skipped (degenerate) edge has no group, so a group's index is not
-     * always its edge's position.
+     * one. An edge with nothing to draw, such as a degenerate one, has no group,
+     * so a group's index is not always its edge's position.
      */
     edgeGroupsIndexed: Int32Array;
     /** Total number of floats in points (= number of XYZ coords). */

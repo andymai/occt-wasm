@@ -5,8 +5,8 @@ use wasmtime::TypedFunc;
 
 use crate::error::OcctResult;
 use crate::types::{
-    BoundingBox, CurveData, DocumentHandle, EdgeData, EvolutionData, LabelInfo, Mesh, MeshBatch,
-    NurbsCurveData, ProjectionData, ShapeHandle, SurfaceData,
+    BoundingBox, CurveData, DocumentHandle, EdgeData, EvolutionData, IndexedAncestors, LabelInfo,
+    Mesh, MeshBatch, NurbsCurveData, ProjectionData, ShapeHandle, SurfaceData,
 };
 
 /// Cached WASM function handles for kernel methods.
@@ -3265,7 +3265,7 @@ impl crate::kernel::OcctKernel {
         id: ShapeHandle,
         sub_type: &str,
         ancestor_type: &str,
-    ) -> OcctResult<Vec<i32>> {
+    ) -> OcctResult<IndexedAncestors> {
         let sub_type_ptr = self.write_bytes(sub_type.as_bytes())?;
         let sub_type_len = sub_type.len() as u32;
         let ancestor_type_ptr = match self.write_bytes(ancestor_type.as_bytes()) {
@@ -3292,7 +3292,7 @@ impl crate::kernel::OcctKernel {
         if len < 0 {
             return Err(self.read_last_error("ancestors_indexed"));
         }
-        self.read_vec_i32_result()
+        self.read_ancestors_result()
     }
 
     pub fn downcast(&mut self, id: ShapeHandle, target_type: &str) -> OcctResult<ShapeHandle> {

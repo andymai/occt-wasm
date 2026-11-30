@@ -3,11 +3,6 @@
  * type)` says where each of a part's sub-shapes of one type sits in a shape: its
  * index in `getSubShapes(shape, type)`, which no two sub-shapes of a shape share.
  *
- * Every position comes from one topology index per shape. The arena keeps an index
- * only for a shape that a position query asked of, and frees it with the shape;
- * every other call that lists a shape builds one for that call alone, or reads the
- * one the arena keeps.
- *
  * Every oracle is independent of the call under test: isSame over the handles
  * getSubShapes returns.
  */
@@ -96,10 +91,11 @@ describe("subShapesIndexed", () => {
         const placed = kernel.located(shape, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 50]);
         for (const kind of KINDS) {
             for (const other of [moved, placed]) {
-                expect(kernel.subShapesIndexed(shape, other, kind).every((p) => p === -1), kind).toBe(true);
+                const absent = new Array<number>(kernel.subShapeCount(other, kind)).fill(-1);
+                expect(kernel.subShapesIndexed(shape, other, kind), kind).toEqual(absent);
             }
-            const self = kernel.subShapesIndexed(shape, shape, kind);
-            expect(self, kind).toEqual(self.map((_, i) => i));
+            const inOrder = Array.from({ length: kernel.subShapeCount(shape, kind) }, (_, i) => i);
+            expect(kernel.subShapesIndexed(shape, shape, kind), kind).toEqual(inOrder);
         }
     });
 
@@ -126,7 +122,7 @@ describe("subShapesIndexed", () => {
             expect(kept).toEqual(expected(evo.result, input, "face"));
             const untouched = kept.flatMap((at, face) => (at >= 0 ? [face] : []));
             if (i === 0) expect(untouched.length).toBeGreaterThan(0);
-            // #492's history reports none of them as modified or deleted.
+            // The history reports none of them as modified or deleted.
             const deleted = new Set<number>();
             for (let d = 0; d < evo.deletedIndexed.length; d += 2) {
                 if (evo.deletedIndexed[d] === i) deleted.add(evo.deletedIndexed[d + 1]!);
@@ -190,8 +186,7 @@ describe("one topology index per shape asked of by position", () => {
         const before = raw.topologyIndexCount();
         kernel.subShapesIndexed(result, pieces[0]!, "face");
         expect(raw.topologyIndexCount()).toBe(before + 1);
-        // Another part and another type, then the listing calls: all read the one kept index,
-        // and it lists what the indexes built for one call listed.
+        // The kept index lists the same order as an index built for one call.
         kernel.subShapesIndexed(result, pieces[1]!, "edge");
         for (const kind of KINDS) {
             const listed = kernel.getSubShapes(result, kind);
