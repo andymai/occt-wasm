@@ -1,5 +1,18 @@
 # Changelog
 
+## [7.4.0](https://github.com/andymai/occt-wasm/compare/crate-v7.3.6...crate-v7.4.0) (2026-11-30)
+
+
+### Features
+
+* **facade:** name a part's sub-shapes by position within a shape ([#525](https://github.com/andymai/occt-wasm/issues/525)) ([608ff8b](https://github.com/andymai/occt-wasm/commit/608ff8b02be1a740f8c4b192f845322cc75818ef))
+
+
+### Bug Fixes
+
+* **crate:** keep the mesh buffers sound after a failed mesh call ([#532](https://github.com/andymai/occt-wasm/issues/532)) ([315a5e4](https://github.com/andymai/occt-wasm/commit/315a5e47731e24bdaa4347a849cc1244d1fea624))
+* **crate:** re-embed occt-wasm.wasm.br after [#525](https://github.com/andymai/occt-wasm/issues/525) ([#531](https://github.com/andymai/occt-wasm/issues/531)) ([4edbe61](https://github.com/andymai/occt-wasm/commit/4edbe61790026bb353b8212aac7cba9e062e79e9))
+
 ## [7.3.6](https://github.com/andymai/occt-wasm/compare/crate-v7.3.5...crate-v7.3.6) (2026-11-25)
 
 
