@@ -1490,11 +1490,6 @@ int TopologyIndex::positionOf(const TopoDS_Shape& s) {
 
 const TopologyIndex::Ancestors& TopologyIndex::ancestors(TopAbs_ShapeEnum sub,
                                                          TopAbs_ShapeEnum ancestor) {
-    // TopAbs orders kinds from the compound down to the vertex, so a holder's kind
-    // comes first.
-    if (static_cast<int>(ancestor) >= static_cast<int>(sub)) {
-        throw std::runtime_error("an ancestor's kind must hold the sub-shape's kind");
-    }
     const int key = static_cast<int>(sub) * TopAbs_SHAPE + static_cast<int>(ancestor);
     auto held = ancestors_.find(key);
     if (held != ancestors_.end()) {

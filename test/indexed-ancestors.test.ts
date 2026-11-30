@@ -148,10 +148,12 @@ describe("ancestorsIndexed", () => {
 
     it("refuses a holder kind that does not hold the sub-shape kind", () => {
         const box = kernel.makeBox(1, 1, 1);
+        const before = raw.topologyIndexCount();
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         expect(() => kernel.ancestorsIndexed(box, "face" as any, "edge")).toThrow(/must hold/);
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         expect(() => kernel.ancestorsIndexed(box, "edge", "edge" as any)).toThrow(/must hold/);
+        expect(raw.topologyIndexCount()).toBe(before);
     });
 
     it("keeps the shape's index and the answer with it, freed with the shape", () => {

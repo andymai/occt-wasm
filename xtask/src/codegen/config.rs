@@ -3109,6 +3109,11 @@ auto parseType = [](const std::string& t) -> TopAbs_ShapeEnum {
 };
 const TopAbs_ShapeEnum sub = parseType(subType);
 const TopAbs_ShapeEnum ancestor = parseType(ancestorType);
+// TopAbs orders kinds from the compound down to the vertex. Checked before
+// keptTopology, so a refused query keeps no index.
+if (ancestor >= sub) {
+    throw std::runtime_error(\"an ancestor's kind must hold the sub-shape's kind\");
+}
 const TopologyIndex::Ancestors& found = keptTopology(id).ancestors(sub, ancestor);
 std::vector<int> result;
 result.reserve(1 + found.offsets.size() + found.values.size());
