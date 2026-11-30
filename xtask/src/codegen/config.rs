@@ -2810,19 +2810,8 @@ default: return \"shape\";
         occt_class: "",
         ctor_args: "",
         setup_code: "\
-auto parseType = [](const std::string& t) -> TopAbs_ShapeEnum {
-    if (t == \"vertex\") return TopAbs_VERTEX;
-    if (t == \"edge\") return TopAbs_EDGE;
-    if (t == \"wire\") return TopAbs_WIRE;
-    if (t == \"face\") return TopAbs_FACE;
-    if (t == \"shell\") return TopAbs_SHELL;
-    if (t == \"solid\") return TopAbs_SOLID;
-    if (t == \"compsolid\") return TopAbs_COMPSOLID;
-    if (t == \"compound\") return TopAbs_COMPOUND;
-    throw std::runtime_error(\"Unknown shape type: \" + t);
-};
 TopologyIndex scratch(get(id));
-const TopologyIndex::Map& map = topologyFor(id, scratch).of(parseType(shapeType));
+const TopologyIndex::Map& map = topologyFor(id, scratch).of(parseShapeType(shapeType));
 BatchScope result(*this, static_cast<size_t>(map.Extent()));
 for (int i = 1; i <= map.Extent(); i++) {
     result.add(map.FindKey(i));
@@ -2842,19 +2831,8 @@ return result.take();",
         occt_class: "",
         ctor_args: "",
         setup_code: "\
-auto parseType = [](const std::string& t) -> TopAbs_ShapeEnum {
-    if (t == \"vertex\") return TopAbs_VERTEX;
-    if (t == \"edge\") return TopAbs_EDGE;
-    if (t == \"wire\") return TopAbs_WIRE;
-    if (t == \"face\") return TopAbs_FACE;
-    if (t == \"shell\") return TopAbs_SHELL;
-    if (t == \"solid\") return TopAbs_SOLID;
-    if (t == \"compsolid\") return TopAbs_COMPSOLID;
-    if (t == \"compound\") return TopAbs_COMPOUND;
-    throw std::runtime_error(\"Unknown shape type: \" + t);
-};
 TopologyIndex scratch(get(id));
-return topologyFor(id, scratch).count(parseType(shapeType));",
+return topologyFor(id, scratch).count(parseShapeType(shapeType));",
         includes: &[
             "TopAbs_ShapeEnum.hxx", "TopExp.hxx",
             "NCollection_IndexedMap.hxx", "TopTools_ShapeMapHasher.hxx",
@@ -2875,19 +2853,8 @@ return topologyFor(id, scratch).count(parseType(shapeType));",
         // Deduplicated sub-shape hashes with no per-sub-shape arena handle,
         // mirroring edgeToFaceMap's handle-free hash reporting (see issue #206).
         setup_code: "\
-auto parseType = [](const std::string& t) -> TopAbs_ShapeEnum {
-    if (t == \"vertex\") return TopAbs_VERTEX;
-    if (t == \"edge\") return TopAbs_EDGE;
-    if (t == \"wire\") return TopAbs_WIRE;
-    if (t == \"face\") return TopAbs_FACE;
-    if (t == \"shell\") return TopAbs_SHELL;
-    if (t == \"solid\") return TopAbs_SOLID;
-    if (t == \"compsolid\") return TopAbs_COMPSOLID;
-    if (t == \"compound\") return TopAbs_COMPOUND;
-    throw std::runtime_error(\"Unknown shape type: \" + t);
-};
 TopologyIndex scratch(get(id));
-const TopologyIndex::Map& map = topologyFor(id, scratch).of(parseType(shapeType));
+const TopologyIndex::Map& map = topologyFor(id, scratch).of(parseShapeType(shapeType));
 std::vector<int> result;
 result.reserve(map.Extent());
 for (int i = 1; i <= map.Extent(); i++) {
@@ -3046,24 +3013,9 @@ return result;",
         ],
         occt_class: "",
         ctor_args: "",
-        // Where each of `part`'s sub-shapes of one kind sits in `shape`: one position
-        // per sub-shape, in `part`'s own position order, or -1 where `shape` does not
-        // hold it. A kind includes the part itself, as getSubShapes does, so one
-        // sub-shape is one call too. `shape` keeps its index for the next query;
-        // `part` is read once, so it keeps none.
+        // `shape` keeps its index for later queries. `part` is read once, so it keeps none.
         setup_code: "\
-auto parseType = [](const std::string& t) -> TopAbs_ShapeEnum {
-    if (t == \"vertex\") return TopAbs_VERTEX;
-    if (t == \"edge\") return TopAbs_EDGE;
-    if (t == \"wire\") return TopAbs_WIRE;
-    if (t == \"face\") return TopAbs_FACE;
-    if (t == \"shell\") return TopAbs_SHELL;
-    if (t == \"solid\") return TopAbs_SOLID;
-    if (t == \"compsolid\") return TopAbs_COMPSOLID;
-    if (t == \"compound\") return TopAbs_COMPOUND;
-    throw std::runtime_error(\"Unknown shape type: \" + t);
-};
-const TopAbs_ShapeEnum kind = parseType(shapeType);
+const TopAbs_ShapeEnum kind = parseShapeType(shapeType);
 TopologyIndex scratch(get(partId));
 TopologyIndex& whole = keptTopology(shapeId);
 const TopologyIndex::Map& subs = topologyFor(partId, scratch).of(kind);
@@ -3087,28 +3039,10 @@ return result;",
         ],
         occt_class: "",
         ctor_args: "",
-        // Which of the shape's sub-shapes of ancestorType hold each of its
-        // sub-shapes of subType, all by position, as TopExp::MapShapesAndAncestors
-        // answers by shape:
-        //   [n, n + 1 offsets, then the values]
-        // sub-shape i's holders being values[offsets[i]] up to values[offsets[i + 1]],
-        // each once (a seam edge names its face once) and ascending. A sub-shape no
-        // holder holds, such as a free edge, has none. The shape keeps its index,
-        // and the answer with it.
+        // Packed as [n, n + 1 offsets, values]. The TS wrapper and the crate split it.
         setup_code: "\
-auto parseType = [](const std::string& t) -> TopAbs_ShapeEnum {
-    if (t == \"vertex\") return TopAbs_VERTEX;
-    if (t == \"edge\") return TopAbs_EDGE;
-    if (t == \"wire\") return TopAbs_WIRE;
-    if (t == \"face\") return TopAbs_FACE;
-    if (t == \"shell\") return TopAbs_SHELL;
-    if (t == \"solid\") return TopAbs_SOLID;
-    if (t == \"compsolid\") return TopAbs_COMPSOLID;
-    if (t == \"compound\") return TopAbs_COMPOUND;
-    throw std::runtime_error(\"Unknown shape type: \" + t);
-};
-const TopAbs_ShapeEnum sub = parseType(subType);
-const TopAbs_ShapeEnum ancestor = parseType(ancestorType);
+const TopAbs_ShapeEnum sub = parseShapeType(subType);
+const TopAbs_ShapeEnum ancestor = parseShapeType(ancestorType);
 // TopAbs orders kinds from the compound down to the vertex. Checked before
 // keptTopology, so a refused query keeps no index.
 if (ancestor >= sub) {
@@ -3123,7 +3057,7 @@ result.insert(result.end(), found.values.begin(), found.values.end());
 return result;",
         includes: &["TopAbs_ShapeEnum.hxx"],
         category: "topology",
-        return_type: ReturnType::VectorInt,
+        return_type: ReturnType::Ancestors,
     },
     MethodSpec {
         name: "downcast",
@@ -3133,18 +3067,7 @@ return result;",
         ctor_args: "",
         setup_code: "\
 const auto& shape = get(id);
-auto parseType = [](const std::string& t) -> TopAbs_ShapeEnum {
-    if (t == \"vertex\") return TopAbs_VERTEX;
-    if (t == \"edge\") return TopAbs_EDGE;
-    if (t == \"wire\") return TopAbs_WIRE;
-    if (t == \"face\") return TopAbs_FACE;
-    if (t == \"shell\") return TopAbs_SHELL;
-    if (t == \"solid\") return TopAbs_SOLID;
-    if (t == \"compsolid\") return TopAbs_COMPSOLID;
-    if (t == \"compound\") return TopAbs_COMPOUND;
-    throw std::runtime_error(\"Unknown shape type: \" + t);
-};
-TopAbs_ShapeEnum target = parseType(targetType);
+TopAbs_ShapeEnum target = parseShapeType(targetType);
 if (shape.ShapeType() != target) {
     throw std::runtime_error(\"downcast: shape type mismatch\");
 }
@@ -6548,8 +6471,8 @@ auto appendNodes = [](std::vector<gp_Pnt>& pts, const TopLoc_Location& loc, int 
     }
 };
 
-// The shape's edges, each once (not once per face that uses it) and in position
-// order, so an edge this skips leaves the others' positions as they are.
+// Walk the index map itself, so `ei - 1` is the position of an edge, skipped
+// edges included.
 TopologyIndex scratch(shape);
 const TopologyIndex::Map& edgeMap = topologyFor(id, scratch).of(TopAbs_EDGE);
 for (int ei = 1; ei <= edgeMap.Extent(); ei++) {
@@ -6777,8 +6700,6 @@ for (auto it = arena_.begin(); it != arena_.end();) {
         params: &[],
         occt_class: "",
         ctor_args: "",
-        // How many stored shapes keep a topology index, so a test can see a call
-        // keep one or not, and see it freed with its shape.
         setup_code: "\
 uint32_t count = 0;
 for (const auto& entry : arena_) {

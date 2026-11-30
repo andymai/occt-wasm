@@ -1588,8 +1588,7 @@ export class OcctKernel {
      * the result, with no handle per sub-shape. A type includes `part` itself, so
      * `subShapesIndexed(shape, solid, "solid")[0]` is where one solid sits. Pass an
      * operation's input as `part` to find where the sub-shapes it left untouched
-     * sit in its result. `shape` keeps an index of its sub-shapes, freed with it,
-     * so asking again of the same shape does not list it again.
+     * sit in its result. `shape` caches its sub-shape lists until it is released.
      */
     subShapesIndexed(shape: ShapeHandle, part: ShapeHandle, type: "vertex" | "edge" | "wire" | "face" | "shell" | "solid"): number[] {
         return wrap("subShapesIndexed", () =>
@@ -1601,7 +1600,8 @@ export class OcctKernel {
      * Which of a shape's sub-shapes of `ancestorType` hold each of its sub-shapes
      * of `subType`, all by position (index in {@link getSubShapes} order), as
      * `TopExp::MapShapesAndAncestors` answers by shape. One call answers edge to
-     * faces, vertex to edges, vertex to faces, or any other pair.
+     * faces, vertex to edges, vertex to faces, or any pair where `ancestorType` holds
+     * `subType`.
      *
      * Sub-shape `i`'s holders are `values` from `offsets[i]` up to
      * `offsets[i + 1]`, each once and ascending: a seam edge names its face once,

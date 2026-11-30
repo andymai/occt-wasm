@@ -259,7 +259,6 @@ fn tessellate_box() {
 /// The bound the hashes in mesh and wireframe groups are taken with.
 const GROUP_HASH_BOUND: i32 = i32::MAX;
 
-/// Asserts that no two of `hashes` are equal, so that each names one sub-shape.
 fn assert_distinct(hashes: &[i32]) {
     let mut sorted = hashes.to_vec();
     sorted.sort_unstable();
@@ -325,6 +324,37 @@ fn wireframe_edge_groups_indexed() {
     // A drawn edge comes after a skipped one, so a group's index is not its position.
     let in_group_order: Vec<i32> = (0..).take(groups.len()).collect();
     assert_ne!(drawn.edge_groups_indexed, in_group_order);
+}
+
+#[test]
+fn sub_shapes_indexed_places_a_part_in_a_shape() {
+    let Some(mut kernel) = try_kernel() else {
+        return;
+    };
+    let shape = kernel.make_box(10.0, 20.0, 30.0).unwrap();
+    let faces = kernel.get_sub_shapes(shape, "face").unwrap();
+    let third = kernel.sub_shapes_indexed(shape, faces[3], "face").unwrap();
+    assert_eq!(third, [3]);
+
+    let stranger = kernel.make_sphere(1.0).unwrap();
+    let absent = kernel.sub_shapes_indexed(shape, stranger, "face").unwrap();
+    assert_eq!(absent, [-1]);
+}
+
+#[test]
+fn ancestors_indexed_names_the_two_faces_at_each_box_edge() {
+    let Some(mut kernel) = try_kernel() else {
+        return;
+    };
+    let shape = kernel.make_box(10.0, 20.0, 30.0).unwrap();
+    let ancestors = kernel.ancestors_indexed(shape, "edge", "face").unwrap();
+    let two_each: Vec<i32> = (0..=12).map(|edge| edge * 2).collect();
+    assert_eq!(ancestors.offsets, two_each);
+    assert_eq!(ancestors.values.len(), 24);
+    for pair in ancestors.values.chunks_exact(2) {
+        assert!(0 <= pair[0] && pair[0] < pair[1] && pair[1] < 6, "{pair:?}");
+    }
+    assert!(kernel.ancestors_indexed(shape, "face", "edge").is_err());
 }
 
 #[test]

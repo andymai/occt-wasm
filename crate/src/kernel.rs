@@ -11,8 +11,9 @@ use crate::error::{OcctError, OcctResult};
 use crate::host::HostState;
 use crate::kernel_generated::GeneratedFuncs;
 use crate::types::{
-    BoundingBox, CurveData, CurveGeometry, EdgeData, EvolutionData, LabelInfo, Mesh, MeshBatch,
-    NurbsCurveData, NurbsSurfaceData, ProjectionData, ShapeHandle, SurfaceData, SurfaceFrame, Vec3,
+    BoundingBox, CurveData, CurveGeometry, EdgeData, EvolutionData, IndexedAncestors, LabelInfo,
+    Mesh, MeshBatch, NurbsCurveData, NurbsSurfaceData, ProjectionData, ShapeHandle, SurfaceData,
+    SurfaceFrame, Vec3,
 };
 
 /// Brotli-compressed WASM binary, embedded at compile time.
@@ -616,6 +617,12 @@ impl OcctKernel {
         self.read_i32_slice(ptr as u32, len)
     }
 
+    pub(crate) fn read_ancestors_result(&mut self) -> OcctResult<IndexedAncestors> {
+        let packed = self.read_vec_i32_result()?;
+        split_ancestors(packed)
+            .ok_or_else(|| OcctError::Memory("malformed ancestors result".to_string()))
+    }
+
     /// Read a bounding box result.
     pub(crate) fn read_bbox_result(&mut self) -> OcctResult<BoundingBox> {
         Ok(BoundingBox {
@@ -925,6 +932,20 @@ const fn vec3(v: [f64; 3]) -> Vec3 {
         y: v[1],
         z: v[2],
     }
+}
+
+/// Splits the facade's `[n, n + 1 offsets, values]` list.
+fn split_ancestors(mut packed: Vec<i32>) -> Option<IndexedAncestors> {
+    let end_of_offsets = usize::try_from(*packed.first()?).ok()?.checked_add(2)?;
+    if end_of_offsets > packed.len() {
+        return None;
+    }
+    let values = packed.split_off(end_of_offsets);
+    packed.remove(0);
+    Some(IndexedAncestors {
+        offsets: packed,
+        values,
+    })
 }
 
 fn malformed(kind: &str) -> OcctError {

@@ -126,6 +126,7 @@ const fn c_return_type(rt: ReturnType) -> &'static str {
         | ReturnType::VectorShapeIds
         | ReturnType::VectorDouble
         | ReturnType::VectorInt
+        | ReturnType::Ancestors
         | ReturnType::BBoxData
         | ReturnType::NurbsCurveData
         | ReturnType::CurveData
@@ -157,6 +158,7 @@ const fn error_sentinel(rt: ReturnType) -> &'static str {
         | ReturnType::VectorShapeIds
         | ReturnType::VectorDouble
         | ReturnType::VectorInt
+        | ReturnType::Ancestors
         | ReturnType::BBoxData
         | ReturnType::NurbsCurveData
         | ReturnType::CurveData
@@ -254,7 +256,7 @@ fn emit_wasi_method(buf: &mut String, spec: &MethodSpec) {
                 "        return static_cast<int32_t>(g_vec_f64_buf.size());"
             );
         }
-        ReturnType::VectorInt => {
+        ReturnType::VectorInt | ReturnType::Ancestors => {
             let _ = writeln!(
                 buf,
                 "        g_vec_i32_buf = g_kernel->{name}({args});",

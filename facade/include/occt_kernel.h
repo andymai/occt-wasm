@@ -198,11 +198,6 @@ struct EdgeData {
 /// `firstShapeIndexed`/`lastShapeIndexed` are result face positions, and
 /// `spineGeneratedIndexed` is `[spineEdge, profileEdge, count, face...]`, the profile
 /// being input 0.
-///
-/// Faces are tracked only where their hash is in the hash list passed in; to track
-/// every face, pass every face's hash (`subShapeHashes(shape, "face", bound)`).
-/// Where an input sub-shape the operation left untouched sits in the result is
-/// `subShapesIndexed(result, input, kind)`.
 struct EvolutionData {
     uint32_t resultId = 0;
     std::vector<int> modified;
@@ -227,10 +222,10 @@ struct EvolutionData {
     std::vector<int> spineGeneratedIndexed;
 };
 
-/// A shape's sub-shapes by kind, each at its 0-based position in `TopExp::MapShapes`
-/// order: the order `getSubShapes` lists them in, and the one every position the
-/// facade reports means. A position is found by `IsSame`, so no two sub-shapes share
-/// one. Each kind is mapped the first time it is asked for.
+TopAbs_ShapeEnum parseShapeType(const std::string& name);
+
+/// A shape's sub-shapes by kind, in `TopExp::MapShapes` order. Every position that the
+/// facade reports uses this order. Each kind is mapped on first use.
 class TopologyIndex {
   public:
     using Map = NCollection_IndexedMap<TopoDS_Shape, TopTools_ShapeMapHasher>;
@@ -246,7 +241,6 @@ class TopologyIndex {
 
     explicit TopologyIndex(const TopoDS_Shape& shape) : shape_(shape) {}
 
-    /// The shape's sub-shapes of `kind`, in position order.
     const Map& of(TopAbs_ShapeEnum kind);
     int count(TopAbs_ShapeEnum kind) {
         return of(kind).Extent();
@@ -254,8 +248,7 @@ class TopologyIndex {
     /// `s`'s position among the shape's sub-shapes of its kind, or -1 where the shape
     /// does not hold it.
     int positionOf(const TopoDS_Shape& s);
-    /// The shape's `ancestor` sub-shapes that hold each of its `sub` sub-shapes, built
-    /// the first time a pair is asked for. `ancestor` must be a kind that holds `sub`.
+    /// Cached for each pair. `ancestor` must be a kind that holds `sub`.
     const Ancestors& ancestors(TopAbs_ShapeEnum sub, TopAbs_ShapeEnum ancestor);
 
   private:
@@ -838,18 +831,15 @@ class OcctKernel {
     /// The stored shape's topology index, kept in its arena entry from now until the
     /// shape is released. Only a call that answers by position asks for this.
     TopologyIndex& keptTopology(uint32_t id);
-    /// The stored shape's index for one call: the one its arena entry keeps, if a
-    /// position query made one, or else `scratch`, an index of the same shape that
-    /// the caller drops when the call ends. Either lists the same order.
+    /// The index that the entry keeps, if there is one. If not, `scratch`, which must
+    /// index the same shape.
     TopologyIndex& topologyFor(uint32_t id, TopologyIndex& scratch);
     TopoDS_Shape normalizeSolidOrientation(const TopoDS_Shape& shape);
     MeshData buildMeshData(uint32_t id, double linearDeflection, double angularDeflection,
                            bool relative);
 
-    /// A stored shape and, once a position query has asked for it, its topology
-    /// index. Stored shapes never change, and the index lives in the entry, so
-    /// whatever removes the shape frees its index with it, and an index can never
-    /// describe another shape.
+    /// A stored shape never changes, so its index stays correct. The erase of the entry
+    /// frees both.
     struct ArenaEntry {
         TopoDS_Shape shape;
         std::unique_ptr<TopologyIndex> topology;

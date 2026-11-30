@@ -61,7 +61,7 @@ The crate exposes the full OCCT facade — 170+ methods generated from the same 
 | **Sweeps** | `pipe`, `loft`, `sweep`, `draft_prism` |
 | **Construction** | `make_vertex/edge/wire/face/solid`, `sew`, `make_compound`, B-spline surface fitting |
 | **Transforms** | `translate`, `rotate`, `scale`, `mirror`, batch transforms |
-| **Topology** | `get_shape_type`, `get_sub_shapes`, `outer_wire`, `shared_edges`, `distance_between` |
+| **Topology** | `get_shape_type`, `get_sub_shapes`, `sub_shapes_indexed`, `ancestors_indexed`, `outer_wire`, `shared_edges`, `distance_between` |
 | **Tessellation** | `tessellate` (triangles), `mesh_shape` (with face groups), `mesh_batch` |
 | **I/O** | STEP (import/export), STL (import/export), glTF export |
 | **Query** | volume, surface area, length, center of mass, curvature |

@@ -227,7 +227,7 @@ const fn cpp_return_type(ret: ReturnType) -> &'static str {
         ReturnType::Double => "double",
         ReturnType::String | ReturnType::Bytes => "std::string",
         ReturnType::Int => "int",
-        ReturnType::VectorInt => "std::vector<int>",
+        ReturnType::VectorInt | ReturnType::Ancestors => "std::vector<int>",
         ReturnType::BBoxData => "BBoxData",
         ReturnType::NurbsCurveData => "NurbsCurveData",
         ReturnType::CurveData => "CurveData",
@@ -1894,7 +1894,6 @@ pub fn emit_kernel(methods: &[&MethodSpec]) -> String {
 
     // Standard C++ includes.
     let _ = writeln!(buf, "#include <algorithm>");
-    let _ = writeln!(buf, "#include <array>");
     let _ = writeln!(buf, "#include <cmath>");
     let _ = writeln!(buf, "#include <cstdio>");
     let _ = writeln!(buf, "#include <cstdlib>");
