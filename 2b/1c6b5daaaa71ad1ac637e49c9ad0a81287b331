@@ -1,0 +1,23 @@
+xtask/src/codegen/config.rs
+  s_7d43a91b74d3e6::t_d9f40672abf1cf 3112-3116
+test/indexed-ancestors.test.ts
+  s_7d43a91b74d3e6::t_d9f40672abf1cf 151,156
+facade/generated/kernel.cpp
+  s_7d43a91b74d3e6::t_439b54ddc658c8 3811-3815
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2b1c6b5daaaa71ad1ac637e49c9ad0a81287b331",
+  "prompts": {},
+  "sessions": {
+    "s_7d43a91b74d3e6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "39450fac-7068-42f6-be11-91f5dd78cc33",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
