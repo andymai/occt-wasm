@@ -1,5 +1,13 @@
 # Changelog
 
+## [5.20.0](https://github.com/andymai/occt-wasm/compare/v5.19.0...v5.20.0) (2026-11-30)
+
+
+### Features
+
+* **facade:** name mesh and wireframe groups by position ([#533](https://github.com/andymai/occt-wasm/issues/533)) ([36c0ad8](https://github.com/andymai/occt-wasm/commit/36c0ad84eb52850d066a716876086b5f4b16672d))
+* **facade:** name which sub-shapes hold each sub-shape, by position ([#536](https://github.com/andymai/occt-wasm/issues/536)) ([7cd7ffb](https://github.com/andymai/occt-wasm/commit/7cd7ffb27d2669a596784533532f142782a106a6))
+
 ## [5.19.0](https://github.com/andymai/occt-wasm/compare/v5.18.6...v5.19.0) (2026-11-30)
 
 
