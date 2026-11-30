@@ -1,0 +1,19 @@
+crate/src/types.rs
+  s_7d43a91b74d3e6::t_727f4861cb8aec 58,76,90,105,357,375
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "70d2c68b248ff1099e77aaa5bf4a9ad4c23cedc3",
+  "prompts": {},
+  "sessions": {
+    "s_7d43a91b74d3e6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "39450fac-7068-42f6-be11-91f5dd78cc33",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
