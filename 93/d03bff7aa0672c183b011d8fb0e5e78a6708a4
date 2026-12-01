@@ -1,0 +1,27 @@
+ts/src/xcaf-document.ts
+  s_adfa5711487af8::t_f1cdcac50e0e57 178-184
+facade/include/occt_kernel.h
+  s_adfa5711487af8::t_f1cdcac50e0e57 51-52
+README.md
+  s_adfa5711487af8::t_f1cdcac50e0e57 324
+facade/src/kernel.cpp
+  s_adfa5711487af8::t_f1cdcac50e0e57 320-321
+test/xcaf-sole-member.test.ts
+  s_adfa5711487af8::t_56cbf778750f66 248-256
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "93d03bff7aa0672c183b011d8fb0e5e78a6708a4",
+  "prompts": {},
+  "sessions": {
+    "s_adfa5711487af8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0054ddd3-2b7f-4c27-ac9c-e3ad27edf891",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
