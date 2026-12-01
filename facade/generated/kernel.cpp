@@ -6498,11 +6498,14 @@ int OcctKernel::xcafAddComponent(uint32_t docId, int parentLabelId, uint32_t sha
         if (child.IsNull())
             throw std::runtime_error("xcafAddComponent: the child shape is null");
         xcafUpdateBeforeAddShape(*shapeTool, it->second.staleAssemblies, child);
+        // A compound around a single shape is placed as that shape.
+        TopLoc_Location memberPlacement;
+        const TopoDS_Shape placed = xcafSoleMember(*shapeTool, child, memberPlacement);
         
         // A part that takes a first child becomes an assembly that still places its geometry.
         const TopoDS_Shape own = xcafGeometryToMove(parentLabel);
         // Refused before anything changes, so the document stays as it was.
-        if (xcafShapeHolds(*shapeTool, child, parentLabel, !own.IsNull()))
+        if (xcafShapeHolds(*shapeTool, placed, parentLabel, !own.IsNull()))
             throw std::runtime_error("xcafAddComponent: an assembly cannot contain itself");
         if (!own.IsNull())
             movePartGeometry(it->second, parentLabel, own);
@@ -6517,10 +6520,10 @@ int OcctKernel::xcafAddComponent(uint32_t docId, int parentLabelId, uint32_t sha
             trsf = rotZ * rotY * rotX;
         }
         trsf.SetTranslationPart(gp_Vec(tx, ty, tz));
-        TopLoc_Location loc(trsf);
+        const TopLoc_Location loc = TopLoc_Location(trsf) * memberPlacement;
         
         // First add the shape as a standalone label, then add as component with location
-        TDF_Label shapeLabel = xcafAddAsAssembly(*shapeTool, child);
+        TDF_Label shapeLabel = xcafAddAsAssembly(*shapeTool, placed);
         TDF_Label compLabel = shapeTool->AddComponent(parentLabel, shapeLabel, loc);
         if (compLabel.IsNull())
             throw std::runtime_error("xcafAddComponent: parent must be a part or an assembly, not a component");

@@ -170,7 +170,15 @@ export class XCAFDocument {
      * identity, carrying the part's name and color, so `getChildren(parent)`
      * then lists that component ahead of the new one and exports keep both.
      * A component label cannot take children; resolve it with
-     * {@link getReferredLabel} first. A sub-shape label cannot take them either. A part's own geometry as its first child
+     * {@link getReferredLabel} first. A sub-shape label cannot take them either.
+     *
+     * A compound that wraps a single shape, as most boolean results do, is
+     * placed as that shape: the component refers to a part that holds it, and
+     * the wrapper adds no assembly level. A location that the member carries
+     * becomes part of the component's placement, so {@link getLocation} includes
+     * it. Any other compound that the document does not hold, one with several
+     * members or with a compound or compsolid inside, becomes a sub-assembly of
+     * its members. A part's own geometry as its first child
      * gives two instances of one prototype. Throws if `shape` is, or contains,
      * `parent` itself or an assembly that holds it.
      */

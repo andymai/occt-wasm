@@ -20,6 +20,7 @@
 #include <TDocStd_Application.hxx>
 #include <TDocStd_Document.hxx>
 #include <TopAbs_ShapeEnum.hxx>
+#include <TopLoc_Location.hxx>
 #include <TopTools_ShapeMapHasher.hxx>
 #include <TopoDS_Shape.hxx>
 #include <UnitsMethods_LengthUnit.hxx>
@@ -47,6 +48,15 @@ bool xcafShapeHolds(const XCAFDoc_ShapeTool& shapeTool, const TopoDS_Shape& shap
 TopoDS_Shape xcafGeometryToMove(const TDF_Label& label);
 // A rigid placement from a 3x4 row-major matrix. Throws for a scale, a shear or a mirror.
 gp_Trsf xcafRigidPlacement(const std::array<double, 12>& matrix, const char* op);
+// What a component made from `shape` places. A compound that the document does not hold,
+// with one member that is no compound or compsolid, stands for that member: split, as a
+// boolean result then was, it only added an assembly level. The shape returned is then
+// the member without its location, which is also how OCCT's own split looks members up,
+// and `memberPlacement` is that location, for the component to carry. Keeping the
+// compound as one part is no answer: the STEP writer drops a component's color on such a
+// part when the member has a location.
+TopoDS_Shape xcafSoleMember(const XCAFDoc_ShapeTool& shapeTool, const TopoDS_Shape& shape,
+                            TopLoc_Location& memberPlacement);
 // XCAFDoc_ShapeTool::AddShape with a compound split into an assembly. For a shape the
 // document already holds it skips OCCT's prepare step, which changes nothing in what is
 // found, walks a shared nest of compounds once for each use, and rewrites the caller's
