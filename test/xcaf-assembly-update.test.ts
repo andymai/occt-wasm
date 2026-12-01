@@ -163,9 +163,10 @@ describe("XCAF assemblies after components are added", () => {
 
 });
 
-// A rebuild after every add makes N adds cost N squared: four times the
-// components then take about sixteen times as long, against about four when
-// the adds are linear. The bound sits between, clear of timer noise.
+// With a rebuild after every add, the cost of N adds grows with N squared, and 6400
+// of them take far longer than this bound. Linear adds take a small fraction of it,
+// which leaves room for a slow or busy runner. A ratio of two timings did not: at a
+// few milliseconds each, noise decided it.
 describe("XCAF component adds stay linear", () => {
     const at = (tx: number) => ({ location: { tx } });
     /** Reads a label's shape, as a caller that wants its name would, and drops the handle. */
@@ -211,20 +212,13 @@ describe("XCAF component adds stay linear", () => {
 
     it.each(loops)("with %s", (_name, setUp) => {
         const step = setUp();
-        const seconds = (count: number) => {
-            const doc = kernel.createXCAFDocument();
-            const root = emptyAssembly(doc);
-            const start = performance.now();
-            for (let i = 0; i < count; i++) {
-                step(doc, root, i);
-            }
-            const elapsed = performance.now() - start;
-            doc.close();
-            return elapsed;
-        };
-        const best = (count: number) => Math.min(seconds(count), seconds(count), seconds(count));
-
-        best(500);
-        expect(best(4000) / best(1000)).toBeLessThan(9);
-    }, 120_000);
+        const doc = kernel.createXCAFDocument();
+        const root = emptyAssembly(doc);
+        const start = performance.now();
+        for (let i = 0; i < 6400; i++) {
+            step(doc, root, i);
+        }
+        expect((performance.now() - start) / 1000).toBeLessThan(3);
+        doc.close();
+    }, 300_000);
 });
