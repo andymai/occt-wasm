@@ -2,13 +2,20 @@
 
 [[IgnoredVulns]]
 id = "GHSA-g3hv-75wg-m249"
-ignoreUntil = 2026-12-01
+effectiveUntil = 2027-02-01
 reason = """
-minimatch 10.2.5 is dev-only, reached through eslint, @eslint/config-array,
-@typescript-eslint/typescript-estree and typedoc. The fix exists only in
-minimatch 11.0.1 and every one of those parents still declares ^10. The
-amplification runs only when a glob is compiled with optimizationLevel >= 2;
-none of the four passes optimizationLevel, so they take minimatch's default
-level 1, and every glob they see is authored in this repo. Recheck when those
-parents accept minimatch 11.
+minimatch 10.2.6 reaches the lockfile only through typedoc 0.28.20, which pins
+minimatch ^10. The fix exists only in minimatch 11, and typedoc 0.28 does not
+support it. The bug needs an attacker-controlled glob pattern. typedoc reads
+its patterns from typedoc.json in this repository, and only when it builds the
+docs. Recheck when typedoc accepts minimatch 11.
+"""
+
+[[IgnoredVulns]]
+id = "GHSA-c859-jr93-m5j4"
+effectiveUntil = 2027-02-01
+reason = """
+The bug is in minimatch.escape(). typedoc imports only the Minimatch class and
+never calls escape(). The fix exists only in minimatch 11, which typedoc 0.28
+does not support. Recheck when typedoc accepts minimatch 11.
 """
