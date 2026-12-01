@@ -150,7 +150,9 @@ export class XCAFDocument {
      * identity, carrying the part's name and color, so `getChildren(parent)`
      * then lists that component ahead of the new one and exports keep both.
      * A component label cannot take children; resolve it with
-     * {@link getReferredLabel} first.
+     * {@link getReferredLabel} first. A sub-shape label cannot take them either. A part's own geometry as its first child
+     * gives two instances of one prototype. Throws if `shape` is, or contains,
+     * `parent` itself or an assembly that holds it.
      */
     addChild(parent: LabelTag, shape: ShapeHandle, options?: AddChildOptions): LabelTag {
         this.#ensureOpen();
