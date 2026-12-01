@@ -57,10 +57,8 @@ const expectColor = (got: number[], want: number[]) => want.forEach((value, i) =
 
 const wrappers: [string, () => number][] = [
     ["one solid", () => compound(cube(2))],
-    ["one located solid", () => compound(shifted(cube(2), 3))],
-    ["a located compound of one solid", () => shifted(compound(cube(2)), 3)],
     ["a cut", () => kernel.cut(cube(10), kernel.makeCylinder(2, 10))],
-    ["a cut of a located solid", () => kernel.cut(shifted(cube(10), 5), kernel.makeCylinder(1, 10))],
+    ["a cut of a located solid", () => kernel.cut(shifted(cube(10), 5), shifted(kernel.makeCylinder(2, 10), 5))],
     ["a fuse of located solids", () => kernel.fuse(shifted(cube(2), 3), shifted(cube(2), 4))],
     ["one face", () => compound(subShape("face"))],
     ["one shell", () => compound(subShape("shell"))],
@@ -95,7 +93,7 @@ describe("XCAFDocument.addChild with a compound around one shape", () => {
     it("places one wrapper twice as two instances of one part, each with its own color", () => {
         const doc = kernel.createXCAFDocument();
         const root = emptyAssembly(doc);
-        const drilled = kernel.cut(shifted(cube(10), 5), kernel.makeCylinder(1, 10));
+        const drilled = kernel.cut(cube(10), kernel.makeCylinder(2, 10));
         const first = doc.addChild(root, drilled, { color: COLOR });
         const second = doc.addChild(root, drilled, { color: OTHER, location: { ty: 40 } });
 
@@ -107,38 +105,12 @@ describe("XCAFDocument.addChild with a compound around one shape", () => {
         doc.close();
     });
 
-    // A nest still splits, which is OCCT's own placement of the same geometry.
-    it("applies the member's location inside the given placement", () => {
-        const location = { tx: 100, ty: 20, rz: 90, rx: 30 };
-        const rootBounds = (shape: number) => {
-            const doc = kernel.createXCAFDocument();
-            const root = emptyAssembly(doc);
-            doc.addChild(root, shape, { location });
-            const result = doc.getLabelInfo(root).shapeHandle;
-            doc.close();
-            return result;
-        };
-        const moved = shifted(kernel.makeBox(1, 2, 3), 7);
-
-        expectSameBounds(rootBounds(compound(moved)), rootBounds(compound(compound(moved))));
-    });
-
-    it("includes the member's location in the component's location", () => {
-        const doc = kernel.createXCAFDocument();
-        const root = emptyAssembly(doc);
-        const component = doc.addChild(root, compound(shifted(cube(2), 7)), { location: { tz: 4 } });
-
-        const location = doc.getLocation(component);
-        [location[3], location[7], location[11]].forEach((value, i) => expect(value).toBeCloseTo([7, 0, 4][i]!, 9));
-        doc.close();
-    });
-
     it("places a member the document holds as an instance of that part", () => {
         const doc = kernel.createXCAFDocument();
         const solid = cube(2);
         const held = doc.addShape(solid);
         const root = emptyAssembly(doc);
-        const component = doc.addChild(root, compound(shifted(solid, 7)));
+        const component = doc.addChild(root, compound(solid));
 
         expect(doc.getReferredLabel(component)).toBe(held);
         doc.close();
@@ -168,13 +140,117 @@ describe("XCAFDocument.addChild with a compound around one shape", () => {
         const doc = kernel.createXCAFDocument();
         const solid = cube(2);
         const part = doc.addShape(solid);
-        doc.addChild(part, compound(shifted(solid, 5)));
+        doc.addChild(part, compound(solid), { location: { tx: 5 } });
 
         const children = doc.getChildren(part);
         expect(children).toHaveLength(2);
         const [own, added] = children.map((label: number) => doc.getReferredLabel(label));
         expect(added).toBe(own);
         expect(kernel.getVolume(doc.getLabelInfo(part).shapeHandle)).toBeCloseTo(16, 6);
+        doc.close();
+    });
+});
+
+// The document holds no label for the compound, so addShape would store its solid again.
+describe("XCAFDocument.addShape with a compound that addChild placed", () => {
+    const solids = (doc: any) => count(doc.exportSTEP(), "MANIFOLD_SOLID_BREP");
+    const placedThen = (shape: number) => {
+        const doc = kernel.createXCAFDocument();
+        const root = emptyAssembly(doc);
+        const part = doc.getReferredLabel(doc.addChild(root, shape, { location: { ty: 40 } }));
+        return { doc, root, part };
+    };
+
+    it.each([{}, { assembly: true }])("gives the part back, with options %o", (options) => {
+        const drilled = kernel.cut(cube(10), kernel.makeCylinder(2, 10));
+        const { doc, root, part } = placedThen(drilled);
+
+        expect(doc.addShape(drilled, options)).toBe(part);
+        expect(doc.getRoots()).toEqual([root]);
+        expect(solids(doc)).toBe(1);
+        doc.close();
+    });
+
+    it("adds a located root that shares the part when the compound is moved afterwards", () => {
+        const drilled = kernel.cut(cube(10), kernel.makeCylinder(2, 10));
+        const moved = shifted(drilled, 30);
+        const { doc, part } = placedThen(drilled);
+        const label = doc.addShape(moved);
+
+        expect(doc.getReferredLabel(label)).toBe(part);
+        expectSameBounds(doc.getLabelInfo(label).shapeHandle, moved);
+        expect(solids(doc)).toBe(1);
+        doc.close();
+    });
+
+    it("still finds the solid after its part gains a child", () => {
+        const drilled = kernel.cut(cube(10), kernel.makeCylinder(2, 10));
+        const { doc, root, part } = placedThen(drilled);
+        doc.addChild(part, cube(1), { location: { tx: 50 } });
+        const label = doc.addShape(drilled);
+
+        expect(doc.getRoots()).toEqual([root]);
+        expect(kernel.getVolume(doc.getLabelInfo(label).shapeHandle)).toBeCloseTo(kernel.getVolume(drilled), 6);
+        expect(solids(doc)).toBe(2);
+        doc.close();
+    });
+
+    it("gives the sub-assembly back for a compound that split because its member is located", () => {
+        const wrapper = compound(shifted(cube(2), 3));
+        const { doc, root, part } = placedThen(wrapper);
+
+        expect(doc.addShape(wrapper)).toBe(part);
+        expect(doc.getRoots()).toEqual([root]);
+        doc.close();
+    });
+
+    // OCCT's split writes into the compound it is given, so another document that splits a
+    // compound around this one changes it too.
+    const splitElsewhere = (shape: number) => {
+        const other = kernel.createXCAFDocument();
+        other.addShape(compound(shape, cube(1)), { assembly: true });
+        other.close();
+    };
+
+    it("finds the part after another document split a compound around it", () => {
+        const drilled = kernel.cut(cube(10), kernel.makeCylinder(2, 10));
+        const { doc, root, part } = placedThen(drilled);
+        splitElsewhere(drilled);
+
+        expect(doc.addShape(drilled)).toBe(part);
+        expect(doc.getRoots()).toEqual([root]);
+        doc.close();
+    });
+
+    it("places a part for a compound that another document split before", () => {
+        const drilled = kernel.cut(cube(10), kernel.makeCylinder(2, 10));
+        splitElsewhere(drilled);
+        const { doc, part } = placedThen(drilled);
+
+        expect(doc.getLabelInfo(part).isAssembly).toBe(false);
+        doc.close();
+    });
+
+    it("treats a compound taken out of a split compound as unmoved", () => {
+        const outer = compound(kernel.cut(cube(10), kernel.makeCylinder(2, 10)), cube(1));
+        const other = kernel.createXCAFDocument();
+        other.addShape(outer, { assembly: true });
+        other.close();
+        const [inner] = kernel.iterShapes(outer);
+        const { doc, root, part } = placedThen(inner);
+
+        expect(doc.getLabelInfo(part).isAssembly).toBe(false);
+        expect(doc.addShape(inner)).toBe(part);
+        expect(doc.getRoots()).toEqual([root]);
+        doc.close();
+    });
+
+    it("keeps one document's compounds out of another", () => {
+        const wrapper = compound(cube(2));
+        placedThen(wrapper).doc.close();
+        const doc = kernel.createXCAFDocument();
+
+        expect(kernel.getShapeType(doc.getLabelInfo(doc.addShape(wrapper)).shapeHandle)).toBe("compound");
         doc.close();
     });
 });
@@ -190,6 +266,8 @@ describe("XCAFDocument.addChild still splits", () => {
         ["two solids", () => compound(cube(1), shifted(cube(2), 10)), 2],
         ["a nest of one solid", () => compound(compound(cube(1))), 1],
         ["a compound of one compsolid", () => compound(compsolid()), 1],
+        ["a compound of one located solid", () => compound(shifted(cube(2), 3)), 1],
+        ["a cut that misses a located solid", () => kernel.cut(shifted(cube(10), 5), kernel.makeCylinder(1, 10)), 1],
         ["an empty compound", () => compound(), 0],
     ];
 
@@ -200,6 +278,18 @@ describe("XCAFDocument.addChild still splits", () => {
 
         expect(doc.getLabelInfo(sub).isAssembly).toBe(true);
         expect(doc.getChildren(sub)).toHaveLength(components);
+        doc.close();
+    });
+
+    // OCCT puts a located reference label between the component and the sub-assembly.
+    it("a moved compound of one solid into a sub-assembly", () => {
+        const doc = kernel.createXCAFDocument();
+        const root = emptyAssembly(doc);
+        const moved = doc.getReferredLabel(doc.addChild(root, shifted(compound(cube(2)), 3)));
+        const sub = doc.getReferredLabel(moved);
+
+        expect(doc.getLabelInfo(sub).isAssembly).toBe(true);
+        expect(doc.getChildren(sub)).toHaveLength(1);
         doc.close();
     });
 

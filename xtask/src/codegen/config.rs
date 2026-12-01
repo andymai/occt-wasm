@@ -6825,7 +6825,8 @@ Handle(XCAFDoc_ShapeTool) shapeTool =
 // never emitted as a STYLED_ITEM for the underlying solid. Treating a root shape
 // as one part keeps per-label colors attached to its geometry.
 xcafUpdateBeforeAddShape(*shapeTool, it->second.staleAssemblies, get(shapeId));
-TDF_Label label = shapeTool->AddShape(get(shapeId), Standard_False);
+const TopoDS_Shape shape = xcafStandIn(*shapeTool, it->second.soleWrappers, get(shapeId));
+TDF_Label label = shapeTool->AddShape(shape, Standard_False);
 
 int facadeId = registerLabel(it->second, label);
 return facadeId;",
@@ -6859,7 +6860,8 @@ if (shape.ShapeType() != TopAbs_COMPOUND)
 Handle(XCAFDoc_ShapeTool) shapeTool =
     XCAFDoc_DocumentTool::ShapeTool(it->second.doc->Main());
 xcafUpdateBeforeAddShape(*shapeTool, it->second.staleAssemblies, shape);
-TDF_Label label = xcafAddAsAssembly(*shapeTool, shape);
+TDF_Label label =
+    xcafAddAsAssembly(*shapeTool, xcafStandIn(*shapeTool, it->second.soleWrappers, shape));
 
 int facadeId = registerLabel(it->second, label);
 return facadeId;",
@@ -6902,9 +6904,7 @@ if (!shapeTool->IsTopLevel(parentLabel))
 if (child.IsNull())
     throw std::runtime_error(\"xcafAddComponent: the child shape is null\");
 xcafUpdateBeforeAddShape(*shapeTool, it->second.staleAssemblies, child);
-// A compound around a single shape is placed as that shape.
-TopLoc_Location memberPlacement;
-const TopoDS_Shape placed = xcafSoleMember(*shapeTool, child, memberPlacement);
+const TopoDS_Shape placed = xcafSoleMember(*shapeTool, child);
 
 // A part that takes a first child becomes an assembly that still places its geometry.
 const TopoDS_Shape own = xcafGeometryToMove(parentLabel);
@@ -6924,7 +6924,7 @@ if (std::abs(rx) > 1e-12 || std::abs(ry) > 1e-12 || std::abs(rz) > 1e-12) {
     trsf = rotZ * rotY * rotX;
 }
 trsf.SetTranslationPart(gp_Vec(tx, ty, tz));
-const TopLoc_Location loc = TopLoc_Location(trsf) * memberPlacement;
+TopLoc_Location loc(trsf);
 
 // First add the shape as a standalone label, then add as component with location
 TDF_Label shapeLabel = xcafAddAsAssembly(*shapeTool, placed);
@@ -6932,6 +6932,8 @@ TDF_Label compLabel = shapeTool->AddComponent(parentLabel, shapeLabel, loc);
 if (compLabel.IsNull())
     throw std::runtime_error(\"xcafAddComponent: parent must be a part or an assembly, not a component\");
 xcafMarkStale(it->second.staleAssemblies, parentLabel);
+if (!placed.IsPartner(child))
+    it->second.soleWrappers.Add(child.Located(TopLoc_Location()));
 
 int facadeId = registerLabel(it->second, compLabel);
 return facadeId;",

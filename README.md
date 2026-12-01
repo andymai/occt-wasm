@@ -321,7 +321,7 @@ doc.close();
 const imported = kernel.importXCAFFromSTEP(stepData);
 ```
 
-In an imported assembly, each component is a placed reference to a prototype label (a part or sub-assembly). To walk the assembly, resolve each component with `getReferredLabel` to reach the name, named sub-shapes, and children of the prototype. To author the same structure, add a compound with `doc.addShape(compound, { assembly: true })`. `addChild` places a compound around one solid or other single shape, as a boolean result often is, as that shape. Any other compound that the document does not hold becomes a sub-assembly of its members.
+In an imported assembly, each component is a placed reference to a prototype label (a part or sub-assembly). To walk the assembly, resolve each component with `getReferredLabel` to reach the name, named sub-shapes, and children of the prototype. To author the same structure, add a compound with `doc.addShape(compound, { assembly: true })`. Many boolean results are a compound around one shape. If the document does not hold such a compound, `addChild` places the shape itself. This applies only if the shape is not a compound or compsolid, and neither it nor the compound has a location. Any other compound that the document does not hold becomes a sub-assembly of its members.
 
 ```typescript check doc
 import type { LabelTag } from "occt-wasm";

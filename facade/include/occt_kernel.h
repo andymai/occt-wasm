@@ -20,7 +20,6 @@
 #include <TDocStd_Application.hxx>
 #include <TDocStd_Document.hxx>
 #include <TopAbs_ShapeEnum.hxx>
-#include <TopLoc_Location.hxx>
 #include <TopTools_ShapeMapHasher.hxx>
 #include <TopoDS_Shape.hxx>
 #include <UnitsMethods_LengthUnit.hxx>
@@ -49,14 +48,23 @@ TopoDS_Shape xcafGeometryToMove(const TDF_Label& label);
 // A rigid placement from a 3x4 row-major matrix. Throws for a scale, a shear or a mirror.
 gp_Trsf xcafRigidPlacement(const std::array<double, 12>& matrix, const char* op);
 // What a component made from `shape` places. A compound that the document does not hold,
-// with one member that is no compound or compsolid, stands for that member: split, as a
-// boolean result then was, it only added an assembly level. The shape returned is then
-// the member without its location, which is also how OCCT's own split looks members up,
-// and `memberPlacement` is that location, for the component to carry. Keeping the
-// compound as one part is no answer: the STEP writer drops a component's color on such a
-// part when the member has a location.
-TopoDS_Shape xcafSoleMember(const XCAFDoc_ShapeTool& shapeTool, const TopoDS_Shape& shape,
-                            TopLoc_Location& memberPlacement);
+// with one member that has no location and is no compound or compsolid, stands for that
+// member, because a split only adds an assembly level around it. Storing the compound as
+// one part instead is no answer: a STEP file then holds the member's geometry again for
+// each compound around it. A member with a location keeps the split, because addShape
+// would need a second, located label for it, which a STEP file places a second time. A
+// location that moves nothing counts as none: OCCT's split writes one into the compound it
+// is given, so the answer would otherwise depend on where the compound had been before.
+TopoDS_Shape xcafSoleMember(const XCAFDoc_ShapeTool& shapeTool, const TopoDS_Shape& shape);
+// What addShape adds for `shape`. The document holds no label for a compound that
+// addChild placed as its member, so adding that compound would store its geometry a second
+// time. It stands for the member again, also when it is moved. The member takes the
+// compound's location and not its own, which a split elsewhere can write. `wrappers` holds
+// those compounds without a location.
+TopoDS_Shape
+xcafStandIn(const XCAFDoc_ShapeTool& shapeTool,
+            const NCollection_IndexedMap<TopoDS_Shape, TopTools_ShapeMapHasher>& wrappers,
+            const TopoDS_Shape& shape);
 // XCAFDoc_ShapeTool::AddShape with a compound split into an assembly. For a shape the
 // document already holds it skips OCCT's prepare step, which changes nothing in what is
 // found, walks a shared nest of compounds once for each use, and rewrites the caller's
@@ -917,6 +925,8 @@ class OcctKernel {
         std::unordered_map<TDF_Label, int> labelIds;
         int nextLabelId = 1;
         std::unordered_set<TDF_Label> staleAssemblies;
+        // The compounds that addChild placed as their member: see xcafStandIn.
+        NCollection_IndexedMap<TopoDS_Shape, TopTools_ShapeMapHasher> soleWrappers;
         // The unit a STEP export writes when the caller names none.
         UnitsMethods_LengthUnit lengthUnit = UnitsMethods_LengthUnit_Millimeter;
     };
