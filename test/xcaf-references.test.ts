@@ -438,6 +438,7 @@ describe("XCAFDocument.addChild with the parent's own geometry", () => {
         expect(() => doc.addChild(face, box)).toThrow(/sub-shape/);
         expect(doc.getRoots()).toEqual([part]);
         expect(doc.getSubShapes(part)).toEqual([face]);
+        expect(doc.getChildren(face)).toEqual([]);
         doc.close();
     });
 
