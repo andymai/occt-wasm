@@ -1,0 +1,25 @@
+ts/src/index.ts
+  s_adfa5711487af8::t_166c6e024fa589 1286-1289
+xtask/src/codegen/config.rs
+  s_adfa5711487af8::t_d9e737231c8b71 1485-1487
+test/general-transform-lines.test.ts
+  s_adfa5711487af8::t_e7ac874b9b5215 1-111
+facade/generated/kernel.cpp
+  s_adfa5711487af8::t_ce3a4d1210c98a 2658-2660
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8cb26229d0a9720fe44737d84ce58e612c65c3f7",
+  "prompts": {},
+  "sessions": {
+    "s_adfa5711487af8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0054ddd3-2b7f-4c27-ac9c-e3ad27edf891",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
