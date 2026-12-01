@@ -27,10 +27,19 @@ class BRepOffsetAPI_ThruSections;
 class Bnd_Box;
 class BRepTools_History;
 class GProp_GProps;
+class XCAFDoc_ShapeTool;
 
 // XCAF helpers (defined in kernel.cpp, used by generated xcaf methods)
 const Handle(TDocStd_Application) & getXCAFApp();
 TDF_Label lookupLabel(const std::map<int, TDF_Label>& registry, int labelId);
+// True when `target` is `item`, or sits inside it through references and components.
+bool xcafContains(const TDF_Label& item, const TDF_Label& target);
+// True when a component made from `shape` would put `target` inside itself. It follows
+// the search XCAFDoc_ShapeTool::AddShape makes for labels to reuse. When `target` is a
+// part whose geometry is about to move to a prototype, a match with `target` itself
+// stands for that prototype.
+bool xcafShapeHolds(const XCAFDoc_ShapeTool& shapeTool, const TopoDS_Shape& shape,
+                    const TDF_Label& target, bool targetMovesItsGeometry);
 
 // STL bytes to a face soup, as StlAPI_Reader reads a file; a null shape on failure.
 TopoDS_Shape readStl(const std::string& data);

@@ -6452,55 +6452,68 @@ int OcctKernel::xcafAddComponent(uint32_t docId, int parentLabelId, uint32_t sha
         // geometry it had, at identity, carrying the part's name and color. The
         // registered shape keeps its facade ID; the new part label is the prototype
         // behind that component.
+        TopoDS_Shape own;
+        bool movesOwnGeometry = false;
         if (!shapeTool->IsAssembly(parentLabel) && shapeTool->IsSimpleShape(parentLabel)) {
-            TopoDS_Shape own = shapeTool->GetShape(parentLabel);
-            bool empty = own.IsNull() || (own.ShapeType() == TopAbs_COMPOUND && own.NbChildren() == 0);
-            if (!empty) {
-                TDF_Label partLabel = shapeTool->NewShape();
-                shapeTool->SetShape(partLabel, own);
-                Handle(XCAFDoc_ColorTool) colorTool =
-                    XCAFDoc_DocumentTool::ColorTool(it->second.doc->Main());
-                const XCAFDoc_ColorType colorTypes[] = {XCAFDoc_ColorGen, XCAFDoc_ColorSurf,
-                                                        XCAFDoc_ColorCurv};
-                auto copyColors = [&](const TDF_Label& from, const TDF_Label& to) {
-                    Quantity_Color color;
-                    for (XCAFDoc_ColorType type : colorTypes) {
-                        if (colorTool->GetColor(from, type, color))
-                            colorTool->SetColor(to, color, type);
-                    }
-                };
-                copyColors(parentLabel, partLabel);
-                // Sub-shape labels live under the part; re-register them under the new
-                // prototype so their names, colors and facade tags follow the geometry.
-                NCollection_Sequence<TDF_Label> subs;
-                XCAFDoc_ShapeTool::GetSubShapes(parentLabel, subs);
-                for (int i = 1; i <= subs.Length(); ++i) {
-                    TDF_Label oldSub = subs.Value(i);
-                    TopoDS_Shape subShape;
-                    TDF_Label newSub;
-                    if (!XCAFDoc_ShapeTool::GetShape(oldSub, subShape) ||
-                        !shapeTool->AddSubShape(partLabel, subShape, newSub) || newSub.IsNull())
-                        continue;
-                    Handle(TDataStd_Name) subName;
-                    if (oldSub.FindAttribute(TDataStd_Name::GetID(), subName))
-                        TDataStd_Name::Set(newSub, subName->Get());
-                    copyColors(oldSub, newSub);
-                    auto known = it->second.labelIds.find(oldSub);
-                    if (known != it->second.labelIds.end()) {
-                        int tagId = known->second;
-                        it->second.labelIds.erase(known);
-                        it->second.labelIds.emplace(newSub, tagId);
-                        it->second.labelRegistry[tagId] = newSub;
-                    }
-                    oldSub.ForgetAllAttributes();
+            own = shapeTool->GetShape(parentLabel);
+            movesOwnGeometry = !own.IsNull() &&
+                               !(own.ShapeType() == TopAbs_COMPOUND && own.NbChildren() == 0);
+        }
+        // Refused before anything changes, so the document stays as it was.
+        if (xcafShapeHolds(*shapeTool, child, parentLabel, movesOwnGeometry))
+            throw std::runtime_error("xcafAddComponent: an assembly cannot contain itself");
+        if (movesOwnGeometry) {
+            TDF_Label partLabel = shapeTool->NewShape();
+            shapeTool->SetShape(partLabel, own);
+            Handle(XCAFDoc_ColorTool) colorTool =
+                XCAFDoc_DocumentTool::ColorTool(it->second.doc->Main());
+            const XCAFDoc_ColorType colorTypes[] = {XCAFDoc_ColorGen, XCAFDoc_ColorSurf,
+                                                    XCAFDoc_ColorCurv};
+            auto copyColors = [&](const TDF_Label& from, const TDF_Label& to) {
+                Quantity_Color color;
+                for (XCAFDoc_ColorType type : colorTypes) {
+                    if (colorTool->GetColor(from, type, color))
+                        colorTool->SetColor(to, color, type);
                 }
-                TDF_Label ownComp = shapeTool->AddComponent(parentLabel, partLabel, TopLoc_Location());
-                Handle(TDataStd_Name) nameAttr;
-                if (parentLabel.FindAttribute(TDataStd_Name::GetID(), nameAttr)) {
-                    TDataStd_Name::Set(partLabel, nameAttr->Get());
-                    TDataStd_Name::Set(ownComp, nameAttr->Get());
+            };
+            copyColors(parentLabel, partLabel);
+            // Sub-shape labels live under the part; re-register them under the new
+            // prototype so their names, colors and facade tags follow the geometry.
+            NCollection_Sequence<TDF_Label> subs;
+            XCAFDoc_ShapeTool::GetSubShapes(parentLabel, subs);
+            for (int i = 1; i <= subs.Length(); ++i) {
+                TDF_Label oldSub = subs.Value(i);
+                TopoDS_Shape subShape;
+                TDF_Label newSub;
+                if (!XCAFDoc_ShapeTool::GetShape(oldSub, subShape) ||
+                    !shapeTool->AddSubShape(partLabel, subShape, newSub) || newSub.IsNull())
+                    continue;
+                Handle(TDataStd_Name) subName;
+                if (oldSub.FindAttribute(TDataStd_Name::GetID(), subName))
+                    TDataStd_Name::Set(newSub, subName->Get());
+                copyColors(oldSub, newSub);
+                auto known = it->second.labelIds.find(oldSub);
+                if (known != it->second.labelIds.end()) {
+                    int tagId = known->second;
+                    it->second.labelIds.erase(known);
+                    it->second.labelIds.emplace(newSub, tagId);
+                    it->second.labelRegistry[tagId] = newSub;
                 }
+                oldSub.ForgetAllAttributes();
             }
+            TDF_Label ownComp = shapeTool->AddComponent(parentLabel, partLabel, TopLoc_Location());
+            Handle(TDataStd_Name) nameAttr;
+            if (parentLabel.FindAttribute(TDataStd_Name::GetID(), nameAttr)) {
+                TDataStd_Name::Set(partLabel, nameAttr->Get());
+                TDataStd_Name::Set(ownComp, nameAttr->Get());
+            }
+            // The parent still stores its old geometry. Rebuild its compound now, or the
+            // AddShape below finds the parent for that geometry and adds it to itself.
+            TopoDS_Compound assembled;
+            BRep_Builder builder;
+            builder.MakeCompound(assembled);
+            builder.Add(assembled, own);
+            shapeTool->SetShape(parentLabel, assembled);
         }
         
         // Build location transform (Euler angles in radians)

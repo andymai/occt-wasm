@@ -79,6 +79,7 @@
 #include <TopoDS_Vertex.hxx>
 #include <TopoDS_Wire.hxx>
 #include <XCAFDoc_DocumentTool.hxx>
+#include <XCAFDoc_ShapeTool.hxx>
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -95,6 +96,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -135,6 +137,59 @@ TDF_Label lookupLabel(const std::map<int, TDF_Label>& registry, int labelId) {
         throw std::runtime_error("invalid label ID: " + std::to_string(labelId));
     }
     return it->second;
+}
+
+namespace {
+
+// `seen` keeps a prototype that many components share from being walked again.
+bool labelContains(const TDF_Label& item, const TDF_Label& target,
+                   std::unordered_set<TDF_Label>& seen) {
+    if (item == target) {
+        return true;
+    }
+    if (!seen.insert(item).second) {
+        return false;
+    }
+    TDF_Label referred;
+    if (XCAFDoc_ShapeTool::GetReferredShape(item, referred)) {
+        return labelContains(referred, target, seen);
+    }
+    NCollection_Sequence<TDF_Label> components;
+    XCAFDoc_ShapeTool::GetComponents(item, components);
+    for (int i = 1; i <= components.Length(); ++i) {
+        if (labelContains(components.Value(i), target, seen)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+} // namespace
+
+bool xcafContains(const TDF_Label& item, const TDF_Label& target) {
+    std::unordered_set<TDF_Label> seen;
+    return labelContains(item, target, seen);
+}
+
+bool xcafShapeHolds(const XCAFDoc_ShapeTool& shapeTool, const TopoDS_Shape& shape,
+                    const TDF_Label& target, bool targetMovesItsGeometry) {
+    const TopoDS_Shape unlocated = shape.Located(TopLoc_Location());
+    TDF_Label found;
+    if (shapeTool.FindShape(shape, found, true) || shapeTool.FindShape(unlocated, found, true)) {
+        if (targetMovesItsGeometry && found == target) {
+            return false;
+        }
+        return xcafContains(found, target);
+    }
+    if (shape.ShapeType() != TopAbs_COMPOUND) {
+        return false;
+    }
+    for (TopoDS_Iterator it(unlocated); it.More(); it.Next()) {
+        if (xcafShapeHolds(shapeTool, it.Value(), target, targetMovesItsGeometry)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 // --- STL import ---

@@ -338,6 +338,108 @@ describe("a part that takes children becomes an assembly", () => {
     });
 });
 
+describe("XCAFDocument.addChild with the parent's own geometry", () => {
+    const nauo = (step: string) => step.match(/NEXT_ASSEMBLY_USAGE_OCCURRENCE\(/g)?.length ?? 0;
+    const emptyAssembly = (doc: any) => doc.addShape(kernel.makeCompound([]), { assembly: true });
+
+    it("places it as a second instance of one prototype when it is the first child", () => {
+        const box = kernel.makeBox(10, 20, 30);
+        const doc = kernel.createXCAFDocument();
+        const root = doc.addShape(box, { name: "block" });
+        doc.addChild(root, box, { location: { tx: 50 } });
+
+        expect(doc.getRoots()).toEqual([root]);
+        const [first, second] = doc.getChildren(root);
+        expect(doc.getReferredLabel(second)).toBe(doc.getReferredLabel(first));
+        const solid = kernel.importStep(doc.exportSTEP());
+        expect(kernel.getVolume(solid)).toBeCloseTo(12000, 3);
+        expect(kernel.getBoundingBox(solid).xmax).toBeCloseTo(60, 3);
+        doc.close();
+    });
+
+    it("does the same when the shape carries a location", () => {
+        const box = kernel.makeBox(10, 20, 30);
+        const doc = kernel.createXCAFDocument();
+        const root = doc.addShape(box);
+        doc.addChild(root, kernel.located(box, [1, 0, 0, 40, 0, 1, 0, 0, 0, 0, 1, 0]));
+
+        expect(doc.getRoots()).toEqual([root]);
+        const solid = kernel.importStep(doc.exportSTEP());
+        expect(kernel.getVolume(solid)).toBeCloseTo(12000, 3);
+        expect(kernel.getBoundingBox(solid).xmax).toBeCloseTo(50, 3);
+        doc.close();
+    });
+
+    const cycles: [string, (doc: any) => { parent: number; child: number }][] = [
+        [
+            "an assembly's own shape",
+            (doc) => {
+                const root = emptyAssembly(doc);
+                doc.addChild(root, kernel.makeBox(1, 1, 1));
+                return { parent: root, child: doc.getLabelInfo(root).shapeHandle };
+            },
+        ],
+        [
+            "the shape of an assembly that holds the parent",
+            (doc) => {
+                const inner = kernel.makeCompound([kernel.makeBox(1, 1, 1)]);
+                const root = doc.addShape(kernel.makeCompound([inner]), { assembly: true });
+                const sub = doc.getReferredLabel(doc.getChildren(root)[0]);
+                return { parent: sub, child: doc.getLabelInfo(root).shapeHandle };
+            },
+        ],
+        [
+            "a new compound around the parent's shape",
+            (doc) => {
+                const root = emptyAssembly(doc);
+                doc.addChild(root, kernel.makeBox(1, 1, 1));
+                return { parent: root, child: kernel.makeCompound([doc.getLabelInfo(root).shapeHandle]) };
+            },
+        ],
+        [
+            "an assembly that uses the parent part",
+            (doc) => {
+                const root = doc.addShape(kernel.makeCompound([kernel.makeBox(1, 1, 1)]), { assembly: true });
+                const part = doc.getReferredLabel(doc.getChildren(root)[0]);
+                return { parent: part, child: doc.getLabelInfo(root).shapeHandle };
+            },
+        ],
+        [
+            "an empty part's own shape",
+            (doc) => {
+                const part = doc.addShape(kernel.makeCompound([]));
+                return { parent: part, child: doc.getLabelInfo(part).shapeHandle };
+            },
+        ],
+    ];
+
+    it.each(cycles)("refuses %s, and leaves the document as it was", (_name, build) => {
+        const doc = kernel.createXCAFDocument();
+        const { parent, child } = build(doc);
+        const state = () => ({
+            roots: doc.getRoots(),
+            isAssembly: doc.getLabelInfo(parent).isAssembly,
+            children: doc.getChildren(parent),
+        });
+        const before = state();
+
+        expect(() => doc.addChild(parent, child)).toThrow(/cannot contain itself/);
+        expect(state()).toEqual(before);
+        doc.close();
+    });
+
+    it("still writes the assembly after a refused call", () => {
+        const doc = kernel.createXCAFDocument();
+        const root = emptyAssembly(doc);
+        doc.addChild(root, kernel.makeBox(1, 1, 1));
+        const count = nauo(doc.exportSTEP());
+
+        expect(() => doc.addChild(root, doc.getLabelInfo(root).shapeHandle)).toThrow();
+        expect(nauo(doc.exportSTEP())).toBe(count);
+        doc.close();
+    });
+});
+
 describe("XCAFDocument.exportGLTF", () => {
     it("returns .glb bytes, and ignores an Emscripten FS passed the old way", () => {
         const { doc } = buildAssembly();
