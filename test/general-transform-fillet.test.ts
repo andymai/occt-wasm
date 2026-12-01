@@ -119,7 +119,8 @@ describe("a fillet after generalTransform", () => {
             expect(built.edges).toBe(2 * TEETH);
             expect(result.edges).toBe(2 * TEETH);
             expect(result.newFaces).toBe(built.newFaces);
-            expect(Math.abs(result.change)).toBeLessThan(1e-4);
+            // The share of the volume the fillet takes or adds, which is near zero as built.
+            expect(Math.abs(result.change - built.change)).toBeLessThan(1e-5);
         });
     });
 
