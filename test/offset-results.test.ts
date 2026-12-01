@@ -36,6 +36,7 @@ const hashes = (shape: number) => kernel.getSubShapes(shape, "face").map((f: num
 
 const expectSameSolid = (got: number, want: number) => {
     expect(kernel.getShapeType(got)).toBe("solid");
+    expect(kernel.getVolume(got)).toBeGreaterThan(0);
     expect(kernel.getVolume(got)).toBeCloseTo(kernel.getVolume(want), 6);
 };
 
@@ -64,16 +65,22 @@ describe("a compound around one shape offsets as that shape", () => {
         ["offsetWithJoin", (s: number) => kernel.offset(s, 2, 1e-6, JoinType.Intersection)],
         ["offsetWithHistory", (s: number) => kernel.offsetWithHistory(s, -2, 1e-6, hashes(s), 1_000_000).result],
         ["thicken", (s: number) => kernel.thicken(s, 1, 1e-6)],
+        ["thickenWithHistory", (s: number) => kernel.thickenWithHistory(s, 1, 1e-6, [], 1000).result],
+        ["shell with no face removed", (s: number) => kernel.shell(s, [], 1, 1e-6)],
     ])("%s", (_name, call) => {
         const wrapped = cutL();
         expectSameSolid(call(wrapped), call(solidOf(wrapped)));
         expectSameSolid(call(kernel.makeCompound([wrapped])), call(solidOf(wrapped)));
     });
 
-    it("maps the history of the faces inside the compound", () => {
+    it.each(["offsetWithHistory", "shellWithHistory"])("%s reports the compound it was given", (method) => {
         const wrapped = cutL();
-        const evolution = kernel.offsetWithHistory(wrapped, -2, 1e-6, hashes(wrapped), 1_000_000);
+        const evolution =
+            method === "offsetWithHistory"
+                ? kernel.offsetWithHistory(wrapped, -2, 1e-6, hashes(wrapped), 1_000_000)
+                : kernel.shellWithHistory(wrapped, [kernel.getSubShapes(wrapped, "face")[0]], 1, 1e-6, hashes(wrapped), 1_000_000);
 
+        expect(evolution.inputShapes[0]).toBe(kernel.hashCode(wrapped, 1_000_000));
         expect(evolution.generated.length + evolution.modified.length).toBeGreaterThan(0);
     });
 
@@ -84,6 +91,26 @@ describe("a compound around one shape offsets as that shape", () => {
 
         expect(kernel.getShapeType(result)).toBe("solid");
         expect(kernel.getVolume(result)).toBeCloseTo(600, 6);
+    });
+
+    // Built outward with no face removed, the solid used to come back inside out.
+    it.each([
+        ["thicken by 1", (s: number) => kernel.thicken(s, 1, 1e-6)],
+        ["shell by -1", (s: number) => kernel.shell(s, [], -1, 1e-6)],
+    ])("returns a solid that is not inside out: %s", (_name, call) => {
+        const grown = call(kernel.makeBox(10, 10, 10));
+        const outside = kernel.translate(kernel.makeBox(5, 5, 5), 100, 0, 0);
+
+        expect(kernel.getVolume(grown)).toBeGreaterThan(1000);
+        expect(kernel.getVolume(kernel.intersect(grown, outside))).toBeCloseTo(0, 6);
+    });
+
+    it.each(["offsetWithHistory", "thickenWithHistory"])("%s keeps no result when it refuses the call", (method) => {
+        const input = box();
+        const before = kernel.shapeCount;
+
+        expect(() => kernel[method](input, 1, 1e-6, [], 0)).toThrow(/hashUpperBound/);
+        expect(kernel.shapeCount).toBe(before);
     });
 
     it("still refuses a compound of two solids", () => {

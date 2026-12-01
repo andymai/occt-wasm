@@ -2143,12 +2143,12 @@ uint32_t OcctKernel::shell(uint32_t solidId, std::vector<uint32_t> faceIds, doub
             facesToRemove.Append(get(fid));
         }
         BRepOffsetAPI_MakeThickSolid maker;
-        maker.MakeThickSolidByJoin(get(solidId), facesToRemove, -thickness, tolerance);
+        maker.MakeThickSolidByJoin(soleMember(get(solidId)), facesToRemove, -thickness, tolerance);
         maker.Build();
         if (!maker.IsDone()) {
             throw std::runtime_error("shell: operation failed");
         }
-        return store(requireShape(maker.Shape(), "shell"));
+        return store(normalizeSolidOrientation(requireShape(maker.Shape(), "shell")));
     } catch (const Standard_Failure& e) {
         throw std::runtime_error(std::string("shell: ") + e.what());
     }
@@ -2176,13 +2176,13 @@ uint32_t OcctKernel::shellWithJoin(uint32_t solidId, std::vector<uint32_t> faceI
             facesToRemove.Append(get(fid));
         }
         BRepOffsetAPI_MakeThickSolid maker;
-        maker.MakeThickSolidByJoin(get(solidId), facesToRemove, -thickness, tolerance,
+        maker.MakeThickSolidByJoin(soleMember(get(solidId)), facesToRemove, -thickness, tolerance,
                                    BRepOffset_Skin, Standard_False, Standard_False, jt);
         maker.Build();
         if (!maker.IsDone()) {
             throw std::runtime_error("shellWithJoin: operation failed");
         }
-        return store(requireShape(maker.Shape(), "shellWithJoin"));
+        return store(normalizeSolidOrientation(requireShape(maker.Shape(), "shellWithJoin")));
     } catch (const Standard_Failure& e) {
         throw std::runtime_error(std::string("shellWithJoin: ") + e.what());
     }
@@ -2286,7 +2286,8 @@ uint32_t OcctKernel::thicken(uint32_t shapeId, double thickness, double toleranc
         if (!maker.IsDone()) {
             throw std::runtime_error("thicken: operation failed");
         }
-        return store(requireShape(maker.Shape(), "thicken"));
+        // Built outward from a solid, the result is inside out.
+        return store(normalizeSolidOrientation(requireShape(maker.Shape(), "thicken")));
     } catch (const Standard_Failure& e) {
         throw std::runtime_error(std::string("thicken: ") + e.what());
     }
@@ -5913,13 +5914,14 @@ EvolutionData OcctKernel::shellWithHistory(uint32_t solidId, std::vector<uint32_
             facesToRemove.Append(get(fid));
         }
         BRepOffsetAPI_MakeThickSolid maker;
-        maker.MakeThickSolidByJoin(solid, facesToRemove, -thickness, tolerance);
+        maker.MakeThickSolidByJoin(soleMember(solid), facesToRemove, -thickness, tolerance);
         maker.Build();
         if (!maker.IsDone()) {
             throw std::runtime_error("shellWithHistory: operation failed");
         }
         BatchScope result(*this, 1);
-        uint32_t resultId = result.add(requireShape(maker.Shape(), "shellWithHistory"));
+        uint32_t resultId =
+            result.add(normalizeSolidOrientation(requireShape(maker.Shape(), "shellWithHistory")));
         EvolutionData evo = buildEvolution(maker, resultId, get(resultId), {solid}, inputFaceHashes, hashUpperBound);
         result.take();
         return evo;
@@ -5937,8 +5939,12 @@ EvolutionData OcctKernel::offsetWithHistory(uint32_t solidId, double distance, d
         if (!maker.IsDone()) {
             throw std::runtime_error("offsetWithHistory: operation failed");
         }
-        uint32_t resultId = store(requireShape(maker.Shape(), "offsetWithHistory"));
-        return buildEvolution(maker, resultId, get(resultId), {solid}, inputFaceHashes, hashUpperBound);
+        BatchScope result(*this, 1);
+        uint32_t resultId = result.add(requireShape(maker.Shape(), "offsetWithHistory"));
+        EvolutionData evo = buildEvolution(maker, resultId, get(resultId), {get(solidId)}, inputFaceHashes,
+                                           hashUpperBound);
+        result.take();
+        return evo;
     } catch (const Standard_Failure& e) {
         throw std::runtime_error(std::string("offsetWithHistory: ") + e.what());
     }
@@ -5953,14 +5959,15 @@ EvolutionData OcctKernel::shellWithHistoryAndJoin(uint32_t solidId, std::vector<
             facesToRemove.Append(get(fid));
         }
         BRepOffsetAPI_MakeThickSolid maker;
-        maker.MakeThickSolidByJoin(solid, facesToRemove, -thickness, tolerance, BRepOffset_Skin,
+        maker.MakeThickSolidByJoin(soleMember(solid), facesToRemove, -thickness, tolerance, BRepOffset_Skin,
                                    Standard_False, Standard_False, jt);
         maker.Build();
         if (!maker.IsDone()) {
             throw std::runtime_error("shellWithHistoryAndJoin: operation failed");
         }
         BatchScope result(*this, 1);
-        uint32_t resultId = result.add(requireShape(maker.Shape(), "shellWithHistoryAndJoin"));
+        uint32_t resultId =
+            result.add(normalizeSolidOrientation(requireShape(maker.Shape(), "shellWithHistoryAndJoin")));
         EvolutionData evo = buildEvolution(maker, resultId, get(resultId), {solid}, inputFaceHashes, hashUpperBound);
         result.take();
         return evo;
@@ -5982,7 +5989,8 @@ EvolutionData OcctKernel::offsetWithHistoryAndJoin(uint32_t solidId, double dist
         }
         BatchScope result(*this, 1);
         uint32_t resultId = result.add(requireShape(maker.Shape(), "offsetWithHistoryAndJoin"));
-        EvolutionData evo = buildEvolution(maker, resultId, get(resultId), {solid}, inputFaceHashes, hashUpperBound);
+        EvolutionData evo = buildEvolution(maker, resultId, get(resultId), {get(solidId)}, inputFaceHashes,
+                                           hashUpperBound);
         result.take();
         return evo;
     } catch (const Standard_Failure& e) {
@@ -6018,8 +6026,13 @@ EvolutionData OcctKernel::thickenWithHistory(uint32_t shapeId, double thickness,
         if (!maker.IsDone()) {
             throw std::runtime_error("thickenWithHistory: operation failed");
         }
-        uint32_t resultId = store(requireShape(maker.Shape(), "thickenWithHistory"));
-        return buildEvolution(maker, resultId, get(resultId), {shape}, inputFaceHashes, hashUpperBound);
+        BatchScope result(*this, 1);
+        uint32_t resultId = result.add(
+            normalizeSolidOrientation(requireShape(maker.Shape(), "thickenWithHistory")));
+        EvolutionData evo = buildEvolution(maker, resultId, get(resultId), {get(shapeId)},
+                                           inputFaceHashes, hashUpperBound);
+        result.take();
+        return evo;
     } catch (const Standard_Failure& e) {
         throw std::runtime_error(std::string("thickenWithHistory: ") + e.what());
     }

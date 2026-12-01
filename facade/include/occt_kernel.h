@@ -100,7 +100,7 @@ void requireSweepProfile(const TopoDS_Shape& profile, const char* op);
 int sweepSegmentLimit(const TopoDS_Shape& profile);
 
 // A compound that wraps a single shape, at any depth, stands for that shape. A boolean
-// result is often such a compound, and OCCT's offset gives a shell back for one.
+// result can be such a compound, and OCCT's offset builders give a shell back for one.
 TopoDS_Shape soleMember(const TopoDS_Shape& shape);
 // OCCT's offset builders can report success and hold no shape.
 const TopoDS_Shape& requireShape(const TopoDS_Shape& shape, const char* op);
