@@ -1482,7 +1482,9 @@ BRepBuilderAPI_GTransform maker(copier.Shape(), gt, true);
 if (!maker.IsDone()) {
     throw std::runtime_error(\"generalTransform: transform failed\");
 }
-return store(maker.Shape());",
+// An affine map keeps a line straight, but GTransform hands each one back as a spline,
+// and a fillet that ends against a straight spline can take far too much away.
+return store(straightenEdges(maker.Shape()));",
         includes: &["gp_GTrsf.hxx", "BRepBuilderAPI_Copy.hxx", "BRepBuilderAPI_GTransform.hxx"],
         category: "transforms",
         return_type: ReturnType::ShapeId,

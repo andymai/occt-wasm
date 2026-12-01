@@ -2655,7 +2655,9 @@ uint32_t OcctKernel::generalTransform(uint32_t id, std::vector<double> matrix) {
         if (!maker.IsDone()) {
             throw std::runtime_error("generalTransform: transform failed");
         }
-        return store(maker.Shape());
+        // An affine map keeps a line straight, but GTransform hands each one back as a spline,
+        // and a fillet that ends against a straight spline can take far too much away.
+        return store(straightenEdges(maker.Shape()));
     } catch (const Standard_Failure& e) {
         throw std::runtime_error(std::string("generalTransform: ") + e.what());
     }
