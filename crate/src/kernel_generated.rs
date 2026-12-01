@@ -383,6 +383,7 @@ pub(crate) struct GeneratedFuncs {
         ),
         i32,
     >,
+    fn_xcaf_set_length_unit: TypedFunc<(u32, i32, i32), i32>,
     fn_xcaf_set_color: TypedFunc<(u32, i32, f64, f64, f64), i32>,
     fn_xcaf_set_name: TypedFunc<(u32, i32, i32, i32), i32>,
     fn_xcaf_get_label_info: TypedFunc<(u32, i32), i32>,
@@ -689,6 +690,8 @@ impl GeneratedFuncs {
                 .get_typed_func(&mut store, "occt_xcaf_add_component")?,
             fn_xcaf_add_reference: instance
                 .get_typed_func(&mut store, "occt_xcaf_add_reference")?,
+            fn_xcaf_set_length_unit: instance
+                .get_typed_func(&mut store, "occt_xcaf_set_length_unit")?,
             fn_xcaf_set_color: instance.get_typed_func(&mut store, "occt_xcaf_set_color")?,
             fn_xcaf_set_name: instance.get_typed_func(&mut store, "occt_xcaf_set_name")?,
             fn_xcaf_get_label_info: instance
@@ -5918,6 +5921,21 @@ impl crate::kernel::OcctKernel {
         )?;
         self.check_error("xcaf_add_reference")?;
         Ok(result)
+    }
+
+    pub fn xcaf_set_length_unit(&mut self, doc_id: DocumentHandle, unit: &str) -> OcctResult<()> {
+        let unit_ptr = self.write_bytes(unit.as_bytes())?;
+        let unit_len = unit.len() as u32;
+        let result = self.generated.fn_xcaf_set_length_unit.call(
+            &mut self.store,
+            (doc_id.0, unit_ptr as i32, unit_len as i32),
+        );
+        self.free_bytes(unit_ptr)?;
+        let result = result?;
+        if result < 0 {
+            return Err(self.read_last_error("xcaf_set_length_unit"));
+        }
+        Ok(())
     }
 
     pub fn xcaf_set_color(

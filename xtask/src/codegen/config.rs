@@ -6967,6 +6967,26 @@ return registerLabel(it->second, component);",
         category: "xcaf",
         return_type: ReturnType::Int,
     },
+    // Declares the unit the document's shapes are in. It scales nothing: the STEP and
+    // glTF writers read it and convert from it. Only a call sets the attribute, so a
+    // document that never declares a unit writes what it always did.
+    MethodSpec {
+        name: "xcafSetLengthUnit",
+        kind: MethodKind::CustomBody,
+        params: &[FacadeParam::DocId("docId"), FacadeParam::String("unit")],
+        occt_class: "",
+        ctor_args: "",
+        setup_code: "\
+auto it = xcafDocs_.find(docId);
+if (it == xcafDocs_.end())
+    throw std::runtime_error(\"xcafSetLengthUnit: invalid document ID\");
+const UnitsMethods_LengthUnit lengthUnit = stepLengthUnit(unit, \"xcafSetLengthUnit\");
+XCAFDoc_DocumentTool::SetLengthUnit(it->second.doc, 1.0, lengthUnit);
+it->second.lengthUnit = lengthUnit;",
+        includes: &["XCAFDoc_DocumentTool.hxx", "UnitsMethods_LengthUnit.hxx"],
+        category: "xcaf",
+        return_type: ReturnType::Void,
+    },
     MethodSpec {
         name: "xcafSetColor",
         kind: MethodKind::CustomBody,
@@ -7269,7 +7289,9 @@ auto it = xcafDocs_.find(docId);
 if (it == xcafDocs_.end())
     throw std::runtime_error(\"xcafExportSTEP: invalid document ID\");
 xcafUpdateAll(it->second.staleAssemblies);
-return writeStep(it->second.doc, StepWriteOptions{}, \"xcafExportSTEP\");",
+StepWriteOptions options;
+options.unit = it->second.lengthUnit;
+return writeStep(it->second.doc, options, \"xcafExportSTEP\");",
         includes: &[],
         category: "xcaf",
         return_type: ReturnType::String,
@@ -7311,9 +7333,10 @@ auto it = xcafDocs_.find(docId);
 if (it == xcafDocs_.end())
     throw std::runtime_error(\"xcafExportSTEPWithOptions: invalid document ID\");
 xcafUpdateAll(it->second.staleAssemblies);
-return writeStep(it->second.doc,
-                 stepWriteOptions(unit, schema, \"xcafExportSTEPWithOptions\"),
-                 \"xcafExportSTEPWithOptions\");",
+StepWriteOptions options = stepWriteOptions(unit, schema, \"xcafExportSTEPWithOptions\");
+if (unit.empty())
+    options.unit = it->second.lengthUnit;
+return writeStep(it->second.doc, options, \"xcafExportSTEPWithOptions\");",
         includes: &[],
         category: "xcaf",
         return_type: ReturnType::String,

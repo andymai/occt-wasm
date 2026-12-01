@@ -1584,8 +1584,8 @@ ShapeProcess::OperationsFlags stepShapeProcessFlags() {
 // Per-call writer parameters, so neither the unit nor the schema touches the
 // process-wide "write.step.unit" and "write.step.schema" statics: each writer
 // gets a fresh model that carries them, and the header's FILE_SCHEMA is read
-// from it. Geometry stays in millimeters (the cascade unit); the writer scales
-// it into the unit.
+// from it. The writer scales geometry into that unit from millimeters (the cascade
+// unit), or for an XCAF document from the unit the document declares.
 DESTEP_Parameters stepParameters(const StepWriteOptions& options) {
     DESTEP_Parameters params;
     params.InitFromStatic();

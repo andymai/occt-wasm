@@ -26,6 +26,7 @@ import type {
     AddChildOptions,
     AddReferenceOptions,
     GLTFExportOptions,
+    LengthUnit,
     StepExportOptions,
 } from "./types.js";
 import { OcctError, OcctErrorCode, wrap } from "./types.js";
@@ -64,6 +65,7 @@ export interface RawXCAFKernel {
         m22: number,
         m23: number,
     ): number;
+    xcafSetLengthUnit(docId: number, unit: string): void;
     xcafSetColor(docId: number, tag: number, r: number, g: number, b: number): void;
     xcafSetName(docId: number, tag: number, name: string): void;
     xcafGetLabelInfo(
@@ -229,6 +231,25 @@ export class XCAFDocument {
         return tag(t);
     }
 
+    /**
+     * Declare the length unit the document's shapes and placements are in
+     * (default millimeters). It scales nothing: the exports read it.
+     *
+     * - {@link exportSTEP} writes this unit unless its options name another,
+     *   and then converts into that one.
+     * - {@link exportGLTF} converts into meters, the unit glTF requires. A
+     *   document that never calls this writes its numbers into the GLB as they
+     *   are, so call it, with `"mm"` too, for a GLB at true size. The export's
+     *   `linearDeflection` stays in the document's unit.
+     *
+     * A document from {@link fromSTEP} is in millimeters, which the importer
+     * converts to and declares.
+     */
+    setLengthUnit(unit: LengthUnit): void {
+        this.#ensureOpen();
+        wrap("xcafSetLengthUnit", () => this.#raw.xcafSetLengthUnit(this.#docId, unit));
+    }
+
     /** Set color on an existing label. */
     setColor(label: LabelTag, color: Color3): void {
         this.#ensureOpen();
@@ -338,7 +359,8 @@ export class XCAFDocument {
      * Export as STEP with colors and names preserved.
      *
      * @param options - `unit` picks the length unit the file is written in
-     *     (default millimeters); the geometry is scaled to match. `schema`
+     *     (default: the document's unit, see {@link setLengthUnit}); the
+     *     geometry is scaled from the document's unit to match. `schema`
      *     picks the application protocol (default AP214).
      */
     exportSTEP(options?: StepExportOptions): string {

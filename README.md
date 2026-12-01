@@ -310,6 +310,7 @@ const wheel = doc.addShape(gear, { name: "wheel" });
 doc.addReference(housing, wheel, { matrix: [0, 0, 1, 30, 0, 1, 0, 0, -1, 0, 0, 5] });
 
 // Export
+doc.setLengthUnit("mm"); // declares the unit the shapes are in: the GLB below is then in meters
 const step = doc.exportSTEP(); // preserves colors/names
 const stepInches = doc.exportSTEP({ unit: "inch" }); // same geometry, written in inches
 const stepAp242 = doc.exportSTEP({ schema: "AP242" }); // AP203, AP214 (default) or AP242
