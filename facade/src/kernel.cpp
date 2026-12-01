@@ -58,6 +58,7 @@
 #include <Poly_Triangle.hxx>
 #include <Poly_Triangulation.hxx>
 #include <Precision.hxx>
+#include <Quantity_Color.hxx>
 #include <RWStl_Reader.hxx>
 #include <STEPCAFControl_Writer.hxx>
 #include <STEPControl_StepModelType.hxx>
@@ -66,8 +67,10 @@
 #include <ShapeUpgrade_UnifySameDomain.hxx>
 #include <Standard_Failure.hxx>
 #include <Standard_ReadLineBuffer.hxx>
+#include <TDataStd_Name.hxx>
 #include <TNaming_Builder.hxx>
 #include <TopAbs_Orientation.hxx>
+#include <TopAbs_ShapeEnum.hxx>
 #include <TopExp.hxx>
 #include <TopExp_Explorer.hxx>
 #include <TopLoc_Location.hxx>
@@ -79,9 +82,12 @@
 #include <TopoDS_Iterator.hxx>
 #include <TopoDS_Vertex.hxx>
 #include <TopoDS_Wire.hxx>
+#include <XCAFDoc_ColorTool.hxx>
+#include <XCAFDoc_ColorType.hxx>
 #include <XCAFDoc_DocumentTool.hxx>
 #include <XCAFDoc_ShapeTool.hxx>
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <cmath>
 #include <cstdlib>
@@ -254,6 +260,46 @@ bool xcafShapeHolds(const XCAFDoc_ShapeTool& shapeTool, const TopoDS_Shape& shap
     return anyReusedLabel(shapeTool, shape, [&](const TDF_Label& found) {
         return !(targetMovesItsGeometry && found == target) && xcafContains(found, target);
     });
+}
+
+TopoDS_Shape xcafGeometryToMove(const TDF_Label& label) {
+    if (XCAFDoc_ShapeTool::IsAssembly(label) || !XCAFDoc_ShapeTool::IsSimpleShape(label)) {
+        return TopoDS_Shape();
+    }
+    const TopoDS_Shape own = XCAFDoc_ShapeTool::GetShape(label);
+    if (own.IsNull() || (own.ShapeType() == TopAbs_COMPOUND && own.NbChildren() == 0)) {
+        return TopoDS_Shape();
+    }
+    return own;
+}
+
+gp_Trsf xcafRigidPlacement(const std::array<double, 12>& m, const char* op) {
+    // Wide enough for a matrix that passed through single precision.
+    constexpr double tolerance = 1e-6;
+    for (const double value : m) {
+        if (!std::isfinite(value)) {
+            throw std::runtime_error(std::string(op) + ": the matrix must be finite");
+        }
+    }
+    const gp_XYZ rows[3] = {{m[0], m[1], m[2]}, {m[4], m[5], m[6]}, {m[8], m[9], m[10]}};
+    // SetValues does not check this: it reads a mirror or a scale as such, and straightens
+    // a shear without a word.
+    for (int i = 0; i < 3; ++i) {
+        for (int j = i; j < 3; ++j) {
+            if (std::abs(rows[i].Dot(rows[j]) - (i == j ? 1.0 : 0.0)) > tolerance) {
+                throw std::runtime_error(std::string(op) +
+                                         ": the matrix must be rigid, with no scale or shear");
+            }
+        }
+    }
+    if (rows[0].Dot(rows[1].Crossed(rows[2])) < 0.0) {
+        throw std::runtime_error(std::string(op) + ": the matrix must be rigid, with no mirror");
+    }
+    gp_Trsf trsf;
+    trsf.SetValues(m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8], m[9], m[10], m[11]);
+    // An imprecise rotation leaves a scale near 1, which a location refuses.
+    trsf.SetScaleFactor(1.0);
+    return trsf;
 }
 
 TDF_Label xcafAddAsAssembly(XCAFDoc_ShapeTool& shapeTool, const TopoDS_Shape& shape) {
@@ -1588,6 +1634,66 @@ int OcctKernel::registerLabel(XCAFDocRecord& record, const TDF_Label& label) {
     record.labelRegistry[facadeId] = label;
     record.labelIds.emplace(label, facadeId);
     return facadeId;
+}
+
+void OcctKernel::movePartGeometry(XCAFDocRecord& record, const TDF_Label& part,
+                                  const TopoDS_Shape& own) {
+    const Handle(XCAFDoc_ShapeTool) shapeTool = XCAFDoc_DocumentTool::ShapeTool(record.doc->Main());
+    const Handle(XCAFDoc_ColorTool) colorTool = XCAFDoc_DocumentTool::ColorTool(record.doc->Main());
+    const TDF_Label prototype = shapeTool->NewShape();
+    shapeTool->SetShape(prototype, own);
+    const auto copyColors = [&](const TDF_Label& from, const TDF_Label& to) {
+        Quantity_Color color;
+        for (const XCAFDoc_ColorType type :
+             {XCAFDoc_ColorGen, XCAFDoc_ColorSurf, XCAFDoc_ColorCurv}) {
+            if (colorTool->GetColor(from, type, color)) {
+                colorTool->SetColor(to, color, type);
+            }
+        }
+    };
+    copyColors(part, prototype);
+    // Sub-shape labels live under the part; re-register them under the new
+    // prototype so their names, colors and facade tags follow the geometry.
+    NCollection_Sequence<TDF_Label> subs;
+    XCAFDoc_ShapeTool::GetSubShapes(part, subs);
+    for (int i = 1; i <= subs.Length(); ++i) {
+        TDF_Label oldSub = subs.Value(i);
+        TopoDS_Shape subShape;
+        TDF_Label newSub;
+        if (!XCAFDoc_ShapeTool::GetShape(oldSub, subShape) ||
+            !shapeTool->AddSubShape(prototype, subShape, newSub) || newSub.IsNull()) {
+            continue;
+        }
+        Handle(TDataStd_Name) subName;
+        if (oldSub.FindAttribute(TDataStd_Name::GetID(), subName)) {
+            TDataStd_Name::Set(newSub, subName->Get());
+        }
+        copyColors(oldSub, newSub);
+        const auto known = record.labelIds.find(oldSub);
+        if (known != record.labelIds.end()) {
+            const int tagId = known->second;
+            record.labelIds.erase(known);
+            record.labelIds.emplace(newSub, tagId);
+            record.labelRegistry[tagId] = newSub;
+        }
+        oldSub.ForgetAllAttributes();
+    }
+    const TDF_Label ownComponent = shapeTool->AddComponent(part, prototype, TopLoc_Location());
+    Handle(TDataStd_Name) name;
+    if (part.FindAttribute(TDataStd_Name::GetID(), name)) {
+        TDataStd_Name::Set(prototype, name->Get());
+        TDataStd_Name::Set(ownComponent, name->Get());
+    }
+    // The part still stores its old geometry, so a following AddShape would find the
+    // part for it and add it to itself. Store the compound now, the way UpdateAssemblies
+    // does: SetShape would also walk every sub-shape again.
+    TopoDS_Compound assembled;
+    BRep_Builder builder;
+    builder.MakeCompound(assembled);
+    builder.Add(assembled, own);
+    TNaming_Builder naming(part);
+    naming.Generated(assembled);
+    xcafMarkStale(record.staleAssemblies, part);
 }
 
 // --- MeshData implementation ---

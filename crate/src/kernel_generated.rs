@@ -363,6 +363,26 @@ pub(crate) struct GeneratedFuncs {
     fn_xcaf_add_shape: TypedFunc<(u32, u32), i32>,
     fn_xcaf_add_assembly: TypedFunc<(u32, u32), i32>,
     fn_xcaf_add_component: TypedFunc<(u32, i32, u32, f64, f64, f64, f64, f64, f64), i32>,
+    fn_xcaf_add_reference: TypedFunc<
+        (
+            u32,
+            i32,
+            i32,
+            f64,
+            f64,
+            f64,
+            f64,
+            f64,
+            f64,
+            f64,
+            f64,
+            f64,
+            f64,
+            f64,
+            f64,
+        ),
+        i32,
+    >,
     fn_xcaf_set_color: TypedFunc<(u32, i32, f64, f64, f64), i32>,
     fn_xcaf_set_name: TypedFunc<(u32, i32, i32, i32), i32>,
     fn_xcaf_get_label_info: TypedFunc<(u32, i32), i32>,
@@ -667,6 +687,8 @@ impl GeneratedFuncs {
             fn_xcaf_add_assembly: instance.get_typed_func(&mut store, "occt_xcaf_add_assembly")?,
             fn_xcaf_add_component: instance
                 .get_typed_func(&mut store, "occt_xcaf_add_component")?,
+            fn_xcaf_add_reference: instance
+                .get_typed_func(&mut store, "occt_xcaf_add_reference")?,
             fn_xcaf_set_color: instance.get_typed_func(&mut store, "occt_xcaf_set_color")?,
             fn_xcaf_set_name: instance.get_typed_func(&mut store, "occt_xcaf_set_name")?,
             fn_xcaf_get_label_info: instance
@@ -5853,6 +5875,48 @@ impl crate::kernel::OcctKernel {
             ),
         )?;
         self.check_error("xcaf_add_component")?;
+        Ok(result)
+    }
+
+    pub fn xcaf_add_reference(
+        &mut self,
+        doc_id: DocumentHandle,
+        parent_label_id: i32,
+        prototype_label_id: i32,
+        m00: f64,
+        m01: f64,
+        m02: f64,
+        m03: f64,
+        m10: f64,
+        m11: f64,
+        m12: f64,
+        m13: f64,
+        m20: f64,
+        m21: f64,
+        m22: f64,
+        m23: f64,
+    ) -> OcctResult<i32> {
+        let result = self.generated.fn_xcaf_add_reference.call(
+            &mut self.store,
+            (
+                doc_id.0,
+                parent_label_id,
+                prototype_label_id,
+                m00,
+                m01,
+                m02,
+                m03,
+                m10,
+                m11,
+                m12,
+                m13,
+                m20,
+                m21,
+                m22,
+                m23,
+            ),
+        )?;
+        self.check_error("xcaf_add_reference")?;
         Ok(result)
     }
 

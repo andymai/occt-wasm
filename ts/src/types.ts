@@ -250,6 +250,17 @@ export interface AddChildOptions extends LabelOptions {
     location?: Location | undefined;
 }
 
+/** Options for {@link XCAFDocument.addReference}. */
+export interface AddReferenceOptions extends LabelOptions {
+    /**
+     * Placement relative to the parent, as a 3x4 row-major matrix
+     * (`[r00,r01,r02,tx, r10,r11,r12,ty, r20,r21,r22,tz]`), the layout
+     * `XCAFDocument.getLocation` returns. It must be rigid: a rotation and a
+     * translation. Default: identity.
+     */
+    matrix?: readonly number[] | undefined;
+}
+
 /** Metadata for a label in an XCAF document. */
 export interface LabelInfo {
     /** Numeric label ID within the document. */

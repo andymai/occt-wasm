@@ -304,6 +304,11 @@ doc.addChild(housing, gear, {
   color: [0.5, 0.5, 0.5],
 });
 
+// Place something the document already holds, a part or a whole sub-assembly,
+// by its label and at an exact 3x4 matrix (here a quarter turn about Y)
+const wheel = doc.addShape(gear, { name: "wheel" });
+doc.addReference(housing, wheel, { matrix: [0, 0, 1, 30, 0, 1, 0, 0, -1, 0, 0, 5] });
+
 // Export
 const step = doc.exportSTEP(); // preserves colors/names
 const stepInches = doc.exportSTEP({ unit: "inch" }); // same geometry, written in inches

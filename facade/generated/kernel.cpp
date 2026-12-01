@@ -141,7 +141,6 @@
 #include <TDataStd_Name.hxx>
 #include <TDocStd_Application.hxx>
 #include <TDocStd_Document.hxx>
-#include <TNaming_Builder.hxx>
 #include <TopAbs_Orientation.hxx>
 #include <TopAbs_ShapeEnum.hxx>
 #include <TopAbs_State.hxx>
@@ -158,7 +157,6 @@
 #include <TopoDS_Shape.hxx>
 #include <TopoDS_Wire.hxx>
 #include <XCAFDoc_ColorTool.hxx>
-#include <XCAFDoc_ColorType.hxx>
 #include <XCAFDoc_DocumentTool.hxx>
 #include <XCAFDoc_ShapeTool.hxx>
 #include <algorithm>
@@ -6456,78 +6454,13 @@ int OcctKernel::xcafAddComponent(uint32_t docId, int parentLabelId, uint32_t sha
             throw std::runtime_error("xcafAddComponent: the child shape is null");
         xcafUpdateBeforeAddShape(*shapeTool, it->second.staleAssemblies, child);
         
-        // XDE has no part that also has components: an assembly's shape is the
-        // compound of its components, so a part given children would lose its own
-        // geometry on export. Turn it into an assembly whose first component is the
-        // geometry it had, at identity, carrying the part's name and color. The
-        // registered shape keeps its facade ID; the new part label is the prototype
-        // behind that component.
-        TopoDS_Shape own;
-        bool movesOwnGeometry = false;
-        if (!shapeTool->IsAssembly(parentLabel) && shapeTool->IsSimpleShape(parentLabel)) {
-            own = shapeTool->GetShape(parentLabel);
-            movesOwnGeometry = !own.IsNull() &&
-                               !(own.ShapeType() == TopAbs_COMPOUND && own.NbChildren() == 0);
-        }
+        // A part that takes a first child becomes an assembly that still places its geometry.
+        const TopoDS_Shape own = xcafGeometryToMove(parentLabel);
         // Refused before anything changes, so the document stays as it was.
-        if (xcafShapeHolds(*shapeTool, child, parentLabel, movesOwnGeometry))
+        if (xcafShapeHolds(*shapeTool, child, parentLabel, !own.IsNull()))
             throw std::runtime_error("xcafAddComponent: an assembly cannot contain itself");
-        if (movesOwnGeometry) {
-            TDF_Label partLabel = shapeTool->NewShape();
-            shapeTool->SetShape(partLabel, own);
-            Handle(XCAFDoc_ColorTool) colorTool =
-                XCAFDoc_DocumentTool::ColorTool(it->second.doc->Main());
-            const XCAFDoc_ColorType colorTypes[] = {XCAFDoc_ColorGen, XCAFDoc_ColorSurf,
-                                                    XCAFDoc_ColorCurv};
-            auto copyColors = [&](const TDF_Label& from, const TDF_Label& to) {
-                Quantity_Color color;
-                for (XCAFDoc_ColorType type : colorTypes) {
-                    if (colorTool->GetColor(from, type, color))
-                        colorTool->SetColor(to, color, type);
-                }
-            };
-            copyColors(parentLabel, partLabel);
-            // Sub-shape labels live under the part; re-register them under the new
-            // prototype so their names, colors and facade tags follow the geometry.
-            NCollection_Sequence<TDF_Label> subs;
-            XCAFDoc_ShapeTool::GetSubShapes(parentLabel, subs);
-            for (int i = 1; i <= subs.Length(); ++i) {
-                TDF_Label oldSub = subs.Value(i);
-                TopoDS_Shape subShape;
-                TDF_Label newSub;
-                if (!XCAFDoc_ShapeTool::GetShape(oldSub, subShape) ||
-                    !shapeTool->AddSubShape(partLabel, subShape, newSub) || newSub.IsNull())
-                    continue;
-                Handle(TDataStd_Name) subName;
-                if (oldSub.FindAttribute(TDataStd_Name::GetID(), subName))
-                    TDataStd_Name::Set(newSub, subName->Get());
-                copyColors(oldSub, newSub);
-                auto known = it->second.labelIds.find(oldSub);
-                if (known != it->second.labelIds.end()) {
-                    int tagId = known->second;
-                    it->second.labelIds.erase(known);
-                    it->second.labelIds.emplace(newSub, tagId);
-                    it->second.labelRegistry[tagId] = newSub;
-                }
-                oldSub.ForgetAllAttributes();
-            }
-            TDF_Label ownComp = shapeTool->AddComponent(parentLabel, partLabel, TopLoc_Location());
-            Handle(TDataStd_Name) nameAttr;
-            if (parentLabel.FindAttribute(TDataStd_Name::GetID(), nameAttr)) {
-                TDataStd_Name::Set(partLabel, nameAttr->Get());
-                TDataStd_Name::Set(ownComp, nameAttr->Get());
-            }
-            // The parent still stores its old geometry, so the AddShape below would find the
-            // parent for it and add it to itself. Store the compound now, the way
-            // UpdateAssemblies does: SetShape would also walk every sub-shape again.
-            TopoDS_Compound assembled;
-            BRep_Builder builder;
-            builder.MakeCompound(assembled);
-            builder.Add(assembled, own);
-            TNaming_Builder naming(parentLabel);
-            naming.Generated(assembled);
-            xcafMarkStale(it->second.staleAssemblies, parentLabel);
-        }
+        if (!own.IsNull())
+            movePartGeometry(it->second, parentLabel, own);
         
         // Build location transform (Euler angles in radians)
         gp_Trsf trsf;
@@ -6552,6 +6485,46 @@ int OcctKernel::xcafAddComponent(uint32_t docId, int parentLabelId, uint32_t sha
         return facadeId;
     } catch (const Standard_Failure& e) {
         throw std::runtime_error(std::string("xcafAddComponent: ") + e.what());
+    }
+}
+
+int OcctKernel::xcafAddReference(uint32_t docId, int parentLabelId, int prototypeLabelId, double m00, double m01, double m02, double m03, double m10, double m11, double m12, double m13, double m20, double m21, double m22, double m23) {
+    try {
+        auto it = xcafDocs_.find(docId);
+        if (it == xcafDocs_.end())
+            throw std::runtime_error("xcafAddReference: invalid document ID");
+        
+        Handle(XCAFDoc_ShapeTool) shapeTool =
+            XCAFDoc_DocumentTool::ShapeTool(it->second.doc->Main());
+        
+        const TDF_Label parentLabel = lookupLabel(it->second.labelRegistry, parentLabelId);
+        const TDF_Label prototype = lookupLabel(it->second.labelRegistry, prototypeLabelId);
+        if (shapeTool->IsReference(parentLabel))
+            throw std::runtime_error("xcafAddReference: parent must be a part or an assembly, not a component or a located root");
+        if (!shapeTool->IsTopLevel(parentLabel))
+            throw std::runtime_error("xcafAddReference: parent must be a part or an assembly, not a sub-shape");
+        // A reference at the top level is no component: it is the root that AddShape makes for a
+        // located shape, and it places like any other root.
+        if (shapeTool->IsReference(prototype) && !shapeTool->IsTopLevel(prototype))
+            throw std::runtime_error("xcafAddReference: prototype must be a part or an assembly, not a component");
+        if (!shapeTool->IsTopLevel(prototype))
+            throw std::runtime_error("xcafAddReference: prototype must be a part or an assembly, not a sub-shape");
+        if (xcafContains(prototype, parentLabel))
+            throw std::runtime_error("xcafAddReference: an assembly cannot contain itself");
+        const TopLoc_Location placement(xcafRigidPlacement(
+            {m00, m01, m02, m03, m10, m11, m12, m13, m20, m21, m22, m23}, "xcafAddReference"));
+        
+        // Every refusal is above, so a refused call leaves the document as it was.
+        const TopoDS_Shape own = xcafGeometryToMove(parentLabel);
+        if (!own.IsNull())
+            movePartGeometry(it->second, parentLabel, own);
+        const TDF_Label component = shapeTool->AddComponent(parentLabel, prototype, placement);
+        if (component.IsNull())
+            throw std::runtime_error("xcafAddReference: parent must be a part or an assembly");
+        xcafMarkStale(it->second.staleAssemblies, parentLabel);
+        return registerLabel(it->second, component);
+    } catch (const Standard_Failure& e) {
+        throw std::runtime_error(std::string("xcafAddReference: ") + e.what());
     }
 }
 

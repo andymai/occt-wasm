@@ -649,6 +649,35 @@ fn xcaf_document_assembly() {
 }
 
 #[test]
+fn xcaf_add_reference_places_a_label_at_a_matrix() {
+    let Some(mut kernel) = try_kernel() else {
+        return;
+    };
+    let (doc, root, comp) = housing_with_gear(&mut kernel);
+    let gear = kernel.xcaf_get_referred_label(doc, comp).unwrap();
+    // A quarter turn about Y, then a shift along X.
+    let quarter_turn = [0.0, 0.0, 1.0, 40.0, 0.0, 1.0, 0.0, 0.0, -1.0, 0.0, 0.0, 0.0];
+    let place = |kernel: &mut OcctKernel, m: [f64; 12]| {
+        kernel.xcaf_add_reference(
+            doc, root, gear, m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8], m[9], m[10],
+            m[11],
+        )
+    };
+
+    let placed = place(&mut kernel, quarter_turn).unwrap();
+    assert_eq!(kernel.xcaf_get_referred_label(doc, placed).unwrap(), gear);
+    let location = kernel.xcaf_get_label_location(doc, placed).unwrap();
+    for (got, want) in location.iter().zip(quarter_turn) {
+        assert!((got - want).abs() < 1e-9, "{location:?}");
+    }
+
+    let mut mirrored = quarter_turn;
+    mirrored[5] = -1.0;
+    assert!(place(&mut kernel, mirrored).is_err());
+    kernel.xcaf_close(doc).unwrap();
+}
+
+#[test]
 fn xcaf_export_glb() {
     let Some(mut kernel) = try_kernel() else {
         return;

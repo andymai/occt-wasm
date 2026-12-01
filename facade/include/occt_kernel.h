@@ -23,6 +23,7 @@
 #include <TopTools_ShapeMapHasher.hxx>
 #include <TopoDS_Shape.hxx>
 #include <UnitsMethods_LengthUnit.hxx>
+#include <gp_Trsf.hxx>
 
 class BRepOffsetAPI_ThruSections;
 class Bnd_Box;
@@ -41,6 +42,11 @@ bool xcafContains(const TDF_Label& item, const TDF_Label& target);
 // stands for that prototype.
 bool xcafShapeHolds(const XCAFDoc_ShapeTool& shapeTool, const TopoDS_Shape& shape,
                     const TDF_Label& target, bool targetMovesItsGeometry);
+// The geometry of `label` if it is a part that has any, which has to move to a part of its
+// own before the label can take components. A null shape otherwise.
+TopoDS_Shape xcafGeometryToMove(const TDF_Label& label);
+// A rigid placement from a 3x4 row-major matrix. Throws for a scale, a shear or a mirror.
+gp_Trsf xcafRigidPlacement(const std::array<double, 12>& matrix, const char* op);
 // XCAFDoc_ShapeTool::AddShape with a compound split into an assembly. For a shape the
 // document already holds it skips OCCT's prepare step, which changes nothing in what is
 // found, walks a shared nest of compounds once for each use, and rewrites the caller's
@@ -778,6 +784,9 @@ class OcctKernel {
     void xcafClose(uint32_t docId);
     int xcafAddShape(uint32_t docId, uint32_t shapeId);
     int xcafAddAssembly(uint32_t docId, uint32_t shapeId);
+    int xcafAddReference(uint32_t docId, int parentLabelId, int prototypeLabelId, double m00,
+                         double m01, double m02, double m03, double m10, double m11, double m12,
+                         double m13, double m20, double m21, double m22, double m23);
     int xcafAddComponent(uint32_t docId, int parentLabelId, uint32_t shapeId, double tx, double ty,
                          double tz, double rx, double ry, double rz);
     void xcafSetColor(uint32_t docId, int labelId, double r, double g, double b);
@@ -888,6 +897,10 @@ class OcctKernel {
     // One facade ID per TDF_Label for the document's lifetime, so repeated
     // traversals hand back the same tags instead of growing the registry.
     static int registerLabel(XCAFDocRecord& record, const TDF_Label& label);
+    // Turns a part into an assembly whose first component, at identity, is the geometry
+    // `own` it had: XDE has no part that also has components.
+    static void movePartGeometry(XCAFDocRecord& record, const TDF_Label& part,
+                                 const TopoDS_Shape& own);
     std::map<uint32_t, XCAFDocRecord> xcafDocs_;
     uint32_t nextXcafId_ = 1;
 };
