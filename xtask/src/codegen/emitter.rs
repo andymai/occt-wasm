@@ -169,9 +169,10 @@ fn emit_fillet_like(buf: &mut String, spec: &MethodSpec) {
     let _ = writeln!(buf, "        if (!maker.IsDone()) {{");
     let _ = writeln!(buf, "            throw std::runtime_error({failure});");
     let _ = writeln!(buf, "        }}");
+    let input = solid_param.unwrap_or("solidId");
     let _ = writeln!(
         buf,
-        "        return store(validateFilletResult(unwrapSingletonSolid(maker.Shape()), \"{name}\", true));"
+        "        return store(validateFilletResult(unwrapSingletonSolid(maker.Shape()), get({input}), \"{name}\", true));"
     );
     let _ = writeln!(buf, "    }} catch (const Standard_Failure& e) {{");
     let _ = writeln!(
@@ -1391,36 +1392,44 @@ fn emit_helper_functions(buf: &mut String, methods: &[&MethodSpec]) {
         let _ = writeln!(buf);
 
         for line in [
-            "/// Validate a fillet/chamfer result, repairing when allowed.",
-            "///",
-            "/// `BRepFilletAPI_MakeFillet`/`MakeChamfer` can report `IsDone()` while producing",
-            "/// a geometrically invalid solid (open shells where a blend runs off an edge).",
-            "/// Returning that silently hands callers a non-watertight shape (#300). When",
-            "/// `repair`, fix with `ShapeFix_Shape` and re-check, throwing only if it is still",
-            "/// invalid. History-returning variants pass `repair == false`: a repair would",
-            "/// alter topology and desync the Modified/Generated face maps buildEvolution",
-            "/// reads from the maker, so they reject outright instead.",
-            "///",
-            "/// The check is topology-only (`BRepCheck_Analyzer`'s GeomControls = false):",
-            "/// the failure mode is an open (non-watertight) shell, which is a topological",
-            "/// defect, and skipping the geometric controls keeps the per-fillet cost small.",
-            "///",
-            "/// The result must also still hold a solid. Past the size a body can take,",
-            "/// `ShapeFix_Shape` can turn the open result into a compound that checks",
-            "/// valid but holds no solid, with a volume larger than the input's.",
             "static bool isSolidResult(const TopoDS_Shape& shape) {",
             "    return BRepCheck_Analyzer(shape, false).IsValid() &&",
             "           TopExp_Explorer(shape, TopAbs_SOLID).More();",
             "}",
             "",
-            "static TopoDS_Shape validateFilletResult(const TopoDS_Shape& shape, const char* op,",
+            "/// Whether `result` passes the full check, geometry included. An input that fails it",
+            "/// passes any result: the check cannot tell a defect the blend made from one it was given.",
+            "static bool isSoundResult(const TopoDS_Shape& result, const TopoDS_Shape& input) {",
+            "    return BRepCheck_Analyzer(result).IsValid() || !BRepCheck_Analyzer(input).IsValid();",
+            "}",
+            "",
+            "/// Validate a fillet/chamfer result, repairing when allowed.",
+            "///",
+            "/// `BRepFilletAPI_MakeFillet`/`MakeChamfer` can report `IsDone()` for a result that is",
+            "/// not a solid body: an open shell where a blend runs off an edge (#300), or a closed",
+            "/// shell whose surfaces and curves do not fit (#551: a torus face over parameters near",
+            "/// 1e21, with a negative volume, that took minutes to mesh).",
+            "///",
+            "/// When `repair`, `ShapeFix_Shape` may close an open shell. It never repairs geometry:",
+            "/// it has turned such a result into one that passes the full check and has more volume",
+            "/// than the body. History-returning variants pass `repair == false`: a repair would",
+            "/// alter topology and desync the Modified/Generated face maps buildEvolution reads.",
+            "///",
+            "/// The result must also still hold a solid. Past the size a body can take,",
+            "/// `ShapeFix_Shape` can turn the open result into a compound that checks",
+            "/// valid but holds no solid, with a volume larger than the input's.",
+            "static TopoDS_Shape validateFilletResult(const TopoDS_Shape& shape,",
+            "                                         const TopoDS_Shape& input, const char* op,",
             "                                         bool repair) {",
-            "    if (shape.IsNull() || isSolidResult(shape)) return shape;",
-            "    if (repair) {",
+            "    if (shape.IsNull()) return shape;",
+            "    TopoDS_Shape result = shape;",
+            "    if (!isSolidResult(result) && repair) {",
             "        ShapeFix_Shape fixer(shape);",
             "        fixer.Perform();",
-            "        TopoDS_Shape fixed = fixer.Shape();",
-            "        if (!fixed.IsNull() && isSolidResult(fixed)) return fixed;",
+            "        result = fixer.Shape();",
+            "    }",
+            "    if (!result.IsNull() && isSolidResult(result) && isSoundResult(result, input)) {",
+            "        return result;",
             "    }",
             "    throw std::runtime_error(std::string(op) + \": produced an invalid solid\");",
             "}",

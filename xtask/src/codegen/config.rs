@@ -673,7 +673,7 @@ maker.Build();
 if (!maker.IsDone()) {
     throw std::runtime_error(\"chamferDistAngle: operation failed\");
 }
-return store(validateFilletResult(unwrapSingletonSolid(maker.Shape()), \"chamferDistAngle\", true));",
+return store(validateFilletResult(unwrapSingletonSolid(maker.Shape()), get(solidId), \"chamferDistAngle\", true));",
         includes: &["BRepFilletAPI_MakeChamfer.hxx", "TopExp_Explorer.hxx", "TopoDS.hxx"],
         category: "modeling",
         return_type: ReturnType::ShapeId,
@@ -722,7 +722,7 @@ maker.Build();
 if (!maker.IsDone()) {
     throw std::runtime_error(\"chamferAsymmetric: operation failed\");
 }
-return store(validateFilletResult(unwrapSingletonSolid(maker.Shape()), \"chamferAsymmetric\", true));",
+return store(validateFilletResult(unwrapSingletonSolid(maker.Shape()), get(solidId), \"chamferAsymmetric\", true));",
         includes: &["BRepFilletAPI_MakeChamfer.hxx", "TopExp_Explorer.hxx", "TopoDS.hxx"],
         category: "modeling",
         return_type: ReturnType::ShapeId,
@@ -762,7 +762,7 @@ maker.Build();
 if (!maker.IsDone()) {
     throw std::runtime_error(filletFailure(maker, edgeIds, edges, \"filletRadii\"));
 }
-return store(validateFilletResult(unwrapSingletonSolid(maker.Shape()), \"filletRadii\", true));",
+return store(validateFilletResult(unwrapSingletonSolid(maker.Shape()), get(solidId), \"filletRadii\", true));",
         includes: &["BRepFilletAPI_MakeFillet.hxx", "TopoDS.hxx"],
         category: "modeling",
         return_type: ReturnType::ShapeId,
@@ -800,7 +800,7 @@ maker.Build();
 if (!maker.IsDone()) {
     throw std::runtime_error(chamferEdgesFailure(solid, edgeIds, specs, \"chamferDistances\"));
 }
-return store(validateFilletResult(unwrapSingletonSolid(maker.Shape()), \"chamferDistances\", true));",
+return store(validateFilletResult(unwrapSingletonSolid(maker.Shape()), get(solidId), \"chamferDistances\", true));",
         includes: &["BRepFilletAPI_MakeChamfer.hxx", "TopoDS.hxx"],
         category: "modeling",
         return_type: ReturnType::ShapeId,
@@ -840,7 +840,7 @@ maker.Build();
 if (!maker.IsDone()) {
     throw std::runtime_error(chamferEdgesFailure(solid, edgeIds, specs, \"chamferDistAngles\"));
 }
-return store(validateFilletResult(unwrapSingletonSolid(maker.Shape()), \"chamferDistAngles\", true));",
+return store(validateFilletResult(unwrapSingletonSolid(maker.Shape()), get(solidId), \"chamferDistAngles\", true));",
         includes: &["BRepFilletAPI_MakeChamfer.hxx", "TopoDS.hxx"],
         category: "modeling",
         return_type: ReturnType::ShapeId,
@@ -1159,7 +1159,7 @@ maker.Build();
 if (!maker.IsDone()) {
     throw std::runtime_error(\"filletVariable: operation failed\");
 }
-return store(validateFilletResult(unwrapSingletonSolid(maker.Shape()), \"filletVariable\", true));",
+return store(validateFilletResult(unwrapSingletonSolid(maker.Shape()), get(solidId), \"filletVariable\", true));",
         includes: &["BRepFilletAPI_MakeFillet.hxx", "TopoDS.hxx"],
         category: "modeling",
         return_type: ReturnType::ShapeId,
@@ -1193,7 +1193,7 @@ for (size_t i = 0; i < solidIds.size(); i++) {
     }
     maker.Build();
     if (!maker.IsDone()) throw std::runtime_error(\"filletBatch: fillet failed on solid \" + std::to_string(i));
-    results.add(validateFilletResult(unwrapSingletonSolid(maker.Shape()), \"filletBatch\", true));
+    results.add(validateFilletResult(unwrapSingletonSolid(maker.Shape()), get(solidIds[i]), \"filletBatch\", true));
     edgeOffset += static_cast<size_t>(edgeCounts[i]);
 }
 return results.take();",
@@ -5757,7 +5757,7 @@ if (!maker.IsDone()) {
     throw std::runtime_error(filletFailure(maker, edgeIds, edges, \"filletWithHistory\"));
 }
 BatchScope result(*this, 1);
-uint32_t resultId = result.add(validateFilletResult(unwrapSingletonSolid(maker.Shape()), \"filletWithHistory\", false));
+uint32_t resultId = result.add(validateFilletResult(unwrapSingletonSolid(maker.Shape()), get(solidId), \"filletWithHistory\", false));
 EvolutionData evo = buildEvolution(maker, resultId, get(resultId), {solid}, inputFaceHashes, hashUpperBound);
 result.take();
 return evo;",
@@ -5881,7 +5881,7 @@ if (!maker.IsDone()) {
     throw std::runtime_error(chamferFailure(solid, distance, edgeIds, edges, \"chamferWithHistory\"));
 }
 BatchScope result(*this, 1);
-uint32_t resultId = result.add(validateFilletResult(unwrapSingletonSolid(maker.Shape()), \"chamferWithHistory\", false));
+uint32_t resultId = result.add(validateFilletResult(unwrapSingletonSolid(maker.Shape()), get(solidId), \"chamferWithHistory\", false));
 EvolutionData evo = buildEvolution(maker, resultId, get(resultId), {solid}, inputFaceHashes, hashUpperBound);
 result.take();
 return evo;",
@@ -5922,7 +5922,7 @@ if (!maker.IsDone()) {
     throw std::runtime_error(filletFailure(maker, edgeIds, edges, \"filletRadiiWithHistory\"));
 }
 BatchScope result(*this, 1);
-uint32_t resultId = result.add(validateFilletResult(unwrapSingletonSolid(maker.Shape()), \"filletRadiiWithHistory\", false));
+uint32_t resultId = result.add(validateFilletResult(unwrapSingletonSolid(maker.Shape()), get(solidId), \"filletRadiiWithHistory\", false));
 EvolutionData evo = buildEvolution(maker, resultId, get(resultId), {solid}, inputFaceHashes, hashUpperBound);
 result.take();
 return evo;",
@@ -5960,7 +5960,7 @@ if (!maker.IsDone()) {
         chamferEdgesFailure(solid, edgeIds, specs, \"chamferDistancesWithHistory\"));
 }
 BatchScope result(*this, 1);
-uint32_t resultId = result.add(validateFilletResult(unwrapSingletonSolid(maker.Shape()), \"chamferDistancesWithHistory\", false));
+uint32_t resultId = result.add(validateFilletResult(unwrapSingletonSolid(maker.Shape()), get(solidId), \"chamferDistancesWithHistory\", false));
 EvolutionData evo = buildEvolution(maker, resultId, get(resultId), {solid}, inputFaceHashes, hashUpperBound);
 result.take();
 return evo;",
@@ -6002,7 +6002,7 @@ if (!maker.IsDone()) {
         chamferEdgesFailure(solid, edgeIds, specs, \"chamferDistAnglesWithHistory\"));
 }
 BatchScope result(*this, 1);
-uint32_t resultId = result.add(validateFilletResult(unwrapSingletonSolid(maker.Shape()), \"chamferDistAnglesWithHistory\", false));
+uint32_t resultId = result.add(validateFilletResult(unwrapSingletonSolid(maker.Shape()), get(solidId), \"chamferDistAnglesWithHistory\", false));
 EvolutionData evo = buildEvolution(maker, resultId, get(resultId), {solid}, inputFaceHashes, hashUpperBound);
 result.take();
 return evo;",
