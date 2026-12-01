@@ -1041,36 +1041,75 @@ static TopoDS_Shape unwrapSingletonSolid(const TopoDS_Shape& shape) {
     return count == 1 ? onlySolid : shape;
 }
 
-/// Validate a fillet/chamfer result, repairing when allowed.
-///
-/// `BRepFilletAPI_MakeFillet`/`MakeChamfer` can report `IsDone()` while producing
-/// a geometrically invalid solid (open shells where a blend runs off an edge).
-/// Returning that silently hands callers a non-watertight shape (#300). When
-/// `repair`, fix with `ShapeFix_Shape` and re-check, throwing only if it is still
-/// invalid. History-returning variants pass `repair == false`: a repair would
-/// alter topology and desync the Modified/Generated face maps buildEvolution
-/// reads from the maker, so they reject outright instead.
-///
-/// The check is topology-only (`BRepCheck_Analyzer`'s GeomControls = false):
-/// the failure mode is an open (non-watertight) shell, which is a topological
-/// defect, and skipping the geometric controls keeps the per-fillet cost small.
-///
-/// The result must also still hold a solid. Past the size a body can take,
-/// `ShapeFix_Shape` can turn the open result into a compound that checks
-/// valid but holds no solid, with a volume larger than the input's.
 static bool isSolidResult(const TopoDS_Shape& shape) {
     return BRepCheck_Analyzer(shape, false).IsValid() &&
            TopExp_Explorer(shape, TopAbs_SOLID).More();
 }
 
-static TopoDS_Shape validateFilletResult(const TopoDS_Shape& shape, const char* op,
+/// A tolerance says how far an edge may sit from its faces, and OCCT's checks pass
+/// anything within it. Broken blends have come out with tolerances wider than the body.
+/// On random fused discs, results with one over a tenth of the body's diagonal almost
+/// always meshed open or with the wrong volume, and almost none under 3% did.
+static bool hasSaneTolerances(const TopoDS_Shape& result, const TopoDS_Shape& input) {
+    const auto widest = [](const TopoDS_Shape& shape) {
+        return std::max(BRep_Tool::MaxTolerance(shape, TopAbs_VERTEX),
+                        BRep_Tool::MaxTolerance(shape, TopAbs_EDGE));
+    };
+    const double found = widest(result);
+    Bnd_Box box;
+    // From the geometry: a mesh on the input must not move the limit.
+    BRepBndLib::Add(input, box, false);
+    return found <= std::max(0.05 * std::sqrt(box.SquareExtent()), 2.0 * widest(input));
+}
+
+/// `BRepCheck_Analyzer` in full, geometry included. Some blends on imported curved
+/// models have correct geometry and fail it only on tolerances that are too small, so a
+/// copy whose tolerances are brought up to date gets a second try.
+static bool passesFullCheck(const TopoDS_Shape& result, const TopoDS_Shape& input) {
+    if (BRepCheck_Analyzer(result).IsValid()) return true;
+    BRepBuilderAPI_Copy copy(result);
+    BRepLib::SameParameter(copy.Shape(), Precision::Confusion(), true);
+    return hasSaneTolerances(copy.Shape(), input) &&
+           BRepCheck_Analyzer(copy.Shape()).IsValid();
+}
+
+/// Validate a fillet/chamfer result, repairing when allowed.
+///
+/// `BRepFilletAPI_MakeFillet`/`MakeChamfer` can report `IsDone()` for a result that is
+/// not a solid body: an open shell where a blend runs off an edge (#300), or a closed
+/// shell whose surfaces and curves do not fit (#551: a torus face over parameters near
+/// 1e21, with a negative volume, that took minutes to mesh).
+///
+/// When `repair`, a result that fails the topology check goes through `ShapeFix_Shape`.
+/// Its output must pass the same tests: it has made broken blends pass the full check,
+/// with tolerances wide enough to hide the defect. History-returning variants pass
+/// `repair == false`: a repair would desync the face maps buildEvolution reads. The
+/// tolerance update runs on a copy for the same reason, and so the input never changes.
+///
+/// For an input that fails the full check itself, the topology check and sane
+/// tolerances are enough: the full check cannot tell a new defect from an old one.
+///
+/// The result must also still hold a solid. Past the size a body can take,
+/// `ShapeFix_Shape` can turn the open result into a compound that checks
+/// valid but holds no solid, with a volume larger than the input's.
+static TopoDS_Shape validateFilletResult(const TopoDS_Shape& shape,
+                                         const TopoDS_Shape& input, const char* op,
                                          bool repair) {
-    if (shape.IsNull() || isSolidResult(shape)) return shape;
-    if (repair) {
+    if (shape.IsNull()) return shape;
+    // The usual case, at the cost of one analyzer pass.
+    if (TopExp_Explorer(shape, TopAbs_SOLID).More() && BRepCheck_Analyzer(shape).IsValid() &&
+        hasSaneTolerances(shape, input)) {
+        return shape;
+    }
+    TopoDS_Shape result = shape;
+    if (repair && !isSolidResult(result)) {
         ShapeFix_Shape fixer(shape);
         fixer.Perform();
-        TopoDS_Shape fixed = fixer.Shape();
-        if (!fixed.IsNull() && isSolidResult(fixed)) return fixed;
+        result = fixer.Shape();
+    }
+    if (!result.IsNull() && isSolidResult(result) && hasSaneTolerances(result, input) &&
+        (passesFullCheck(result, input) || !BRepCheck_Analyzer(input).IsValid())) {
+        return result;
     }
     throw std::runtime_error(std::string(op) + ": produced an invalid solid");
 }
@@ -1933,7 +1972,7 @@ uint32_t OcctKernel::fillet(uint32_t solidId, std::vector<uint32_t> edgeIds, dou
         if (!maker.IsDone()) {
             throw std::runtime_error(filletFailure(maker, edgeIds, edges, "fillet"));
         }
-        return store(validateFilletResult(unwrapSingletonSolid(maker.Shape()), "fillet", true));
+        return store(validateFilletResult(unwrapSingletonSolid(maker.Shape()), get(solidId), "fillet", true));
     } catch (const Standard_Failure& e) {
         throw std::runtime_error(std::string("fillet: ") + e.what());
     }
@@ -1952,7 +1991,7 @@ uint32_t OcctKernel::chamfer(uint32_t solidId, std::vector<uint32_t> edgeIds, do
         if (!maker.IsDone()) {
             throw std::runtime_error(chamferFailure(get(solidId), distance, edgeIds, edges, "chamfer"));
         }
-        return store(validateFilletResult(unwrapSingletonSolid(maker.Shape()), "chamfer", true));
+        return store(validateFilletResult(unwrapSingletonSolid(maker.Shape()), get(solidId), "chamfer", true));
     } catch (const Standard_Failure& e) {
         throw std::runtime_error(std::string("chamfer: ") + e.what());
     }
@@ -1982,7 +2021,7 @@ uint32_t OcctKernel::chamferDistAngle(uint32_t solidId, std::vector<uint32_t> ed
         if (!maker.IsDone()) {
             throw std::runtime_error("chamferDistAngle: operation failed");
         }
-        return store(validateFilletResult(unwrapSingletonSolid(maker.Shape()), "chamferDistAngle", true));
+        return store(validateFilletResult(unwrapSingletonSolid(maker.Shape()), get(solidId), "chamferDistAngle", true));
     } catch (const Standard_Failure& e) {
         throw std::runtime_error(std::string("chamferDistAngle: ") + e.what());
     }
@@ -2020,7 +2059,7 @@ uint32_t OcctKernel::chamferAsymmetric(uint32_t solidId, uint32_t edgeId, double
         if (!maker.IsDone()) {
             throw std::runtime_error("chamferAsymmetric: operation failed");
         }
-        return store(validateFilletResult(unwrapSingletonSolid(maker.Shape()), "chamferAsymmetric", true));
+        return store(validateFilletResult(unwrapSingletonSolid(maker.Shape()), get(solidId), "chamferAsymmetric", true));
     } catch (const Standard_Failure& e) {
         throw std::runtime_error(std::string("chamferAsymmetric: ") + e.what());
     }
@@ -2045,7 +2084,7 @@ uint32_t OcctKernel::filletRadii(uint32_t solidId, std::vector<uint32_t> edgeIds
         if (!maker.IsDone()) {
             throw std::runtime_error(filletFailure(maker, edgeIds, edges, "filletRadii"));
         }
-        return store(validateFilletResult(unwrapSingletonSolid(maker.Shape()), "filletRadii", true));
+        return store(validateFilletResult(unwrapSingletonSolid(maker.Shape()), get(solidId), "filletRadii", true));
     } catch (const Standard_Failure& e) {
         throw std::runtime_error(std::string("filletRadii: ") + e.what());
     }
@@ -2066,7 +2105,7 @@ uint32_t OcctKernel::chamferDistances(uint32_t solidId, std::vector<uint32_t> ed
         if (!maker.IsDone()) {
             throw std::runtime_error(chamferEdgesFailure(solid, edgeIds, specs, "chamferDistances"));
         }
-        return store(validateFilletResult(unwrapSingletonSolid(maker.Shape()), "chamferDistances", true));
+        return store(validateFilletResult(unwrapSingletonSolid(maker.Shape()), get(solidId), "chamferDistances", true));
     } catch (const Standard_Failure& e) {
         throw std::runtime_error(std::string("chamferDistances: ") + e.what());
     }
@@ -2091,7 +2130,7 @@ uint32_t OcctKernel::chamferDistAngles(uint32_t solidId, std::vector<uint32_t> e
         if (!maker.IsDone()) {
             throw std::runtime_error(chamferEdgesFailure(solid, edgeIds, specs, "chamferDistAngles"));
         }
-        return store(validateFilletResult(unwrapSingletonSolid(maker.Shape()), "chamferDistAngles", true));
+        return store(validateFilletResult(unwrapSingletonSolid(maker.Shape()), get(solidId), "chamferDistAngles", true));
     } catch (const Standard_Failure& e) {
         throw std::runtime_error(std::string("chamferDistAngles: ") + e.what());
     }
@@ -2299,7 +2338,7 @@ uint32_t OcctKernel::filletVariable(uint32_t solidId, uint32_t edgeId, double st
         if (!maker.IsDone()) {
             throw std::runtime_error("filletVariable: operation failed");
         }
-        return store(validateFilletResult(unwrapSingletonSolid(maker.Shape()), "filletVariable", true));
+        return store(validateFilletResult(unwrapSingletonSolid(maker.Shape()), get(solidId), "filletVariable", true));
     } catch (const Standard_Failure& e) {
         throw std::runtime_error(std::string("filletVariable: ") + e.what());
     }
@@ -2324,7 +2363,7 @@ std::vector<uint32_t> OcctKernel::filletBatch(std::vector<uint32_t> solidIds, st
             }
             maker.Build();
             if (!maker.IsDone()) throw std::runtime_error("filletBatch: fillet failed on solid " + std::to_string(i));
-            results.add(validateFilletResult(unwrapSingletonSolid(maker.Shape()), "filletBatch", true));
+            results.add(validateFilletResult(unwrapSingletonSolid(maker.Shape()), get(solidIds[i]), "filletBatch", true));
             edgeOffset += static_cast<size_t>(edgeCounts[i]);
         }
         return results.take();
@@ -5638,7 +5677,7 @@ EvolutionData OcctKernel::filletWithHistory(uint32_t solidId, std::vector<uint32
             throw std::runtime_error(filletFailure(maker, edgeIds, edges, "filletWithHistory"));
         }
         BatchScope result(*this, 1);
-        uint32_t resultId = result.add(validateFilletResult(unwrapSingletonSolid(maker.Shape()), "filletWithHistory", false));
+        uint32_t resultId = result.add(validateFilletResult(unwrapSingletonSolid(maker.Shape()), get(solidId), "filletWithHistory", false));
         EvolutionData evo = buildEvolution(maker, resultId, get(resultId), {solid}, inputFaceHashes, hashUpperBound);
         result.take();
         return evo;
@@ -5719,7 +5758,7 @@ EvolutionData OcctKernel::chamferWithHistory(uint32_t solidId, std::vector<uint3
             throw std::runtime_error(chamferFailure(solid, distance, edgeIds, edges, "chamferWithHistory"));
         }
         BatchScope result(*this, 1);
-        uint32_t resultId = result.add(validateFilletResult(unwrapSingletonSolid(maker.Shape()), "chamferWithHistory", false));
+        uint32_t resultId = result.add(validateFilletResult(unwrapSingletonSolid(maker.Shape()), get(solidId), "chamferWithHistory", false));
         EvolutionData evo = buildEvolution(maker, resultId, get(resultId), {solid}, inputFaceHashes, hashUpperBound);
         result.take();
         return evo;
@@ -5749,7 +5788,7 @@ EvolutionData OcctKernel::filletRadiiWithHistory(uint32_t solidId, std::vector<u
             throw std::runtime_error(filletFailure(maker, edgeIds, edges, "filletRadiiWithHistory"));
         }
         BatchScope result(*this, 1);
-        uint32_t resultId = result.add(validateFilletResult(unwrapSingletonSolid(maker.Shape()), "filletRadiiWithHistory", false));
+        uint32_t resultId = result.add(validateFilletResult(unwrapSingletonSolid(maker.Shape()), get(solidId), "filletRadiiWithHistory", false));
         EvolutionData evo = buildEvolution(maker, resultId, get(resultId), {solid}, inputFaceHashes, hashUpperBound);
         result.take();
         return evo;
@@ -5775,7 +5814,7 @@ EvolutionData OcctKernel::chamferDistancesWithHistory(uint32_t solidId, std::vec
                 chamferEdgesFailure(solid, edgeIds, specs, "chamferDistancesWithHistory"));
         }
         BatchScope result(*this, 1);
-        uint32_t resultId = result.add(validateFilletResult(unwrapSingletonSolid(maker.Shape()), "chamferDistancesWithHistory", false));
+        uint32_t resultId = result.add(validateFilletResult(unwrapSingletonSolid(maker.Shape()), get(solidId), "chamferDistancesWithHistory", false));
         EvolutionData evo = buildEvolution(maker, resultId, get(resultId), {solid}, inputFaceHashes, hashUpperBound);
         result.take();
         return evo;
@@ -5805,7 +5844,7 @@ EvolutionData OcctKernel::chamferDistAnglesWithHistory(uint32_t solidId, std::ve
                 chamferEdgesFailure(solid, edgeIds, specs, "chamferDistAnglesWithHistory"));
         }
         BatchScope result(*this, 1);
-        uint32_t resultId = result.add(validateFilletResult(unwrapSingletonSolid(maker.Shape()), "chamferDistAnglesWithHistory", false));
+        uint32_t resultId = result.add(validateFilletResult(unwrapSingletonSolid(maker.Shape()), get(solidId), "chamferDistAnglesWithHistory", false));
         EvolutionData evo = buildEvolution(maker, resultId, get(resultId), {solid}, inputFaceHashes, hashUpperBound);
         result.take();
         return evo;

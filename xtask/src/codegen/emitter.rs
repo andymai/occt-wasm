@@ -169,9 +169,10 @@ fn emit_fillet_like(buf: &mut String, spec: &MethodSpec) {
     let _ = writeln!(buf, "        if (!maker.IsDone()) {{");
     let _ = writeln!(buf, "            throw std::runtime_error({failure});");
     let _ = writeln!(buf, "        }}");
+    let input = solid_param.unwrap_or("solidId");
     let _ = writeln!(
         buf,
-        "        return store(validateFilletResult(unwrapSingletonSolid(maker.Shape()), \"{name}\", true));"
+        "        return store(validateFilletResult(unwrapSingletonSolid(maker.Shape()), get({input}), \"{name}\", true));"
     );
     let _ = writeln!(buf, "    }} catch (const Standard_Failure& e) {{");
     let _ = writeln!(
@@ -314,6 +315,12 @@ fn collect_includes(methods: &[&MethodSpec]) -> BTreeSet<String> {
         // validateFilletResult, emitted alongside unwrapSingletonSolid.
         includes.insert("BRepCheck_Analyzer.hxx".to_owned());
         includes.insert("ShapeFix_Shape.hxx".to_owned());
+        includes.insert("BRepBndLib.hxx".to_owned());
+        includes.insert("BRepBuilderAPI_Copy.hxx".to_owned());
+        includes.insert("BRepLib.hxx".to_owned());
+        includes.insert("BRep_Tool.hxx".to_owned());
+        includes.insert("Bnd_Box.hxx".to_owned());
+        includes.insert("Precision.hxx".to_owned());
     }
 
     if needs_solid_join_type(methods) {
@@ -1391,36 +1398,75 @@ fn emit_helper_functions(buf: &mut String, methods: &[&MethodSpec]) {
         let _ = writeln!(buf);
 
         for line in [
-            "/// Validate a fillet/chamfer result, repairing when allowed.",
-            "///",
-            "/// `BRepFilletAPI_MakeFillet`/`MakeChamfer` can report `IsDone()` while producing",
-            "/// a geometrically invalid solid (open shells where a blend runs off an edge).",
-            "/// Returning that silently hands callers a non-watertight shape (#300). When",
-            "/// `repair`, fix with `ShapeFix_Shape` and re-check, throwing only if it is still",
-            "/// invalid. History-returning variants pass `repair == false`: a repair would",
-            "/// alter topology and desync the Modified/Generated face maps buildEvolution",
-            "/// reads from the maker, so they reject outright instead.",
-            "///",
-            "/// The check is topology-only (`BRepCheck_Analyzer`'s GeomControls = false):",
-            "/// the failure mode is an open (non-watertight) shell, which is a topological",
-            "/// defect, and skipping the geometric controls keeps the per-fillet cost small.",
-            "///",
-            "/// The result must also still hold a solid. Past the size a body can take,",
-            "/// `ShapeFix_Shape` can turn the open result into a compound that checks",
-            "/// valid but holds no solid, with a volume larger than the input's.",
             "static bool isSolidResult(const TopoDS_Shape& shape) {",
             "    return BRepCheck_Analyzer(shape, false).IsValid() &&",
             "           TopExp_Explorer(shape, TopAbs_SOLID).More();",
             "}",
             "",
-            "static TopoDS_Shape validateFilletResult(const TopoDS_Shape& shape, const char* op,",
+            "/// A tolerance says how far an edge may sit from its faces, and OCCT's checks pass",
+            "/// anything within it. Broken blends have come out with tolerances wider than the body.",
+            "/// On random fused discs, results with one over a tenth of the body's diagonal almost",
+            "/// always meshed open or with the wrong volume, and almost none under 3% did.",
+            "static bool hasSaneTolerances(const TopoDS_Shape& result, const TopoDS_Shape& input) {",
+            "    const auto widest = [](const TopoDS_Shape& shape) {",
+            "        return std::max(BRep_Tool::MaxTolerance(shape, TopAbs_VERTEX),",
+            "                        BRep_Tool::MaxTolerance(shape, TopAbs_EDGE));",
+            "    };",
+            "    const double found = widest(result);",
+            "    Bnd_Box box;",
+            "    // From the geometry: a mesh on the input must not move the limit.",
+            "    BRepBndLib::Add(input, box, false);",
+            "    return found <= std::max(0.05 * std::sqrt(box.SquareExtent()), 2.0 * widest(input));",
+            "}",
+            "",
+            "/// `BRepCheck_Analyzer` in full, geometry included. Some blends on imported curved",
+            "/// models have correct geometry and fail it only on tolerances that are too small, so a",
+            "/// copy whose tolerances are brought up to date gets a second try.",
+            "static bool passesFullCheck(const TopoDS_Shape& result, const TopoDS_Shape& input) {",
+            "    if (BRepCheck_Analyzer(result).IsValid()) return true;",
+            "    BRepBuilderAPI_Copy copy(result);",
+            "    BRepLib::SameParameter(copy.Shape(), Precision::Confusion(), true);",
+            "    return hasSaneTolerances(copy.Shape(), input) &&",
+            "           BRepCheck_Analyzer(copy.Shape()).IsValid();",
+            "}",
+            "",
+            "/// Validate a fillet/chamfer result, repairing when allowed.",
+            "///",
+            "/// `BRepFilletAPI_MakeFillet`/`MakeChamfer` can report `IsDone()` for a result that is",
+            "/// not a solid body: an open shell where a blend runs off an edge (#300), or a closed",
+            "/// shell whose surfaces and curves do not fit (#551: a torus face over parameters near",
+            "/// 1e21, with a negative volume, that took minutes to mesh).",
+            "///",
+            "/// When `repair`, a result that fails the topology check goes through `ShapeFix_Shape`.",
+            "/// Its output must pass the same tests: it has made broken blends pass the full check,",
+            "/// with tolerances wide enough to hide the defect. History-returning variants pass",
+            "/// `repair == false`: a repair would desync the face maps buildEvolution reads. The",
+            "/// tolerance update runs on a copy for the same reason, and so the input never changes.",
+            "///",
+            "/// For an input that fails the full check itself, the topology check and sane",
+            "/// tolerances are enough: the full check cannot tell a new defect from an old one.",
+            "///",
+            "/// The result must also still hold a solid. Past the size a body can take,",
+            "/// `ShapeFix_Shape` can turn the open result into a compound that checks",
+            "/// valid but holds no solid, with a volume larger than the input's.",
+            "static TopoDS_Shape validateFilletResult(const TopoDS_Shape& shape,",
+            "                                         const TopoDS_Shape& input, const char* op,",
             "                                         bool repair) {",
-            "    if (shape.IsNull() || isSolidResult(shape)) return shape;",
-            "    if (repair) {",
+            "    if (shape.IsNull()) return shape;",
+            "    // The usual case, at the cost of one analyzer pass.",
+            "    if (TopExp_Explorer(shape, TopAbs_SOLID).More() && BRepCheck_Analyzer(shape).IsValid() &&",
+            "        hasSaneTolerances(shape, input)) {",
+            "        return shape;",
+            "    }",
+            "    TopoDS_Shape result = shape;",
+            "    if (repair && !isSolidResult(result)) {",
             "        ShapeFix_Shape fixer(shape);",
             "        fixer.Perform();",
-            "        TopoDS_Shape fixed = fixer.Shape();",
-            "        if (!fixed.IsNull() && isSolidResult(fixed)) return fixed;",
+            "        result = fixer.Shape();",
+            "    }",
+            "    if (!result.IsNull() && isSolidResult(result) && hasSaneTolerances(result, input) &&",
+            "        (passesFullCheck(result, input) || !BRepCheck_Analyzer(input).IsValid())) {",
+            "        return result;",
             "    }",
             "    throw std::runtime_error(std::string(op) + \": produced an invalid solid\");",
             "}",
