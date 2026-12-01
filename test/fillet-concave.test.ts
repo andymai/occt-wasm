@@ -367,6 +367,15 @@ describe("filletConcave refuses what it cannot scoop", () => {
         stillWorks();
     });
 
+    it("a radius too large to measure", () => {
+        const body = box(20, 20, 20);
+
+        expect(() => kernel.filletConcave(body, [edgeAt(body, [0, 0, 10])], 1e308)).toThrow(
+            /radius is too large/,
+        );
+        stillWorks();
+    });
+
     it("a radius below the modeling tolerance", () => {
         const body = box(20, 20, 20);
 
@@ -596,6 +605,48 @@ describe("filletConcave at the end of a chain", () => {
         expect(kernel.isValid(result)).toBe(true);
         expect(removedIn(body, result, [5, 25], [0, 2], [3, 5])).toBeCloseTo(quarter(2) * 20, 3);
         expect(removedIn(body, result, [30.01, 45], [0, 3], [2, 5])).toBeCloseTo(0, 3);
+    });
+
+    it.each([6, 10, 16.6])(
+        "runs on to a face that leans out by %s to 1, as far as the angle needs",
+        (lean) => {
+            const body = wedge([
+                [0, 0],
+                [30, 0],
+                [30 + lean! * 10, 10],
+                [0, 10],
+            ]);
+            const r = 2;
+            const result = kernel.filletConcave(body, [edgeAt(body, [15, 0, 0])], r);
+
+            expectScooped(
+                result,
+                kernel.getVolume(body) - (quarter(r) * 30 + lean! * quarter(r) * centroid(r)),
+            );
+        },
+    );
+
+    it("stops square at a face within 3 degrees of the edge", () => {
+        const body = wedge([
+            [0, 0],
+            [30, 0],
+            [30 + 33.3 * 10, 10],
+            [0, 10],
+        ]);
+        const result = kernel.filletConcave(body, [edgeAt(body, [15, 0, 0])], 2);
+
+        expectScooped(result, kernel.getVolume(body) - quarter(2) * 30);
+    });
+
+    it("scoops a radius of 1e-5 of the body, in a box a thousand long", () => {
+        const body = box(1000, 1000, 1000);
+        const result = kernel.filletConcave(body, [edgeAt(body, [0, 0, 500])], 0.01);
+
+        expect(kernel.isValid(result)).toBe(true);
+        expect(removedIn(body, result, [0, 0.02], [0, 0.02], [100, 900])).toBeCloseTo(
+            quarter(0.01) * 800,
+            6,
+        );
     });
 
     it("runs on only as far as a short face that leans out, not past it", () => {

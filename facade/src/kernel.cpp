@@ -693,11 +693,15 @@ std::vector<CoveChain> coveChains(const std::vector<TopoDS_Edge>& edges) {
     return chains;
 }
 
+// How far a face may lean away from square to the edge, as the cosine of the angle between its
+// normal and the edge, and still end a scoop. Below it the scoop would run on for over 20 radii.
+constexpr double kMinEndAlignment = 0.05;
+
 // The flat face that a scoop ending at `vertex` runs on to, or none: the one face at the
 // vertex that is not beside the edge, if the edge meets it at a slant.
 bool coveEndFace(const ShapeAncestors& edgeFaces, const ShapeAncestors& vertexFaces,
                  const TopoDS_Edge& edge, const TopoDS_Vertex& vertex, const gp_Dir& outward,
-                 TopoDS_Face& face) {
+                 TopoDS_Face& face, double& alignment) {
     if (!edgeFaces.Contains(edge) || !vertexFaces.Contains(vertex)) {
         return false;
     }
@@ -728,8 +732,9 @@ bool coveEndFace(const ShapeAncestors& edgeFaces, const ShapeAncestors& vertexFa
     }
     // The edge runs into the face from inside the solid when the face looks along the edge's way
     // out. A face that looks back at the edge is a wall that rises from its end, with solid past
-    // it, and one nearly along the edge is no end to it. Both leave a square end.
-    if (normal.Dot(outward) < 0.17) {
+    // it, and one within a few degrees of the edge is no end to it. Both leave a square end.
+    alignment = normal.Dot(outward);
+    if (alignment < kMinEndAlignment) {
         return false;
     }
     face = found;
@@ -749,6 +754,9 @@ TopoDS_Shape coveEdges(const TopoDS_Shape& given, const std::vector<TopoDS_Shape
     }
     if (radius <= Precision::Confusion()) {
         throw std::runtime_error("filletConcave: the radius is too small");
+    }
+    if (radius > std::numeric_limits<double>::max() / 64.0) {
+        throw std::runtime_error("filletConcave: the radius is too large");
     }
     if (selected.empty()) {
         throw std::runtime_error("filletConcave: no edges");
@@ -803,7 +811,6 @@ TopoDS_Shape coveEdges(const TopoDS_Shape& given, const std::vector<TopoDS_Shape
     }
 
     // The scoop of an open end may run on past it, and is cut back to the face it meets.
-    const double reach = 8.0 * radius;
     NCollection_List<TopoDS_Shape> tools;
     for (const CoveChain& chain : coveChains(edges)) {
         const std::string subject = "filletConcave: an edge";
@@ -822,8 +829,15 @@ TopoDS_Shape coveEdges(const TopoDS_Shape& given, const std::vector<TopoDS_Shape
             for (int side = 0; side < 2; ++side) {
                 const gp_Dir outward = outwardTangent(ending[side], vertices[side], subject);
                 TopoDS_Face endFace;
+                double alignment = 0.0;
                 if (coveEndFace(edgeFaces, vertexFaces, ending[side], vertices[side], outward,
-                                endFace)) {
+                                endFace, alignment)) {
+                    // The rim of the circle meets the face `radius * tan(angle)` past the vertex
+                    // at the farthest, where the angle lies between the face's normal and the
+                    // edge. The length is that, and a margin.
+                    const double tilt =
+                        std::sqrt(std::max(0.0, 1.0 - alignment * alignment)) / alignment;
+                    const double reach = radius * (1.0 + 1.25 * tilt);
                     // The run-on is the part of the cylinder that lies behind the end face, within
                     // the outline of the face: the face swept back along the edge.
                     const gp_Ax2 axis(BRep_Tool::Pnt(vertices[side]), outward);
@@ -907,11 +921,12 @@ TopoDS_Shape coveEdges(const TopoDS_Shape& given, const std::vector<TopoDS_Shape
         throw std::runtime_error("filletConcave: operation failed");
     }
     // Every selected edge has solid within `radius` of it, so a cut that removes nothing is wrong.
+    // A cut that touched the solid changes its faces, whatever the size of the scoop.
     GProp_GProps before;
     GProp_GProps after;
     BRepGProp::VolumeProperties(solid, before);
     BRepGProp::VolumeProperties(cutter.Shape(), after);
-    if (!(after.Mass() < before.Mass() - 1e-9 * std::abs(before.Mass()))) {
+    if (!(cutter.HasModified() || cutter.HasDeleted()) || !(after.Mass() < before.Mass())) {
         throw std::runtime_error("filletConcave: the scoop removed nothing");
     }
     return cutter.Shape();

@@ -754,7 +754,8 @@ export class OcctKernel {
      * a pocket's rim comes out sharp at its inner corners. Where a chain ends
      * against a flat face that its edge runs into at a slant, the scoop runs on
      * to that face, within the face, and no further. At any other end it stops
-     * square, as it does at a wall that rises from the end of the edge.
+     * square, as it does at a wall that rises from the end of the edge or at a
+     * face within 3 degrees of the edge's direction.
      *
      * An edge of an inside corner is scooped on all three quarters of the
      * round, as that is the part of it inside the solid.
