@@ -151,11 +151,10 @@ TDF_Label resolveReferences(TDF_Label label) {
     return label;
 }
 
-// True when `matches` holds for `item` or for anything inside it, through references and
-// components. `seen` keeps a prototype that many components share from being walked again.
-bool anyLabelInTree(const TDF_Label& item, const std::function<bool(const TDF_Label&)>& matches,
-                    std::unordered_set<TDF_Label>& seen) {
-    if (matches(item)) {
+// `seen` keeps a prototype that many components share from being walked again.
+bool labelContains(const TDF_Label& item, const TDF_Label& target,
+                   std::unordered_set<TDF_Label>& seen) {
+    if (item == target) {
         return true;
     }
     if (!seen.insert(item).second) {
@@ -163,12 +162,12 @@ bool anyLabelInTree(const TDF_Label& item, const std::function<bool(const TDF_La
     }
     TDF_Label referred;
     if (XCAFDoc_ShapeTool::GetReferredShape(item, referred)) {
-        return anyLabelInTree(referred, matches, seen);
+        return labelContains(referred, target, seen);
     }
     NCollection_Sequence<TDF_Label> components;
     XCAFDoc_ShapeTool::GetComponents(item, components);
     for (int i = 1; i <= components.Length(); ++i) {
-        if (anyLabelInTree(components.Value(i), matches, seen)) {
+        if (labelContains(components.Value(i), target, seen)) {
             return true;
         }
     }
@@ -196,52 +195,58 @@ bool anyReusedLabel(const XCAFDoc_ShapeTool& shapeTool, const TopoDS_Shape& shap
     return false;
 }
 
-// Rebuilds the compound of `assembly` if it, or an assembly inside it, is in `changed`, and
-// says whether it did. XCAFDoc_ShapeTool::UpdateAssemblies is not used, for two reasons:
+// Appends the assemblies that hold `label` as a component. A located shape puts a top-level
+// reference between the two, so those are followed.
+void appendAssembliesUsing(const TDF_Label& label, std::vector<TDF_Label>& assemblies) {
+    NCollection_Sequence<TDF_Label> users;
+    XCAFDoc_ShapeTool::GetUsers(label, users);
+    for (int i = 1; i <= users.Length(); ++i) {
+        const TDF_Label user = users.Value(i);
+        if (XCAFDoc_ShapeTool::IsAssembly(user.Father())) {
+            assemblies.push_back(user.Father());
+        } else {
+            appendAssembliesUsing(user, assemblies);
+        }
+    }
+}
+
+// Rebuilds the compound of `assembly` if it is stale, after the stale ones inside it.
+// XCAFDoc_ShapeTool::UpdateAssemblies is not used, for two reasons:
 // - It does not walk past a component that refers to another reference, as one placed by a
 //   located shape does, so an assembly behind such a component keeps its old compound.
 // - It finds changes by comparing locations, which compare by identity. AddShape rewrites
 //   a compound's empty locations in place, so it replaced compounds that had not changed,
 //   and a handle to one, placed again, made a detached copy of the assembly.
-bool rebuildAssembly(const TDF_Label& assembly, const std::unordered_set<TDF_Label>& changed,
-                     std::unordered_map<TDF_Label, bool>& rebuilt) {
-    const auto known = rebuilt.find(assembly);
-    if (known != rebuilt.end()) {
-        return known->second;
+void rebuildAssembly(const TDF_Label& assembly, std::unordered_set<TDF_Label>& stale) {
+    if (stale.erase(assembly) == 0) {
+        return;
     }
     NCollection_Sequence<TDF_Label> components;
     XCAFDoc_ShapeTool::GetComponents(assembly, components);
-    bool stale = changed.count(assembly) != 0;
+    TopoDS_Compound compound;
+    BRep_Builder builder;
+    builder.MakeCompound(compound);
     for (int i = 1; i <= components.Length(); ++i) {
-        const TDF_Label owner = resolveReferences(components.Value(i));
-        // Every assembly inside has to be visited, also once this one is known to be stale.
-        if (XCAFDoc_ShapeTool::IsAssembly(owner) && rebuildAssembly(owner, changed, rebuilt)) {
-            stale = true;
+        rebuildAssembly(resolveReferences(components.Value(i)), stale);
+        const TopoDS_Shape shape = XCAFDoc_ShapeTool::GetShape(components.Value(i));
+        if (!shape.IsNull()) {
+            builder.Add(compound, shape);
         }
     }
-    if (stale) {
-        TopoDS_Compound compound;
-        BRep_Builder builder;
-        builder.MakeCompound(compound);
-        for (int i = 1; i <= components.Length(); ++i) {
-            const TopoDS_Shape shape = XCAFDoc_ShapeTool::GetShape(components.Value(i));
-            if (!shape.IsNull()) {
-                builder.Add(compound, shape);
-            }
-        }
-        TNaming_Builder naming(assembly);
-        naming.Generated(compound);
-    }
-    rebuilt.emplace(assembly, stale);
-    return stale;
+    TNaming_Builder naming(assembly);
+    naming.Generated(compound);
 }
 
 } // namespace
 
 bool xcafContains(const TDF_Label& item, const TDF_Label& target) {
+    // A free label is no component's target, so only the label itself holds it. This keeps
+    // the check cheap while components go into a root.
+    if (XCAFDoc_ShapeTool::IsFree(target)) {
+        return item == target;
+    }
     std::unordered_set<TDF_Label> seen;
-    return anyLabelInTree(
-        item, [&](const TDF_Label& label) { return label == target; }, seen);
+    return labelContains(item, target, seen);
 }
 
 bool xcafShapeHolds(const XCAFDoc_ShapeTool& shapeTool, const TopoDS_Shape& shape,
@@ -251,41 +256,54 @@ bool xcafShapeHolds(const XCAFDoc_ShapeTool& shapeTool, const TopoDS_Shape& shap
     });
 }
 
-bool xcafIsOutOfDate(const std::unordered_set<TDF_Label>& changed, const TDF_Label& label) {
-    if (changed.empty()) {
-        return false;
-    }
-    std::unordered_set<TDF_Label> seen;
-    return anyLabelInTree(
-        label, [&](const TDF_Label& inside) { return changed.count(inside) != 0; }, seen);
+TDF_Label xcafAddAsAssembly(XCAFDoc_ShapeTool& shapeTool, const TopoDS_Shape& shape) {
+    TDF_Label known;
+    const bool isKnown = shapeTool.FindShape(shape, known, true) ||
+                         shapeTool.FindShape(shape.Located(TopLoc_Location()), known, true);
+    return shapeTool.AddShape(shape, Standard_True, !isKnown);
 }
 
-void xcafUpdateAssemblies(const Handle(TDocStd_Document) & doc,
-                          std::unordered_set<TDF_Label>& changed) {
-    if (changed.empty()) {
-        return;
-    }
-    NCollection_Sequence<TDF_Label> roots;
-    XCAFDoc_DocumentTool::ShapeTool(doc->Main())->GetFreeShapes(roots);
-    std::unordered_map<TDF_Label, bool> rebuilt;
-    for (int i = 1; i <= roots.Length(); ++i) {
-        const TDF_Label owner = resolveReferences(roots.Value(i));
-        if (XCAFDoc_ShapeTool::IsAssembly(owner)) {
-            rebuildAssembly(owner, changed, rebuilt);
+void xcafMarkStale(std::unordered_set<TDF_Label>& stale, const TDF_Label& assembly) {
+    std::vector<TDF_Label> pending{assembly};
+    while (!pending.empty()) {
+        const TDF_Label label = pending.back();
+        pending.pop_back();
+        // Everything above a label that is already stale is stale too.
+        if (stale.insert(label).second) {
+            appendAssembliesUsing(label, pending);
         }
     }
-    changed.clear();
 }
 
-void xcafUpdateBeforeAddShape(const Handle(TDocStd_Document) & doc,
-                              std::unordered_set<TDF_Label>& changed, const TopoDS_Shape& shape) {
-    if (changed.empty() || shape.IsNull()) {
+void xcafUpdate(std::unordered_set<TDF_Label>& stale, const TDF_Label& label) {
+    if (!stale.empty()) {
+        rebuildAssembly(resolveReferences(label), stale);
+    }
+}
+
+void xcafUpdateAll(std::unordered_set<TDF_Label>& stale) {
+    while (!stale.empty()) {
+        const TDF_Label next = *stale.begin();
+        rebuildAssembly(next, stale);
+    }
+}
+
+void xcafUpdateBeforeAddShape(const XCAFDoc_ShapeTool& shapeTool,
+                              std::unordered_set<TDF_Label>& stale, const TopoDS_Shape& shape) {
+    if (shape.IsNull()) {
         return;
     }
-    const Handle(XCAFDoc_ShapeTool) shapeTool = XCAFDoc_DocumentTool::ShapeTool(doc->Main());
-    if (anyReusedLabel(*shapeTool, shape,
-                       [&](const TDF_Label& found) { return xcafIsOutOfDate(changed, found); })) {
-        xcafUpdateAssemblies(doc, changed);
+    // A rebuilt label no longer matches its old compound, so AddShape then searches that
+    // compound's members instead. Search again until nothing it would reuse is stale.
+    const auto rebuildsStale = [&](const TDF_Label& found) {
+        const TDF_Label owner = resolveReferences(found);
+        if (stale.count(owner) == 0) {
+            return false;
+        }
+        rebuildAssembly(owner, stale);
+        return true;
+    };
+    while (!stale.empty() && anyReusedLabel(shapeTool, shape, rebuildsStale)) {
     }
 }
 

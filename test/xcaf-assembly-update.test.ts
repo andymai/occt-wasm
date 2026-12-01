@@ -126,6 +126,32 @@ describe("XCAF assemblies after components are added", () => {
         doc.close();
     });
 
+    // The new compound is unknown, so AddShape goes on to look its member up.
+    it("does not reuse a changed sub-assembly inside a new compound around its old one", () => {
+        const { doc, compound, sub, root } = nested();
+        doc.addChild(sub, cube(2), { location: { tx: 5 } });
+        const wrapper = doc.addChild(root, kernel.makeCompound([compound]), { location: { ty: 30 } });
+        const [member] = doc.getChildren(doc.getReferredLabel(wrapper));
+        expect(doc.getReferredLabel(member)).not.toBe(sub);
+        expect(volumeOf(doc, wrapper)).toBeCloseTo(1, 6);
+        doc.close();
+    });
+
+    it("reads one sub-assembly, then the assemblies above it, with every component", () => {
+        const { doc, sub, root } = nested();
+        const top = emptyAssembly(doc);
+        doc.addChild(top, doc.getLabelInfo(root).shapeHandle, { location: { tz: 40 } });
+        doc.addChild(sub, cube(2), { location: { tx: 5 } });
+
+        expect(volumeOf(doc, sub)).toBeCloseTo(9, 6);
+        expect(volumeOf(doc, top)).toBeCloseTo(9, 6);
+        doc.addChild(sub, cube(3), { location: { tx: 20 } });
+        expect(volumeOf(doc, sub)).toBeCloseTo(36, 6);
+        expect(kernel.getVolume(kernel.importStep(doc.exportSTEP()))).toBeCloseTo(36, 6);
+        expect(volumeOf(doc, top)).toBeCloseTo(36, 6);
+        doc.close();
+    });
+
     it("does not hand a changed assembly back from addShape for its old compound", () => {
         const { doc, compound, sub } = nested();
         doc.addChild(sub, cube(2), { location: { tx: 5 } });
@@ -141,20 +167,56 @@ describe("XCAF assemblies after components are added", () => {
 // components then take about sixteen times as long, against about four when
 // the adds are linear. The bound sits between, clear of timer noise.
 describe("XCAF component adds stay linear", () => {
-    const loops: [string, () => unknown, (doc: any, component: number) => void][] = [
-        ["one part placed many times", () => cube(1), () => {}],
-        ["a one-solid compound placed many times", () => kernel.makeCompound([cube(1)]), () => {}],
-        ["a read of each new component", () => cube(1), (doc, component) => doc.getLabelInfo(component)],
+    const at = (tx: number) => ({ location: { tx } });
+    /** Reads a label's shape, as a caller that wants its name would, and drops the handle. */
+    const read = (doc: any, label: number) => kernel.release(doc.getLabelInfo(label).shapeHandle);
+
+    type Step = (doc: any, root: number, i: number) => void;
+    const loops: [string, () => Step][] = [
+        [
+            "one part placed many times",
+            () => {
+                const part = cube(1);
+                return (doc, root, i) => doc.addChild(root, part, at(2 * i));
+            },
+        ],
+        [
+            "a one-solid compound placed many times",
+            () => {
+                const part = kernel.makeCompound([cube(1)]);
+                return (doc, root, i) => doc.addChild(root, part, at(2 * i));
+            },
+        ],
+        [
+            "a read of each new component",
+            () => {
+                const part = cube(1);
+                return (doc, root, i) => read(doc, doc.addChild(root, part, at(2 * i)));
+            },
+        ],
+        [
+            "a sub-assembly filled, read and placed each time",
+            () => {
+                const part = cube(1);
+                return (doc, root, i) => {
+                    const sub = emptyAssembly(doc);
+                    doc.addChild(sub, part);
+                    const { shapeHandle } = doc.getLabelInfo(sub);
+                    doc.addChild(root, shapeHandle, at(2 * i));
+                    kernel.release(shapeHandle);
+                };
+            },
+        ],
     ];
 
-    it.each(loops)("with %s", (_name, makeChild, afterAdd) => {
-        const child = makeChild();
+    it.each(loops)("with %s", (_name, setUp) => {
+        const step = setUp();
         const seconds = (count: number) => {
             const doc = kernel.createXCAFDocument();
             const root = emptyAssembly(doc);
             const start = performance.now();
             for (let i = 0; i < count; i++) {
-                afterAdd(doc, doc.addChild(root, child, { location: { tx: 2 * i } }));
+                step(doc, root, i);
             }
             const elapsed = performance.now() - start;
             doc.close();

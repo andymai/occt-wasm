@@ -41,18 +41,26 @@ bool xcafContains(const TDF_Label& item, const TDF_Label& target);
 // stands for that prototype.
 bool xcafShapeHolds(const XCAFDoc_ShapeTool& shapeTool, const TopoDS_Shape& shape,
                     const TDF_Label& target, bool targetMovesItsGeometry);
-// An assembly stores a compound of its components. The facade rebuilds those compounds
-// when one is read, not after every component: a rebuild walks the whole document.
-// `changed` holds the assemblies that gained a component since the last rebuild.
+// XCAFDoc_ShapeTool::AddShape with a compound split into an assembly. For a shape the
+// document already holds it skips OCCT's prepare step, which changes nothing in what is
+// found, walks a shared nest of compounds once for each use, and rewrites the caller's
+// compounds in place.
+TDF_Label xcafAddAsAssembly(XCAFDoc_ShapeTool& shapeTool, const TopoDS_Shape& shape);
+// An assembly stores a compound of its components. The facade rebuilds a compound when
+// something reads it, not after every component. `stale` holds the assemblies whose
+// compound is out of date. With an assembly it holds every assembly above it, so a label
+// that is not in `stale` has nothing stale inside.
 //
-// True when the compound of `label`, or of something inside it, still lacks a component.
-bool xcafIsOutOfDate(const std::unordered_set<TDF_Label>& changed, const TDF_Label& label);
-void xcafUpdateAssemblies(const Handle(TDocStd_Document) & doc,
-                          std::unordered_set<TDF_Label>& changed);
+// Call after `assembly` gains a component.
+void xcafMarkStale(std::unordered_set<TDF_Label>& stale, const TDF_Label& assembly);
+// Call before the shape of `label` is read.
+void xcafUpdate(std::unordered_set<TDF_Label>& stale, const TDF_Label& label);
+// Call before a writer reads the document.
+void xcafUpdateAll(std::unordered_set<TDF_Label>& stale);
 // Call before XCAFDoc_ShapeTool::AddShape, which reuses labels by shape: it must not
 // reuse an assembly through a compound that no longer describes it.
-void xcafUpdateBeforeAddShape(const Handle(TDocStd_Document) & doc,
-                              std::unordered_set<TDF_Label>& changed, const TopoDS_Shape& shape);
+void xcafUpdateBeforeAddShape(const XCAFDoc_ShapeTool& shapeTool,
+                              std::unordered_set<TDF_Label>& stale, const TopoDS_Shape& shape);
 
 // STL bytes to a face soup, as StlAPI_Reader reads a file; a null shape on failure.
 TopoDS_Shape readStl(const std::string& data);
@@ -875,7 +883,7 @@ class OcctKernel {
         std::map<int, TDF_Label> labelRegistry;
         std::unordered_map<TDF_Label, int> labelIds;
         int nextLabelId = 1;
-        std::unordered_set<TDF_Label> changedAssemblies;
+        std::unordered_set<TDF_Label> staleAssemblies;
     };
     // One facade ID per TDF_Label for the document's lifetime, so repeated
     // traversals hand back the same tags instead of growing the registry.
