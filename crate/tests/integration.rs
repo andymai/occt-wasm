@@ -678,6 +678,21 @@ fn xcaf_add_reference_places_a_label_at_a_matrix() {
 }
 
 #[test]
+fn xcaf_set_length_unit_sets_the_default_step_unit() {
+    let Some(mut kernel) = try_kernel() else {
+        return;
+    };
+    let (doc, _, _) = housing_with_gear(&mut kernel);
+    assert!(kernel.xcaf_set_length_unit(doc, "furlong").is_err());
+    kernel.xcaf_set_length_unit(doc, "inch").unwrap();
+    let inches = kernel.xcaf_export_step(doc).unwrap();
+    assert!(inches.contains("'INCH'"));
+    let millimeters = kernel.xcaf_export_step_with_unit(doc, "mm").unwrap();
+    assert!(!millimeters.contains("'INCH'"));
+    kernel.xcaf_close(doc).unwrap();
+}
+
+#[test]
 fn xcaf_export_glb() {
     let Some(mut kernel) = try_kernel() else {
         return;

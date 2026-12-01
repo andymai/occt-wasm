@@ -784,6 +784,7 @@ class OcctKernel {
     void xcafClose(uint32_t docId);
     int xcafAddShape(uint32_t docId, uint32_t shapeId);
     int xcafAddAssembly(uint32_t docId, uint32_t shapeId);
+    void xcafSetLengthUnit(uint32_t docId, const std::string& unit);
     int xcafAddReference(uint32_t docId, int parentLabelId, int prototypeLabelId, double m00,
                          double m01, double m02, double m03, double m10, double m11, double m12,
                          double m13, double m20, double m21, double m22, double m23);
@@ -893,6 +894,8 @@ class OcctKernel {
         std::unordered_map<TDF_Label, int> labelIds;
         int nextLabelId = 1;
         std::unordered_set<TDF_Label> staleAssemblies;
+        // The unit a STEP export writes when the caller names none.
+        UnitsMethods_LengthUnit lengthUnit = UnitsMethods_LengthUnit_Millimeter;
     };
     // One facade ID per TDF_Label for the document's lifetime, so repeated
     // traversals hand back the same tags instead of growing the registry.

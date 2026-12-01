@@ -96,7 +96,10 @@ export interface NeutralPlane {
     normal: Vec3;
 }
 
-/** Length unit a STEP file is written in. Shapes are always modeled in millimeters. */
+/**
+ * Length unit of a STEP file, or of an `XCAFDocument`. The kernel's own shapes
+ * and its STEP imports are in millimeters.
+ */
 export type LengthUnit = "mm" | "cm" | "m" | "km" | "inch" | "ft" | "mi" | "mil" | "um" | "uin";
 
 /**
@@ -109,9 +112,10 @@ export type StepSchema = "AP203" | "AP214" | "AP242";
 /** Options for STEP export. */
 export interface StepExportOptions {
     /**
-     * Unit the file's lengths are written in (default `"mm"`). The geometry is
-     * scaled on the way out, so a 25.4 mm edge reads as 1 in an `"inch"` file
-     * and imports back as 25.4 mm.
+     * Unit the file's lengths are written in. The geometry is scaled on the way
+     * out, so a 25.4 mm edge reads as 1 in an `"inch"` file and imports back as
+     * 25.4 mm. Default: `"mm"`, except that an `XCAFDocument` writes the unit
+     * its `setLengthUnit` declared.
      */
     unit?: LengthUnit | undefined;
     /**

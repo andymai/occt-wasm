@@ -156,6 +156,7 @@
 #include <TopoDS_Iterator.hxx>
 #include <TopoDS_Shape.hxx>
 #include <TopoDS_Wire.hxx>
+#include <UnitsMethods_LengthUnit.hxx>
 #include <XCAFDoc_ColorTool.hxx>
 #include <XCAFDoc_DocumentTool.hxx>
 #include <XCAFDoc_ShapeTool.hxx>
@@ -6528,6 +6529,19 @@ int OcctKernel::xcafAddReference(uint32_t docId, int parentLabelId, int prototyp
     }
 }
 
+void OcctKernel::xcafSetLengthUnit(uint32_t docId, const std::string& unit) {
+    try {
+        auto it = xcafDocs_.find(docId);
+        if (it == xcafDocs_.end())
+            throw std::runtime_error("xcafSetLengthUnit: invalid document ID");
+        const UnitsMethods_LengthUnit lengthUnit = stepLengthUnit(unit, "xcafSetLengthUnit");
+        XCAFDoc_DocumentTool::SetLengthUnit(it->second.doc, 1.0, lengthUnit);
+        it->second.lengthUnit = lengthUnit;
+    } catch (const Standard_Failure& e) {
+        throw std::runtime_error(std::string("xcafSetLengthUnit: ") + e.what());
+    }
+}
+
 void OcctKernel::xcafSetColor(uint32_t docId, int labelId, double r, double g, double b) {
     try {
         auto it = xcafDocs_.find(docId);
@@ -6755,7 +6769,9 @@ std::string OcctKernel::xcafExportSTEP(uint32_t docId) {
         if (it == xcafDocs_.end())
             throw std::runtime_error("xcafExportSTEP: invalid document ID");
         xcafUpdateAll(it->second.staleAssemblies);
-        return writeStep(it->second.doc, StepWriteOptions{}, "xcafExportSTEP");
+        StepWriteOptions options;
+        options.unit = it->second.lengthUnit;
+        return writeStep(it->second.doc, options, "xcafExportSTEP");
     } catch (const Standard_Failure& e) {
         throw std::runtime_error(std::string("xcafExportSTEP: ") + e.what());
     }
@@ -6781,9 +6797,10 @@ std::string OcctKernel::xcafExportSTEPWithOptions(uint32_t docId, const std::str
         if (it == xcafDocs_.end())
             throw std::runtime_error("xcafExportSTEPWithOptions: invalid document ID");
         xcafUpdateAll(it->second.staleAssemblies);
-        return writeStep(it->second.doc,
-                         stepWriteOptions(unit, schema, "xcafExportSTEPWithOptions"),
-                         "xcafExportSTEPWithOptions");
+        StepWriteOptions options = stepWriteOptions(unit, schema, "xcafExportSTEPWithOptions");
+        if (unit.empty())
+            options.unit = it->second.lengthUnit;
+        return writeStep(it->second.doc, options, "xcafExportSTEPWithOptions");
     } catch (const Standard_Failure& e) {
         throw std::runtime_error(std::string("xcafExportSTEPWithOptions: ") + e.what());
     }

@@ -523,6 +523,7 @@ export interface OcctRawKernel {
     xcafAddAssembly(docId: number, shapeId: number): number;
     xcafAddComponent(docId: number, parentTag: number, shapeId: number, tx: number, ty: number, tz: number, rx: number, ry: number, rz: number): number;
     xcafAddReference(docId: number, parentTag: number, prototypeTag: number, m00: number, m01: number, m02: number, m03: number, m10: number, m11: number, m12: number, m13: number, m20: number, m21: number, m22: number, m23: number): number;
+    xcafSetLengthUnit(docId: number, unit: string): void;
     xcafSetColor(docId: number, tag: number, r: number, g: number, b: number): void;
     xcafSetName(docId: number, tag: number, name: string): void;
     xcafGetLabelInfo(docId: number, tag: number): { labelId: number; name: string; hasColor: boolean; r: number; g: number; b: number; isAssembly: boolean; isComponent: boolean; shapeId: number };
