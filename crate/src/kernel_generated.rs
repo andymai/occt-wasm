@@ -271,6 +271,7 @@ pub(crate) struct GeneratedFuncs {
     fn_revolve_vec: TypedFunc<(u32, f64, f64, f64, f64, f64, f64, f64), u32>,
     fn_loft: TypedFunc<(i32, i32, i32, i32), u32>,
     fn_loft_with_vertices: TypedFunc<(i32, i32, i32, i32, u32, u32), u32>,
+    fn_fillet_concave: TypedFunc<(u32, i32, i32, f64), u32>,
     fn_sweep: TypedFunc<(u32, u32, i32), u32>,
     fn_sweep_pipe_shell: TypedFunc<(u32, u32, i32, i32), u32>,
     fn_sweep_oriented: TypedFunc<(u32, u32, i32, f64, f64, f64, u32, i32, i32, f64, f64, f64), u32>,
@@ -592,6 +593,7 @@ impl GeneratedFuncs {
             fn_loft: instance.get_typed_func(&mut store, "occt_loft")?,
             fn_loft_with_vertices: instance
                 .get_typed_func(&mut store, "occt_loft_with_vertices")?,
+            fn_fillet_concave: instance.get_typed_func(&mut store, "occt_fillet_concave")?,
             fn_sweep: instance.get_typed_func(&mut store, "occt_sweep")?,
             fn_sweep_pipe_shell: instance.get_typed_func(&mut store, "occt_sweep_pipe_shell")?,
             fn_sweep_oriented: instance.get_typed_func(&mut store, "occt_sweep_oriented")?,
@@ -4094,6 +4096,28 @@ impl crate::kernel::OcctKernel {
         self.check_error("loft_with_vertices")?;
         if result == 0 {
             return Err(self.read_last_error("loft_with_vertices"));
+        }
+        Ok(ShapeHandle(result))
+    }
+
+    pub fn fillet_concave(
+        &mut self,
+        solid_id: ShapeHandle,
+        edge_ids: &[ShapeHandle],
+        radius: f64,
+    ) -> OcctResult<ShapeHandle> {
+        let edge_ids_bytes: Vec<u8> = edge_ids.iter().flat_map(|h| h.0.to_le_bytes()).collect();
+        let edge_ids_ptr = self.write_bytes(&edge_ids_bytes)?;
+        let edge_ids_len = edge_ids.len() as u32;
+        let result = self.generated.fn_fillet_concave.call(
+            &mut self.store,
+            (solid_id.0, edge_ids_ptr as i32, edge_ids_len as i32, radius),
+        );
+        self.free_bytes(edge_ids_ptr)?;
+        let result = result?;
+        self.check_error("fillet_concave")?;
+        if result == 0 {
+            return Err(self.read_last_error("fillet_concave"));
         }
         Ok(ShapeHandle(result))
     }

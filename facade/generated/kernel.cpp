@@ -2457,6 +2457,18 @@ uint32_t OcctKernel::reverseSurfaceU(uint32_t faceId) {
     }
 }
 
+uint32_t OcctKernel::filletConcave(uint32_t solidId, std::vector<uint32_t> edgeIds, double radius) {
+    try {
+        std::vector<TopoDS_Shape> edges;
+        for (uint32_t id : edgeIds) edges.push_back(get(id));
+        const TopoDS_Shape& input = get(solidId);
+        return store(validateFilletResult(
+            unwrapSingletonSolid(coveEdges(input, edges, radius)), input, "filletConcave", false));
+    } catch (const Standard_Failure& e) {
+        throw std::runtime_error(std::string("filletConcave: ") + e.what());
+    }
+}
+
 uint32_t OcctKernel::draftPrism(uint32_t shapeId, double dx, double dy, double dz, double angleDeg) {
     try {
         // Step 1: Straight extrude
