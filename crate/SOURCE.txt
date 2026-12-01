@@ -1,0 +1,31 @@
+Source of the WebAssembly in this package
+
+The WebAssembly includes Open CASCADE Technology (OCCT) and the occt-wasm C++
+facade, compiled with Emscripten. This software uses facilities of the Open CASCADE
+Technology software.
+
+occt-wasm:   https://github.com/andymai/occt-wasm
+Release tag: crate-v8.0.0  # x-release-please-version
+OCCT:        https://github.com/andymai/OCCT
+OCCT commit: a9620f61e167ebaef90a15d61d25ebe00a6a8720
+
+The release tag pins that OCCT commit as its `occt` submodule.
+
+To build it with a changed OCCT, install Rust, emsdk 5.0.3, CMake and Ninja, then:
+
+    git clone https://github.com/andymai/occt-wasm
+    cd occt-wasm
+    git checkout <release tag>
+    git submodule update --init
+    # change the files in occt/
+    bash scripts/fetch-rapidjson.sh
+    cargo xtask build-occt
+    cargo xtask build --release         # the npm package
+    cargo xtask build-wasi --release    # the Rust crate
+
+Licenses
+
+    OCCT:           LGPL-2.1-only WITH OCCT-exception-1.0
+                    (LICENSE_LGPL_21.txt, OCCT_LGPL_EXCEPTION.txt)
+    occt-wasm code: MIT OR Apache-2.0
+                    (LICENSE-MIT, LICENSE-APACHE)

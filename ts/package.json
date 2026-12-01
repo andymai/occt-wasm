@@ -16,12 +16,17 @@
     "./dist/occt-wasm.wasm": "./dist/occt-wasm.wasm"
   },
   "files": [
-    "dist/"
+    "dist/",
+    "LICENSE-MIT",
+    "LICENSE-APACHE",
+    "LICENSE_LGPL_21.txt",
+    "OCCT_LGPL_EXCEPTION.txt",
+    "SOURCE.txt"
   ],
   "scripts": {
     "build": "tsgo",
     "prebuild": "bash scripts/copy-wasm.sh",
-    "prepack": "cp ../README.md README.md",
+    "prepack": "cp ../README.md README.md && node ../scripts/package-licenses.mjs --npm",
     "lint": "eslint src/",
     "typecheck": "tsgo --noEmit",
     "test": "vitest run",
@@ -43,7 +48,7 @@
     "url": "git+https://github.com/andymai/occt-wasm.git",
     "directory": "ts"
   },
-  "license": "MIT OR Apache-2.0",
+  "license": "(MIT OR Apache-2.0) AND LGPL-2.1-only WITH OCCT-exception-1.0",
   "devDependencies": {
     "@typescript-eslint/eslint-plugin": "^8",
     "@typescript-eslint/parser": "^8",
