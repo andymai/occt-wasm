@@ -105,6 +105,11 @@ int sweepSegmentLimit(const TopoDS_Shape& profile);
 // (ChFi3d_Builder_C1), and can then take far too much material away. It changes the edges of
 // `shape` themselves, so give it only a shape that shares no edge with another.
 void unwrapEdgeCurves(const TopoDS_Shape& shape);
+// A compound that wraps a single shape, at any depth, stands for that shape. A boolean
+// result can be such a compound, and OCCT's offset builders give a shell back for one.
+TopoDS_Shape soleMember(const TopoDS_Shape& shape);
+// OCCT's offset builders can report success and hold no shape, or an empty one.
+const TopoDS_Shape& requireShape(const TopoDS_Shape& shape, const char* op);
 
 // STL bytes to a face soup, as StlAPI_Reader reads a file; a null shape on failure.
 TopoDS_Shape readStl(const std::string& data);
