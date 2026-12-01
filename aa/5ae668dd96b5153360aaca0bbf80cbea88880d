@@ -1,0 +1,29 @@
+facade/src/kernel.cpp
+  s_adfa5711487af8::t_5ca858a6ab0e4e 480-500
+facade/include/occt_kernel.h
+  s_adfa5711487af8::t_5ca858a6ab0e4e 102-108
+ts/src/index.ts
+  s_adfa5711487af8::t_5ca858a6ab0e4e 1288-1289
+xtask/src/codegen/config.rs
+  s_adfa5711487af8::t_5ca858a6ab0e4e 1485-1487
+facade/generated/kernel.cpp
+  s_adfa5711487af8::t_3d36e2bd1ad570 2658-2660
+test/general-transform-fillet.test.ts
+  s_adfa5711487af8::t_32d5c9ba1e6d8d 2-4,36-41,47,52-70,72,103-116,118-123,126,131-144
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "aa5ae668dd96b5153360aaca0bbf80cbea88880d",
+  "prompts": {},
+  "sessions": {
+    "s_adfa5711487af8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0054ddd3-2b7f-4c27-ac9c-e3ad27edf891",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
