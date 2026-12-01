@@ -99,6 +99,12 @@ void requireSweepProfile(const TopoDS_Shape& profile, const char* op);
 // past that, the write runs over other memory and every later call fails.
 int sweepSegmentLimit(const TopoDS_Shape& profile);
 
+// Gives each edge the curve inside its Geom_TrimmedCurve, over the same range, so no pcurve
+// or parameter changes. GTransform wraps every edge curve in one. Where a fillet ends, OCCT
+// casts the next edge's curve to a spline without looking inside a wrapper
+// (ChFi3d_Builder_C1), and can then take far too much material away. It changes the edges of
+// `shape` themselves, so give it only a shape that shares no edge with another.
+void unwrapEdgeCurves(const TopoDS_Shape& shape);
 // A compound that wraps a single shape, at any depth, stands for that shape. A boolean
 // result can be such a compound, and OCCT's offset builders give a shell back for one.
 TopoDS_Shape soleMember(const TopoDS_Shape& shape);

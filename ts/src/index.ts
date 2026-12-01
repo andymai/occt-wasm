@@ -1285,7 +1285,11 @@ export class OcctKernel {
         });
     }
 
-    /** Apply a general (possibly non-affine) 3x4 row-major transformation matrix (12 doubles). */
+    /**
+     * Apply any 3x4 row-major matrix (12 doubles), non-uniform scale and shear
+     * included. Faces and edges come back as B-spline or Bezier geometry, flat
+     * faces and straight edges too.
+     */
     generalTransform(shape: ShapeHandle, matrix: number[]): ShapeHandle {
         return wrap("generalTransform", () => {
             return this.#withF64(matrix, (vec) => handle(this.#raw.generalTransform(shape, vec)));

@@ -477,6 +477,27 @@ int sweepSegmentLimit(const TopoDS_Shape& profile) {
     return std::max(1, spansTimesPoles / std::max(poles, 16));
 }
 
+// --- Transformed edges ---
+
+void unwrapEdgeCurves(const TopoDS_Shape& shape) {
+    NCollection_IndexedMap<TopoDS_Shape, TopTools_ShapeMapHasher> edges;
+    TopExp::MapShapes(shape, TopAbs_EDGE, edges);
+    BRep_Builder builder;
+    for (int i = 1; i <= edges.Extent(); ++i) {
+        const TopoDS_Edge& edge = TopoDS::Edge(edges(i));
+        TopLoc_Location location;
+        double first = 0.0;
+        double last = 0.0;
+        const Handle(Geom_TrimmedCurve) trimmed =
+            occ::down_cast<Geom_TrimmedCurve>(BRep_Tool::Curve(edge, location, first, last));
+        if (trimmed.IsNull()) {
+            continue;
+        }
+        builder.UpdateEdge(edge, trimmed->BasisCurve(), location, BRep_Tool::Tolerance(edge));
+        builder.Range(edge, first, last, Standard_True);
+    }
+}
+
 // --- Offset inputs and results ---
 
 TopoDS_Shape soleMember(const TopoDS_Shape& shape) {

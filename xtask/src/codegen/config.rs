@@ -1483,7 +1483,9 @@ BRepBuilderAPI_GTransform maker(copier.Shape(), gt, true);
 if (!maker.IsDone()) {
     throw std::runtime_error(\"generalTransform: transform failed\");
 }
-return store(maker.Shape());",
+const TopoDS_Shape result = maker.Shape();
+unwrapEdgeCurves(result);
+return store(result);",
         includes: &["gp_GTrsf.hxx", "BRepBuilderAPI_Copy.hxx", "BRepBuilderAPI_GTransform.hxx"],
         category: "transforms",
         return_type: ReturnType::ShapeId,

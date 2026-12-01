@@ -2656,7 +2656,9 @@ uint32_t OcctKernel::generalTransform(uint32_t id, std::vector<double> matrix) {
         if (!maker.IsDone()) {
             throw std::runtime_error("generalTransform: transform failed");
         }
-        return store(maker.Shape());
+        const TopoDS_Shape result = maker.Shape();
+        unwrapEdgeCurves(result);
+        return store(result);
     } catch (const Standard_Failure& e) {
         throw std::runtime_error(std::string("generalTransform: ") + e.what());
     }
