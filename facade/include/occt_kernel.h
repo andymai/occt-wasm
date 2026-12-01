@@ -7,6 +7,7 @@
 #include <memory>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 #include <BRepBuilderAPI_MakeShape.hxx>
@@ -40,6 +41,18 @@ bool xcafContains(const TDF_Label& item, const TDF_Label& target);
 // stands for that prototype.
 bool xcafShapeHolds(const XCAFDoc_ShapeTool& shapeTool, const TopoDS_Shape& shape,
                     const TDF_Label& target, bool targetMovesItsGeometry);
+// An assembly stores a compound of its components. The facade rebuilds those compounds
+// when one is read, not after every component: a rebuild walks the whole document.
+// `changed` holds the assemblies that gained a component since the last rebuild.
+//
+// True when the compound of `label`, or of something inside it, still lacks a component.
+bool xcafIsOutOfDate(const std::unordered_set<TDF_Label>& changed, const TDF_Label& label);
+void xcafUpdateAssemblies(const Handle(TDocStd_Document) & doc,
+                          std::unordered_set<TDF_Label>& changed);
+// Call before XCAFDoc_ShapeTool::AddShape, which reuses labels by shape: it must not
+// reuse an assembly through a compound that no longer describes it.
+void xcafUpdateBeforeAddShape(const Handle(TDocStd_Document) & doc,
+                              std::unordered_set<TDF_Label>& changed, const TopoDS_Shape& shape);
 
 // STL bytes to a face soup, as StlAPI_Reader reads a file; a null shape on failure.
 TopoDS_Shape readStl(const std::string& data);
@@ -862,6 +875,7 @@ class OcctKernel {
         std::map<int, TDF_Label> labelRegistry;
         std::unordered_map<TDF_Label, int> labelIds;
         int nextLabelId = 1;
+        std::unordered_set<TDF_Label> changedAssemblies;
     };
     // One facade ID per TDF_Label for the document's lifetime, so repeated
     // traversals hand back the same tags instead of growing the registry.

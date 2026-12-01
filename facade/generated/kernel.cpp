@@ -6403,6 +6403,7 @@ int OcctKernel::xcafAddShape(uint32_t docId, uint32_t shapeId) {
         // auto-decomposed into an assembly, so a color set on this (assembly) label is
         // never emitted as a STYLED_ITEM for the underlying solid. Treating a root shape
         // as one part keeps per-label colors attached to its geometry.
+        xcafUpdateBeforeAddShape(it->second.doc, it->second.changedAssemblies, get(shapeId));
         TDF_Label label = shapeTool->AddShape(get(shapeId), Standard_False);
         
         int facadeId = registerLabel(it->second, label);
@@ -6424,6 +6425,7 @@ int OcctKernel::xcafAddAssembly(uint32_t docId, uint32_t shapeId) {
         
         Handle(XCAFDoc_ShapeTool) shapeTool =
             XCAFDoc_DocumentTool::ShapeTool(it->second.doc->Main());
+        xcafUpdateBeforeAddShape(it->second.doc, it->second.changedAssemblies, shape);
         TDF_Label label = shapeTool->AddShape(shape, Standard_True);
         
         int facadeId = registerLabel(it->second, label);
@@ -6452,6 +6454,7 @@ int OcctKernel::xcafAddComponent(uint32_t docId, int parentLabelId, uint32_t sha
             throw std::runtime_error("xcafAddComponent: parent must be a part or an assembly, not a sub-shape");
         if (child.IsNull())
             throw std::runtime_error("xcafAddComponent: the child shape is null");
+        xcafUpdateBeforeAddShape(it->second.doc, it->second.changedAssemblies, child);
         
         // XDE has no part that also has components: an assembly's shape is the
         // compound of its components, so a part given children would lose its own
@@ -6542,7 +6545,7 @@ int OcctKernel::xcafAddComponent(uint32_t docId, int parentLabelId, uint32_t sha
         TDF_Label compLabel = shapeTool->AddComponent(parentLabel, shapeLabel, loc);
         if (compLabel.IsNull())
             throw std::runtime_error("xcafAddComponent: parent must be a part or an assembly, not a component");
-        shapeTool->UpdateAssemblies();
+        it->second.changedAssemblies.insert(parentLabel);
         
         int facadeId = registerLabel(it->second, compLabel);
         return facadeId;
@@ -6625,7 +6628,10 @@ XCAFLabelInfo OcctKernel::xcafGetLabelInfo(uint32_t docId, int labelId) {
         info.isAssembly = shapeTool->IsAssembly(label);
         info.isComponent = shapeTool->IsComponent(label);
         
-        // Shape
+        // Shape. Only a label that needs it triggers a rebuild, so reading each new part
+        // while an assembly is built stays cheap.
+        if (xcafIsOutOfDate(it->second.changedAssemblies, label))
+            xcafUpdateAssemblies(it->second.doc, it->second.changedAssemblies);
         TopoDS_Shape shape;
         if (shapeTool->GetShape(label, shape) && !shape.IsNull()) {
             info.shapeId = store(shape);
@@ -6775,6 +6781,7 @@ std::string OcctKernel::xcafExportSTEP(uint32_t docId) {
         auto it = xcafDocs_.find(docId);
         if (it == xcafDocs_.end())
             throw std::runtime_error("xcafExportSTEP: invalid document ID");
+        xcafUpdateAssemblies(it->second.doc, it->second.changedAssemblies);
         return writeStep(it->second.doc, StepWriteOptions{}, "xcafExportSTEP");
     } catch (const Standard_Failure& e) {
         throw std::runtime_error(std::string("xcafExportSTEP: ") + e.what());
@@ -6786,6 +6793,7 @@ std::string OcctKernel::xcafExportSTEPWithUnit(uint32_t docId, const std::string
         auto it = xcafDocs_.find(docId);
         if (it == xcafDocs_.end())
             throw std::runtime_error("xcafExportSTEPWithUnit: invalid document ID");
+        xcafUpdateAssemblies(it->second.doc, it->second.changedAssemblies);
         StepWriteOptions options;
         options.unit = stepLengthUnit(unit, "xcafExportSTEPWithUnit");
         return writeStep(it->second.doc, options, "xcafExportSTEPWithUnit");
@@ -6799,6 +6807,7 @@ std::string OcctKernel::xcafExportSTEPWithOptions(uint32_t docId, const std::str
         auto it = xcafDocs_.find(docId);
         if (it == xcafDocs_.end())
             throw std::runtime_error("xcafExportSTEPWithOptions: invalid document ID");
+        xcafUpdateAssemblies(it->second.doc, it->second.changedAssemblies);
         return writeStep(it->second.doc,
                          stepWriteOptions(unit, schema, "xcafExportSTEPWithOptions"),
                          "xcafExportSTEPWithOptions");
@@ -6842,6 +6851,7 @@ std::string OcctKernel::xcafExportGLB(uint32_t docId, double linDeflection, doub
         auto it = xcafDocs_.find(docId);
         if (it == xcafDocs_.end())
             throw std::runtime_error("xcafExportGLB: invalid document ID");
+        xcafUpdateAssemblies(it->second.doc, it->second.changedAssemblies);
         
         // Tessellate all shapes in the document
         Handle(XCAFDoc_ShapeTool) shapeTool =
