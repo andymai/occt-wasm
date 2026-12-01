@@ -1285,7 +1285,8 @@ export class OcctKernel {
 
     /**
      * Apply any 3x4 row-major matrix (12 doubles), non-uniform scale and shear
-     * included. Straight edges stay lines. Curved geometry may become splines.
+     * included. Faces and edges come back as B-spline or Bezier geometry, flat
+     * faces and straight edges too.
      */
     generalTransform(shape: ShapeHandle, matrix: number[]): ShapeHandle {
         return wrap("generalTransform", () => {
