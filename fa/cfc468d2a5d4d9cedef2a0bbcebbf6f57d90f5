@@ -1,0 +1,30 @@
+facade/src/kernel.cpp
+  s_adfa5711487af8::t_1b4d3c10d49aed 501-524
+  s_adfa5711487af8::t_b85c0708206629 525
+ts/src/index.ts
+  s_adfa5711487af8::t_1b4d3c10d49aed 660-662,2426-2428
+xtask/src/codegen/config.rs
+  s_adfa5711487af8::t_1b4d3c10d49aed 870,875,892,897,926,932,954,960,1069,1077,1086-1087,6108,6114-6115,6134,6141-6146,6172,6179-6180,6204,6213-6215,6236,6248,6262-6268
+test/offset-results.test.ts
+  s_adfa5711487af8::t_1b4d3c10d49aed 1-122
+facade/include/occt_kernel.h
+  s_adfa5711487af8::t_1b4d3c10d49aed 108-112
+facade/generated/kernel.cpp
+  s_adfa5711487af8::t_a78bd6da7a0786 2146,2151,2160,2165,2179,2185,2195,2201,2272,2280,2289-2290,5919,5925-5926,5937,5944-5949,5964,5971-5972,5984,5993-5995,6005,6017,6031-6037
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "facfc468d2a5d4d9cedef2a0bbcebbf6f57d90f5",
+  "prompts": {},
+  "sessions": {
+    "s_adfa5711487af8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0054ddd3-2b7f-4c27-ac9c-e3ad27edf891",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
