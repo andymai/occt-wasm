@@ -1,0 +1,26 @@
+test/fillet-validity.test.ts
+  s_adfa5711487af8::t_44dacd131e1c15 1-71,75-96
+  s_adfa5711487af8::t_baa7f300e9f2f8 72-74
+xtask/src/codegen/config.rs
+  s_adfa5711487af8::t_adefb7fccdaadc 676,725,765,803,843,1162,1196,5760,5884,5925,5963,6005
+xtask/src/codegen/emitter.rs
+  s_adfa5711487af8::t_adefb7fccdaadc 172,175,1395-1405,1408-1411,1413-1416,1421-1422,1424-1426,1429-1432
+facade/generated/kernel.cpp
+  s_adfa5711487af8::t_aae68cd4657d27 1044-1054,1057-1060,1062-1065,1070-1071,1073-1075,1078-1081,1944,1963,1993,2031,2056,2077,2102,2310,2335,5649,5730,5760,5786,5816
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f25eae4ec1adc7f0bc22ed29fdc0d94148d130b5",
+  "prompts": {},
+  "sessions": {
+    "s_adfa5711487af8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0054ddd3-2b7f-4c27-ac9c-e3ad27edf891",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
