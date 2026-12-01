@@ -1,0 +1,25 @@
+ts/src/index.ts
+  s_adfa5711487af8::t_db5d0e946aef65 757-758
+facade/src/kernel.cpp
+  s_adfa5711487af8::t_59b58af41c2733 838-840
+  s_adfa5711487af8::t_44270ab281c975 696-699,704,735-737,758-760,832,834-837,924,929
+test/fillet-concave.test.ts
+  s_adfa5711487af8::t_db5d0e946aef65 370-378,610-650
+  s_adfa5711487af8::t_cdf5f1b9a17ff2 651
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0553ee7294febee02bac52962191cd9fc300843e",
+  "prompts": {},
+  "sessions": {
+    "s_adfa5711487af8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0054ddd3-2b7f-4c27-ac9c-e3ad27edf891",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
