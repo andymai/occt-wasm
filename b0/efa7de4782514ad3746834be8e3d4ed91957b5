@@ -1,0 +1,50 @@
+crate/src/kernel_generated.rs
+  s_adfa5711487af8::t_207c0521b597a4 297,600,4227-4265
+  s_adfa5711487af8::t_d3f533163ef119 4266-4269
+xtask/src/codegen/config.rs
+  s_adfa5711487af8::t_3c687433020060 4803,4819-4892,5522-5523,5535
+xtask/src/codegen/emitter.rs
+  s_adfa5711487af8::t_3c687433020060 1568-1569,1592-1623,1627-1629,1687-1689,1691-1693,1697,1701
+test/sweep-sections.test.ts
+  s_adfa5711487af8::t_bf4b5953cac82f 1-102,127-213
+  s_adfa5711487af8::t_e8e2cde8e03bc4 103-126
+ts/src/index.ts
+  s_adfa5711487af8::t_3c687433020060 70,146,831-835,841-874
+  s_adfa5711487af8::t_e8e2cde8e03bc4 836-840
+  s_adfa5711487af8::t_a723d6e409a495 875-879
+ts/src/raw-types.ts
+  s_adfa5711487af8::t_3c687433020060 467
+README.md
+  s_adfa5711487af8::t_e8e2cde8e03bc4 292-314
+ts/src/types.ts
+  s_adfa5711487af8::t_3c687433020060 538-546
+  s_adfa5711487af8::t_5b17850eac97c8 537
+ts/src/worker.ts
+  s_adfa5711487af8::t_207c0521b597a4 20,68
+facade/include/occt_kernel.h
+  s_adfa5711487af8::t_3fa55f2a951487 498-499
+crate/tests/integration.rs
+  s_adfa5711487af8::t_61d3e9ebce5d4d 708-710,717-720
+  s_adfa5711487af8::t_e8e2cde8e03bc4 696-707,711-716
+  s_adfa5711487af8::t_2e6e9f46a2c8f3 695
+facade/generated/bindings.cpp
+  s_adfa5711487af8::t_f79ed3aa4c6eb4 338
+facade/generated/kernel.cpp
+  s_adfa5711487af8::t_66809215c1c0de 1198-1199,1222-1253,1257-1259,1317-1319,1321-1323,1327,1331,5018,5026-5078,5483-5484,5496
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b0efa7de4782514ad3746834be8e3d4ed91957b5",
+  "prompts": {},
+  "sessions": {
+    "s_adfa5711487af8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0054ddd3-2b7f-4c27-ac9c-e3ad27edf891",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
