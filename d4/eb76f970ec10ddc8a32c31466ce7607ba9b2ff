@@ -1,0 +1,65 @@
+ts/src/xcaf-document.ts
+  s_adfa5711487af8::t_3f01ba6a142664 27,51-67,197-202,206-216,218-227
+  s_adfa5711487af8::t_32dbb19668ae99 217
+  s_adfa5711487af8::t_a04096df330cb4 203-205
+  s_adfa5711487af8::t_7f0c369f703140 228-233
+  s_adfa5711487af8::t_abcc8050ff0db3 29,68,234-251,361-362
+crate/src/kernel_generated.rs
+  s_adfa5711487af8::t_09c0917551ba09 5923-5925
+  s_adfa5711487af8::t_32dbb19668ae99 366-385,691-692,5884-5922
+  s_adfa5711487af8::t_abcc8050ff0db3 386,693-694,5926-5938
+  s_adfa5711487af8::t_4728a6cb77ba63 5939-5940
+ts/src/types.ts
+  s_adfa5711487af8::t_3f01ba6a142664 254-264
+  s_adfa5711487af8::t_abcc8050ff0db3 112-115
+ts/src/index.ts
+  s_adfa5711487af8::t_3f01ba6a142664 27
+facade/generated/bindings.cpp
+  s_adfa5711487af8::t_ff99a8f0cfed73 433
+  s_adfa5711487af8::t_ca2ce59742fad8 434
+ts/src/raw-types.ts
+  s_adfa5711487af8::t_32dbb19668ae99 525
+  s_adfa5711487af8::t_abcc8050ff0db3 526
+facade/generated/kernel.cpp
+  s_adfa5711487af8::t_54748c3642a936 6458-6459,6461,6463-6464,6492-6531
+  s_adfa5711487af8::t_49e2b6a5a6cccb 159,6532-6544,6772-6774,6800-6803
+test/xcaf-add-reference.test.ts
+  s_adfa5711487af8::t_8c843495a15814 111-127
+  s_adfa5711487af8::t_32dbb19668ae99 1-110,128-214
+facade/src/kernel.cpp
+  s_adfa5711487af8::t_68de792c598c44 1698
+  s_adfa5711487af8::t_3f01ba6a142664 85-86,90,265-304,1639-1640,1643-1697
+  s_adfa5711487af8::t_32dbb19668ae99 61,70,73,1641-1642
+facade/include/occt_kernel.h
+  s_adfa5711487af8::t_3f01ba6a142664 26,45-49,788-790,903-906
+  s_adfa5711487af8::t_abcc8050ff0db3 787,897-898
+crate/tests/integration.rs
+  s_adfa5711487af8::t_54a0a6afb4beeb 649-659,661-677
+  s_adfa5711487af8::t_33397e525b2d83 660
+  s_adfa5711487af8::t_5582a958c07f74 678-692
+xtask/src/codegen/config.rs
+  s_adfa5711487af8::t_a04096df330cb4 6940,6943-6945
+  s_adfa5711487af8::t_3f01ba6a142664 6867-6868,6870,6872-6873,6897-6939,6941-6942,6946-6965
+  s_adfa5711487af8::t_abcc8050ff0db3 6970-6989,7292-7294,7336-7339
+README.md
+  s_adfa5711487af8::t_32dbb19668ae99 307-311
+  s_adfa5711487af8::t_abcc8050ff0db3 313
+test/xcaf-length-unit.test.ts
+  s_adfa5711487af8::t_24da04c7ad7951 1-154
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d4eb76f970ec10ddc8a32c31466ce7607ba9b2ff",
+  "prompts": {},
+  "sessions": {
+    "s_adfa5711487af8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0054ddd3-2b7f-4c27-ac9c-e3ad27edf891",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": null
+    }
+  }
+}
