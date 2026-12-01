@@ -1,0 +1,30 @@
+test/sweep-input-checks.test.ts
+  s_adfa5711487af8::t_b7a8e4b7d5f49e 1-78,81-146
+  s_adfa5711487af8::t_0eec6be57f4ac9 79-80
+facade/include/occt_kernel.h
+  s_adfa5711487af8::t_573ca808288573 71-78
+xtask/src/codegen/config.rs
+  s_adfa5711487af8::t_573ca808288573 2296-2299,2330,4369-4370,4482-4483,4513-4514,4564-4567,4676-4679,4820-4823,5422-5423,5506-5509
+xtask/src/codegen/emitter.rs
+  s_adfa5711487af8::t_573ca808288573 1651-1655
+facade/src/kernel.cpp
+  s_adfa5711487af8::t_573ca808288573 356-397
+facade/generated/kernel.cpp
+  s_adfa5711487af8::t_f33a5cda011068 1281-1285,3195-3198,4723-4724,4792-4793,4810-4811,4833-4836,4904-4907,5002-5005,5385-5386,5455-5458
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0deeaa114e2ca222fee461d4cdb90f70259ef078",
+  "prompts": {},
+  "sessions": {
+    "s_adfa5711487af8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0054ddd3-2b7f-4c27-ac9c-e3ad27edf891",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
