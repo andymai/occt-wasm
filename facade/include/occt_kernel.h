@@ -68,6 +68,19 @@ void xcafUpdateAll(std::unordered_set<TDF_Label>& stale);
 void xcafUpdateBeforeAddShape(const XCAFDoc_ShapeTool& shapeTool,
                               std::unordered_set<TDF_Label>& stale, const TopoDS_Shape& shape);
 
+// OCCT's pipe sweeps do not check their inputs, and a Release build has none of OCCT's own
+// guards: a null shape, or a wire with no edge, a degenerate edge or no length, can be a
+// WASM trap. Call these before the shapes reach MakePipe or MakePipeShell.
+// A spine, or an auxiliary spine: `what` names it in the error.
+void requireSweepWire(const TopoDS_Shape& wire, const char* op, const char* what);
+// A profile, which may be any shape. No wire in it may be empty and no edge degenerate;
+// a profile that is itself a wire or an edge also needs a length.
+void requireSweepProfile(const TopoDS_Shape& profile, const char* op);
+// The most spans a sweep of `profile` can be allowed. OCCT sizes a buffer as spans times
+// coefficients times the section's poles, in doubles, and the byte count wraps in 32 bits:
+// past that, the write runs over other memory and every later call fails.
+int sweepSegmentLimit(const TopoDS_Shape& profile);
+
 // STL bytes to a face soup, as StlAPI_Reader reads a file; a null shape on failure.
 TopoDS_Shape readStl(const std::string& data);
 

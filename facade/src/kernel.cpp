@@ -353,6 +353,79 @@ void xcafUpdateBeforeAddShape(const XCAFDoc_ShapeTool& shapeTool,
     }
 }
 
+// --- Sweep inputs ---
+
+namespace {
+
+void requireUsableEdges(const TopoDS_Shape& shape, const std::string& subject) {
+    bool hasEdge = false;
+    for (TopExp_Explorer ex(shape, TopAbs_EDGE); ex.More(); ex.Next()) {
+        if (BRep_Tool::Degenerated(TopoDS::Edge(ex.Current()))) {
+            throw std::runtime_error(subject + " has a degenerate edge");
+        }
+        hasEdge = true;
+    }
+    if (!hasEdge) {
+        throw std::runtime_error(subject + " has no edge");
+    }
+    GProp_GProps props;
+    BRepGProp::LinearProperties(shape, props);
+    if (!(props.Mass() > Precision::Confusion())) {
+        throw std::runtime_error(subject + " has no length");
+    }
+}
+
+} // namespace
+
+void requireSweepWire(const TopoDS_Shape& wire, const char* op, const char* what) {
+    const std::string subject = std::string(op) + ": the " + what;
+    if (wire.IsNull() || wire.ShapeType() != TopAbs_WIRE) {
+        throw std::runtime_error(subject + " must be a wire");
+    }
+    requireUsableEdges(wire, subject);
+}
+
+void requireSweepProfile(const TopoDS_Shape& profile, const char* op) {
+    const std::string subject = std::string(op) + ": the profile";
+    if (profile.IsNull()) {
+        throw std::runtime_error(subject + " is null");
+    }
+    if (profile.ShapeType() == TopAbs_WIRE || profile.ShapeType() == TopAbs_EDGE) {
+        requireUsableEdges(profile, subject);
+        return;
+    }
+    // MakePipe sweeps faces, shells and compounds too, and reaches the same edges.
+    for (TopExp_Explorer ex(profile, TopAbs_EDGE); ex.More(); ex.Next()) {
+        if (BRep_Tool::Degenerated(TopoDS::Edge(ex.Current()))) {
+            throw std::runtime_error(subject + " has a degenerate edge");
+        }
+    }
+    for (TopExp_Explorer ex(profile, TopAbs_WIRE); ex.More(); ex.Next()) {
+        if (!TopExp_Explorer(ex.Current(), TopAbs_EDGE).More()) {
+            throw std::runtime_error(subject + " has a wire with no edge");
+        }
+    }
+}
+
+int sweepSegmentLimit(const TopoDS_Shape& profile) {
+    // At most 15 coefficients (OCCT caps the degree at 14) of 8 bytes, for 3 coordinates
+    // and a weight at each pole, in at most 512 MB. A line or a conic converts to fewer
+    // than 16 poles.
+    constexpr int spansTimesPoles = (512 * 1024 * 1024) / (15 * 4 * 8);
+    int poles = 0;
+    for (TopExp_Explorer ex(profile, TopAbs_EDGE); ex.More(); ex.Next()) {
+        const BRepAdaptor_Curve curve(TopoDS::Edge(ex.Current()));
+        if (curve.GetType() == GeomAbs_BSplineCurve) {
+            poles += curve.BSpline()->NbPoles();
+        } else if (curve.GetType() == GeomAbs_BezierCurve) {
+            poles += curve.Bezier()->NbPoles();
+        } else {
+            poles += 16;
+        }
+    }
+    return std::max(1, spansTimesPoles / std::max(poles, 16));
+}
+
 // --- STL import ---
 
 namespace {

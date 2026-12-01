@@ -2280,6 +2280,12 @@ if (!params.empty() && params.size() != 10) {
     throw std::runtime_error(\"fillSurface: params must be empty or hold 10 values\");
 }
 const bool given = !params.empty();
+// Casting NaN or a value outside int is undefined, and raw callers can pass anything.
+for (const size_t count : {0, 1, 2, 8, 9}) {
+    if (given && !(params[count] >= -2147483648.0 && params[count] <= 2147483647.0)) {
+        throw std::runtime_error(\"fillSurface: degree, point, iteration and segment counts must be finite integers\");
+    }
+}
 const int degree = given ? static_cast<int>(params[0]) : 3;
 const int nbPtsOnCur = given ? static_cast<int>(params[1]) : 15;
 const int nbIter = given ? static_cast<int>(params[2]) : 2;
@@ -2293,9 +2299,18 @@ const int maxSegments = given ? static_cast<int>(params[9]) : 9;
 if (degree < 1 || nbPtsOnCur < 1 || nbIter < 1 || maxDeg < 1 || maxSegments < 1) {
     throw std::runtime_error(\"fillSurface: degree, point, iteration and segment counts must be positive\");
 }
+// OCCT's approximation fails with an error from about 36 on, and from somewhere past ten
+// million it overruns a buffer instead and corrupts memory.
+if (maxDeg > 1000) {
+    throw std::runtime_error(\"fillSurface: maxDegree must be at most 1000\");
+}
 BRepOffsetAPI_MakeFilling filler(degree, nbPtsOnCur, nbIter, anisotropy,
                                  tol2d, tol3d, tolAng, tolCurv, maxDeg, maxSegments);
 if (initFaceId != 0) {
+    // TopoDS::Face lets a null shape or another type through in a Release build.
+    if (get(initFaceId).IsNull() || get(initFaceId).ShapeType() != TopAbs_FACE) {
+        throw std::runtime_error(\"fillSurface: initSurface must be a face\");
+    }
     filler.LoadInitSurface(TopoDS::Face(get(initFaceId)));
 }
 for (uint32_t id : freeEdgeIds) {
@@ -4362,6 +4377,8 @@ return result;",
         occt_class: "",
         ctor_args: "",
         setup_code: "\
+requireSweepWire(get(spineId), \"pipe\", \"spine\");
+requireSweepProfile(get(profileId), \"pipe\");
 BRepOffsetAPI_MakePipe maker(TopoDS::Wire(get(spineId)), get(profileId));
 maker.Build();
 if (!maker.IsDone()) {
@@ -4473,6 +4490,8 @@ return store(straightenEdges(maker.Shape()));",
         occt_class: "",
         ctor_args: "",
         setup_code: "\
+requireSweepWire(get(spineId), \"sweep\", \"spine\");
+requireSweepProfile(get(wireId), \"sweep\");
 BRepOffsetAPI_MakePipeShell maker(TopoDS::Wire(get(spineId)));
 maker.SetTransitionMode(static_cast<BRepBuilderAPI_TransitionMode>(transitionMode));
 maker.Add(get(wireId));
@@ -4502,6 +4521,8 @@ return store(maker.Shape());",
         occt_class: "",
         ctor_args: "",
         setup_code: "\
+requireSweepWire(get(spineId), \"sweepPipeShell\", \"spine\");
+requireSweepProfile(get(profileId), \"sweepPipeShell\");
 BRepOffsetAPI_MakePipeShell maker(TopoDS::Wire(get(spineId)));
 if (freenet) {
     maker.SetMode(true);
@@ -4551,6 +4572,10 @@ return store(maker.Shape());",
         // place; those defaults are absolute (1e-4 / 1e-4 / 1e-2 rad), so
         // large models need them scaled up explicitly.
         setup_code: "\
+requireSweepWire(get(spineId), \"sweepOriented\", \"spine\");
+requireSweepProfile(get(profileId), \"sweepOriented\");
+if (mode == 3)
+    requireSweepWire(get(auxSpineId), \"sweepOriented\", \"auxiliary spine\");
 BRepOffsetAPI_MakePipeShell maker(TopoDS::Wire(get(spineId)));
 switch (mode) {
     case 0:
@@ -4659,6 +4684,10 @@ return store(maker.Shape());",
         // defaults are absolute (1e-4 / 1e-4 / 1e-2 rad), so large models need
         // them scaled up explicitly.
         setup_code: "\
+requireSweepWire(get(spineId), \"sweepAdvanced\", \"spine\");
+requireSweepProfile(get(profileId), \"sweepAdvanced\");
+if (mode == 3)
+    requireSweepWire(get(auxSpineId), \"sweepAdvanced\", \"auxiliary spine\");
 BRepOffsetAPI_MakePipeShell maker(TopoDS::Wire(get(spineId)));
 switch (mode) {
     case 0:
@@ -4799,6 +4828,10 @@ if (supportId != 0) {
 } else if (mode == 3) {
     setup.auxSpine = &get(auxSpineId);
 }
+requireSweepWire(get(spineId), \"sweepFull\", \"spine\");
+requireSweepProfile(get(profileId), \"sweepFull\");
+if (setup.auxSpine != nullptr)
+    requireSweepWire(*setup.auxSpine, \"sweepFull\", \"auxiliary spine\");
 BRepOffsetAPI_MakePipeShell maker(TopoDS::Wire(get(spineId)));
 buildSweep(maker, get(profileId), setup, \"sweepFull\");
 maker.MakeSolid();
@@ -5397,6 +5430,8 @@ return evo;",
         setup_code: "\
 const auto& profile = get(profileId);
 const auto& spine = get(spineId);
+requireSweepWire(get(spineId), \"pipeWithHistory\", \"spine\");
+requireSweepProfile(get(profileId), \"pipeWithHistory\");
 BRepOffsetAPI_MakePipe maker(TopoDS::Wire(spine), profile);
 maker.Build();
 if (!maker.IsDone()) {
@@ -5479,6 +5514,10 @@ if (supportId != 0) {
 }
 const auto& profile = get(profileId);
 const auto& spine = get(spineId);
+requireSweepWire(get(spineId), \"sweepWithHistory\", \"spine\");
+requireSweepProfile(get(profileId), \"sweepWithHistory\");
+if (setup.auxSpine != nullptr)
+    requireSweepWire(*setup.auxSpine, \"sweepWithHistory\", \"auxiliary spine\");
 BRepOffsetAPI_MakePipeShell maker(TopoDS::Wire(spine));
 buildSweep(maker, profile, setup, \"sweepWithHistory\");
 maker.MakeSolid();
