@@ -1,0 +1,53 @@
+facade/src/kernel.cpp
+  s_adfa5711487af8::t_bedc23618bf3f9 7-8,13-14,44-45,49-50,74,92-93,112,492-530,535-638,643-658,662-671,687,714-741,744-799,801-824
+  s_adfa5711487af8::t_9f80939cdd1a72 531-534,639-642,659-661,672-686,688-713,800
+  s_adfa5711487af8::t_0c27d11a5d1655 742-743
+  s_adfa5711487af8::t_425e0ed006e8ba 825
+facade/include/occt_kernel.h
+  s_adfa5711487af8::t_bedc23618bf3f9 102-108
+  s_adfa5711487af8::t_9e2e3ee36eaf96 521-522
+ts/src/index.ts
+  s_adfa5711487af8::t_ef41b3db0f87de 124
+  s_adfa5711487af8::t_76a059277956e5 762-763
+  s_adfa5711487af8::t_230b18a7558279 42,746-761,764-778
+crate/src/kernel_generated.rs
+  s_adfa5711487af8::t_bedc23618bf3f9 274,596,4103-4139
+  s_adfa5711487af8::t_2b3a601f650ab3 4140-4143
+crate/tests/integration.rs
+  s_adfa5711487af8::t_8031589bcbb309 632-667
+  s_adfa5711487af8::t_df13f9de4a1e80 630-631
+xtask/src/codegen/config.rs
+  s_adfa5711487af8::t_bedc23618bf3f9 4483-4502
+  s_adfa5711487af8::t_d8d090b86198ba 4482
+test/gordon-surface.test.ts
+  s_adfa5711487af8::t_9f80939cdd1a72 145-179,229-250
+  s_adfa5711487af8::t_e08d1f34fb3fdd 1-144,180-228,251-262
+README.md
+  s_adfa5711487af8::t_2e15e2c3f50861 415
+facade/generated/bindings.cpp
+  s_adfa5711487af8::t_a3aec3b3963801 333
+facade/generated/kernel.cpp
+  s_adfa5711487af8::t_00a91f895cfa3f 4801-4812
+ts/src/raw-types.ts
+  s_adfa5711487af8::t_4b4c01301002d5 290
+ts/src/types.ts
+  s_adfa5711487af8::t_4d95d06ab65fcc 427-437
+ts/src/worker.ts
+  s_adfa5711487af8::t_06632c5ae73e1d 19,68
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2745d53b9d2e0886532fda18747801e9ba87d00e",
+  "prompts": {},
+  "sessions": {
+    "s_adfa5711487af8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0054ddd3-2b7f-4c27-ac9c-e3ad27edf891",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
