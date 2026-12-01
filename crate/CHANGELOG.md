@@ -1,5 +1,12 @@
 # Changelog
 
+## [8.1.2](https://github.com/andymai/occt-wasm/compare/crate-v8.1.1...crate-v8.1.2) (2026-12-01)
+
+
+### Bug Fixes
+
+* **facade:** refuse broken fillet and chamfer results ([#557](https://github.com/andymai/occt-wasm/issues/557)) ([007a6ca](https://github.com/andymai/occt-wasm/commit/007a6ca972743622ff7af3a2056550a9c0df0cce)), closes [#551](https://github.com/andymai/occt-wasm/issues/551)
+
 ## [8.1.1](https://github.com/andymai/occt-wasm/compare/crate-v8.1.0...crate-v8.1.1) (2026-12-01)
 
 
