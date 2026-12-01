@@ -1,5 +1,12 @@
 # Changelog
 
+## [8.1.3](https://github.com/andymai/occt-wasm/compare/crate-v8.1.2...crate-v8.1.3) (2026-12-01)
+
+
+### Bug Fixes
+
+* **facade:** refuse empty offsets and return thick solids the right way out ([#560](https://github.com/andymai/occt-wasm/issues/560)) ([20aed60](https://github.com/andymai/occt-wasm/commit/20aed605e6503a422e63366d422d761dc7c7d63d)), closes [#553](https://github.com/andymai/occt-wasm/issues/553)
+
 ## [8.1.2](https://github.com/andymai/occt-wasm/compare/crate-v8.1.1...crate-v8.1.2) (2026-12-01)
 
 

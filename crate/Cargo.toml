@@ -1,6 +1,6 @@
 [package]
 name = "occt-wasm"
-version = "8.1.2"
+version = "8.1.3"
 edition.workspace = true
 license = "(MIT OR Apache-2.0) AND LGPL-2.1-only WITH OCCT-exception-1.0"
 repository.workspace = true
