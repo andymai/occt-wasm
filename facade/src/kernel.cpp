@@ -353,6 +353,48 @@ void xcafUpdateBeforeAddShape(const XCAFDoc_ShapeTool& shapeTool,
     }
 }
 
+// --- Sweep inputs ---
+
+namespace {
+
+void requireUsableEdges(const TopoDS_Shape& shape, const std::string& subject) {
+    bool hasEdge = false;
+    for (TopExp_Explorer ex(shape, TopAbs_EDGE); ex.More(); ex.Next()) {
+        if (BRep_Tool::Degenerated(TopoDS::Edge(ex.Current()))) {
+            throw std::runtime_error(subject + " has a degenerate edge");
+        }
+        hasEdge = true;
+    }
+    if (!hasEdge) {
+        throw std::runtime_error(subject + " has no edge");
+    }
+    GProp_GProps props;
+    BRepGProp::LinearProperties(shape, props);
+    if (!(props.Mass() > Precision::Confusion())) {
+        throw std::runtime_error(subject + " has no length");
+    }
+}
+
+} // namespace
+
+void requireSweepWire(const TopoDS_Shape& wire, const char* op, const char* what) {
+    const std::string subject = std::string(op) + ": the " + what;
+    if (wire.IsNull() || wire.ShapeType() != TopAbs_WIRE) {
+        throw std::runtime_error(subject + " must be a wire");
+    }
+    requireUsableEdges(wire, subject);
+}
+
+void requireSweepProfile(const TopoDS_Shape& profile, const char* op) {
+    const std::string subject = std::string(op) + ": the profile";
+    if (profile.IsNull()) {
+        throw std::runtime_error(subject + " is null");
+    }
+    if (profile.ShapeType() == TopAbs_WIRE || profile.ShapeType() == TopAbs_EDGE) {
+        requireUsableEdges(profile, subject);
+    }
+}
+
 // --- STL import ---
 
 namespace {

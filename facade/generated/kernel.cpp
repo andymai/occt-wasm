@@ -1278,6 +1278,11 @@ static void buildSweep(BRepOffsetAPI_MakePipeShell& maker, const TopoDS_Shape& p
     if (setup.maxDegree > 0) {
         maker.SetMaxDegree(setup.maxDegree);
     }
+    // OCCT sizes a buffer from this count in a 32-bit int: a huge one overflows it and
+    // corrupts memory. The default is 100.
+    if (setup.maxSegments > 10000) {
+        throw std::runtime_error(op + ": maxSegments must be at most 10000");
+    }
     if (setup.maxSegments > 0) {
         maker.SetMaxSegments(setup.maxSegments);
     }
@@ -3187,6 +3192,10 @@ uint32_t OcctKernel::fillSurface(std::vector<uint32_t> freeEdgeIds, std::vector<
         if (degree < 1 || nbPtsOnCur < 1 || nbIter < 1 || maxDeg < 1 || maxSegments < 1) {
             throw std::runtime_error("fillSurface: degree, point, iteration and segment counts must be positive");
         }
+        // A higher degree overflows OCCT's buffers and corrupts memory.
+        if (maxDeg > Geom_BSplineSurface::MaxDegree()) {
+            throw std::runtime_error("fillSurface: maxDegree must be at most 25");
+        }
         BRepOffsetAPI_MakeFilling filler(degree, nbPtsOnCur, nbIter, anisotropy,
                                          tol2d, tol3d, tolAng, tolCurv, maxDeg, maxSegments);
         if (initFaceId != 0) {
@@ -4711,6 +4720,8 @@ std::vector<uint32_t> OcctKernel::curveSplit(uint32_t edgeId, double param) {
 
 uint32_t OcctKernel::pipe(uint32_t profileId, uint32_t spineId) {
     try {
+        requireSweepWire(get(spineId), "pipe", "spine");
+        requireSweepProfile(get(profileId), "pipe");
         BRepOffsetAPI_MakePipe maker(TopoDS::Wire(get(spineId)), get(profileId));
         maker.Build();
         if (!maker.IsDone()) {
@@ -4778,6 +4789,8 @@ uint32_t OcctKernel::loftWithVertices(std::vector<uint32_t> wireIds, bool isSoli
 
 uint32_t OcctKernel::sweep(uint32_t wireId, uint32_t spineId, int transitionMode) {
     try {
+        requireSweepWire(get(spineId), "sweep", "spine");
+        requireSweepProfile(get(wireId), "sweep");
         BRepOffsetAPI_MakePipeShell maker(TopoDS::Wire(get(spineId)));
         maker.SetTransitionMode(static_cast<BRepBuilderAPI_TransitionMode>(transitionMode));
         maker.Add(get(wireId));
@@ -4794,6 +4807,8 @@ uint32_t OcctKernel::sweep(uint32_t wireId, uint32_t spineId, int transitionMode
 
 uint32_t OcctKernel::sweepPipeShell(uint32_t profileId, uint32_t spineId, bool freenet, bool smooth) {
     try {
+        requireSweepWire(get(spineId), "sweepPipeShell", "spine");
+        requireSweepProfile(get(profileId), "sweepPipeShell");
         BRepOffsetAPI_MakePipeShell maker(TopoDS::Wire(get(spineId)));
         if (freenet) {
             maker.SetMode(true);
@@ -4815,6 +4830,10 @@ uint32_t OcctKernel::sweepPipeShell(uint32_t profileId, uint32_t spineId, bool f
 
 uint32_t OcctKernel::sweepOriented(uint32_t profileId, uint32_t spineId, int mode, double upX, double upY, double upZ, uint32_t auxSpineId, bool curvilinearEquivalence, int contactMode, double tol3d, double boundTol, double tolAngular) {
     try {
+        requireSweepWire(get(spineId), "sweepOriented", "spine");
+        requireSweepProfile(get(profileId), "sweepOriented");
+        if (mode == 3)
+            requireSweepWire(get(auxSpineId), "sweepOriented", "auxiliary spine");
         BRepOffsetAPI_MakePipeShell maker(TopoDS::Wire(get(spineId)));
         switch (mode) {
             case 0:
@@ -4882,6 +4901,10 @@ uint32_t OcctKernel::sweepOriented(uint32_t profileId, uint32_t spineId, int mod
 
 uint32_t OcctKernel::sweepAdvanced(uint32_t profileId, uint32_t spineId, int mode, double upX, double upY, double upZ, uint32_t auxSpineId, bool curvilinearEquivalence, int guideContact, int transitionMode, bool withContact, bool withCorrection, double tol3d, double boundTol, double tolAngular) {
     try {
+        requireSweepWire(get(spineId), "sweepAdvanced", "spine");
+        requireSweepProfile(get(profileId), "sweepAdvanced");
+        if (mode == 3)
+            requireSweepWire(get(auxSpineId), "sweepAdvanced", "auxiliary spine");
         BRepOffsetAPI_MakePipeShell maker(TopoDS::Wire(get(spineId)));
         switch (mode) {
             case 0:
@@ -4976,6 +4999,10 @@ uint32_t OcctKernel::sweepFull(uint32_t profileId, uint32_t spineId, int mode, d
         } else if (mode == 3) {
             setup.auxSpine = &get(auxSpineId);
         }
+        requireSweepWire(get(spineId), "sweepFull", "spine");
+        requireSweepProfile(get(profileId), "sweepFull");
+        if (setup.auxSpine != nullptr)
+            requireSweepWire(*setup.auxSpine, "sweepFull", "auxiliary spine");
         BRepOffsetAPI_MakePipeShell maker(TopoDS::Wire(get(spineId)));
         buildSweep(maker, get(profileId), setup, "sweepFull");
         maker.MakeSolid();
@@ -5355,6 +5382,8 @@ EvolutionData OcctKernel::pipeWithHistory(uint32_t profileId, uint32_t spineId, 
     try {
         const auto& profile = get(profileId);
         const auto& spine = get(spineId);
+        requireSweepWire(get(spineId), "pipeWithHistory", "spine");
+        requireSweepProfile(get(profileId), "pipeWithHistory");
         BRepOffsetAPI_MakePipe maker(TopoDS::Wire(spine), profile);
         maker.Build();
         if (!maker.IsDone()) {
@@ -5423,6 +5452,10 @@ EvolutionData OcctKernel::sweepWithHistory(uint32_t profileId, uint32_t spineId,
         }
         const auto& profile = get(profileId);
         const auto& spine = get(spineId);
+        requireSweepWire(get(spineId), "sweepWithHistory", "spine");
+        requireSweepProfile(get(profileId), "sweepWithHistory");
+        if (setup.auxSpine != nullptr)
+            requireSweepWire(*setup.auxSpine, "sweepWithHistory", "auxiliary spine");
         BRepOffsetAPI_MakePipeShell maker(TopoDS::Wire(spine));
         buildSweep(maker, profile, setup, "sweepWithHistory");
         maker.MakeSolid();
