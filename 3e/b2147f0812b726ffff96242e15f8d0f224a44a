@@ -1,0 +1,53 @@
+test/xcaf-compound-children.test.ts
+  s_adfa5711487af8::t_869260fd9907b1 55-57
+  s_adfa5711487af8::t_66854fc3d730f4 1,5-54,58-112,115-116,144-156
+  s_adfa5711487af8::t_c993c88d967779 2-4,113-114,117-143
+xtask/src/codegen/config.rs
+  s_adfa5711487af8::t_5c72e987abbfbd 6827,6861,6888-6908,6910-6915
+  s_adfa5711487af8::t_c993c88d967779 6870
+ts/src/xcaf-document.ts
+  s_adfa5711487af8::t_8a6dcf553ad930 184-185,194-196,201-203
+  s_adfa5711487af8::t_c993c88d967779 186-193
+  s_adfa5711487af8::t_5c72e987abbfbd 40-50
+facade/include/occt_kernel.h
+  s_adfa5711487af8::t_c993c88d967779 49-51,926-927
+  s_adfa5711487af8::t_5c72e987abbfbd 40-43,45,52-53,73,75-76,811-812,925,928-929
+crate/tests/integration.rs
+  s_adfa5711487af8::t_60f79a6015049d 696-721
+  s_adfa5711487af8::t_e4eb8f47a6ad69 693-695
+README.md
+  s_adfa5711487af8::t_c993c88d967779 324
+facade/src/kernel.cpp
+  s_adfa5711487af8::t_8a6dcf553ad930 99
+  s_adfa5711487af8::t_5c72e987abbfbd 185,187,193,198,260-261,263-264,290-302,365-366,380,1740-1767,1770-1773,1775-1781,1784-1790
+  s_adfa5711487af8::t_c993c88d967779 278-289,1768-1769,1774,1782-1783,1791
+  s_adfa5711487af8::t_f04b612e8b1edd 1792
+ts/src/raw-types.ts
+  s_adfa5711487af8::t_5c72e987abbfbd 524
+ts/src/types.ts
+  s_adfa5711487af8::t_5c72e987abbfbd 255,259-260
+  s_adfa5711487af8::t_c993c88d967779 256-258
+crate/src/kernel_generated.rs
+  s_adfa5711487af8::t_8a6dcf553ad930 366,692-693,5887-5913
+  s_adfa5711487af8::t_6e58fc8295809b 5914-5916
+facade/generated/bindings.cpp
+  s_adfa5711487af8::t_4fd48f5ad25034 433
+facade/generated/kernel.cpp
+  s_adfa5711487af8::t_b8c150a036bedf 6449,6471,6483-6484,6490-6498
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3eb2147f0812b726ffff96242e15f8d0f224a44a",
+  "prompts": {},
+  "sessions": {
+    "s_adfa5711487af8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0054ddd3-2b7f-4c27-ac9c-e3ad27edf891",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
