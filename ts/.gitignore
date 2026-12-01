@@ -1,2 +1,8 @@
 # Copied from the repo root by the `prepack` script at publish time.
 README.md
+# Written by `scripts/package-licenses.mjs --npm`, also from `prepack`.
+/LICENSE-MIT
+/LICENSE-APACHE
+/LICENSE_LGPL_21.txt
+/OCCT_LGPL_EXCEPTION.txt
+/SOURCE.txt

@@ -61,6 +61,9 @@ jobs:
       - name: ESLint
         run: cd ts && npx eslint src/
 
+      - name: License files and source notes
+        run: node scripts/package-licenses.mjs --check
+
       - name: Codegen drift check
         run: |
           cargo xtask codegen
