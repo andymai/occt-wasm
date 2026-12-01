@@ -243,6 +243,19 @@ void rebuildAssembly(const TDF_Label& assembly, std::unordered_set<TDF_Label>& s
     naming.Generated(compound);
 }
 
+// By value, not by form: OCCT's "empty" location is a scale of 1.
+bool xcafMovesNothing(const TopLoc_Location& location) {
+    const gp_Trsf trsf = location.Transformation();
+    for (int row = 1; row <= 3; ++row) {
+        for (int column = 1; column <= 4; ++column) {
+            if (trsf.Value(row, column) != (row == column ? 1.0 : 0.0)) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
 } // namespace
 
 bool xcafContains(const TDF_Label& item, const TDF_Label& target) {
@@ -300,6 +313,44 @@ gp_Trsf xcafRigidPlacement(const std::array<double, 12>& m, const char* op) {
     // An imprecise rotation leaves a scale near 1, which a location refuses.
     trsf.SetScaleFactor(1.0);
     return trsf;
+}
+
+TopoDS_Shape xcafSoleMember(const XCAFDoc_ShapeTool& shapeTool, const TopoDS_Shape& shape) {
+    TDF_Label held;
+    if (shape.ShapeType() != TopAbs_COMPOUND || !xcafMovesNothing(shape.Location()) ||
+        shapeTool.FindShape(shape, held, true) ||
+        shapeTool.FindShape(shape.Located(TopLoc_Location()), held, true)) {
+        return shape;
+    }
+    TopoDS_Iterator it(shape);
+    if (!it.More()) {
+        return shape;
+    }
+    const TopoDS_Shape member = it.Value();
+    it.Next();
+    if (it.More() || member.ShapeType() == TopAbs_COMPOUND ||
+        member.ShapeType() == TopAbs_COMPSOLID || !xcafMovesNothing(member.Location())) {
+        return shape;
+    }
+    return member.Located(TopLoc_Location());
+}
+
+TopoDS_Shape
+xcafStandIn(const XCAFDoc_ShapeTool& shapeTool,
+            const NCollection_IndexedMap<TopoDS_Shape, TopTools_ShapeMapHasher>& wrappers,
+            const TopoDS_Shape& shape) {
+    if (shape.IsNull()) {
+        return shape;
+    }
+    const TopoDS_Shape unlocated = shape.Located(TopLoc_Location());
+    TDF_Label held;
+    if (!wrappers.Contains(unlocated) || shapeTool.FindShape(shape, held, true) ||
+        shapeTool.FindShape(unlocated, held, true)) {
+        return shape;
+    }
+    const TopLoc_Location location =
+        xcafMovesNothing(shape.Location()) ? TopLoc_Location() : shape.Location();
+    return TopoDS_Iterator(unlocated).Value().Located(location);
 }
 
 TDF_Label xcafAddAsAssembly(XCAFDoc_ShapeTool& shapeTool, const TopoDS_Shape& shape) {

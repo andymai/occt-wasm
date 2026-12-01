@@ -678,6 +678,24 @@ fn xcaf_add_reference_places_a_label_at_a_matrix() {
 }
 
 #[test]
+fn xcaf_add_component_places_a_one_solid_compound_as_a_part() {
+    let Some(mut kernel) = try_kernel() else {
+        return;
+    };
+    let (doc, root, _) = housing_with_gear(&mut kernel);
+    let solid = kernel.make_box(2.0, 2.0, 2.0).unwrap();
+    let wrapper = kernel.make_compound(&[solid]).unwrap();
+
+    let placed = kernel
+        .xcaf_add_component(doc, root, wrapper, 30.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+        .unwrap();
+    let part = kernel.xcaf_get_referred_label(doc, placed).unwrap();
+    assert!(!kernel.xcaf_get_label_info(doc, part).unwrap().is_assembly);
+    assert_eq!(kernel.xcaf_get_referred_label(doc, part).unwrap(), 0);
+    kernel.xcaf_close(doc).unwrap();
+}
+
+#[test]
 fn xcaf_set_length_unit_sets_the_default_step_unit() {
     let Some(mut kernel) = try_kernel() else {
         return;

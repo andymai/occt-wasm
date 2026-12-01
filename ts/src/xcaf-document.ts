@@ -170,9 +170,18 @@ export class XCAFDocument {
      * identity, carrying the part's name and color, so `getChildren(parent)`
      * then lists that component ahead of the new one and exports keep both.
      * A component label cannot take children; resolve it with
-     * {@link getReferredLabel} first. A sub-shape label cannot take them either. A part's own geometry as its first child
-     * gives two instances of one prototype. Throws if `shape` is, or contains,
-     * `parent` itself or an assembly that holds it.
+     * {@link getReferredLabel} first. A sub-shape label cannot take them either.
+     * A part's own geometry as its first child gives two instances of one
+     * prototype. Throws if `shape` is, or contains, `parent` itself or an
+     * assembly that holds it.
+     *
+     * Many boolean results are a compound around one shape, its member. If the
+     * document does not hold such a compound, the component refers to a part
+     * for the member. `addChild` does this only if the member is not a compound
+     * or compsolid, and neither the compound nor the member has a location.
+     * Afterwards, {@link addShape} treats the same compound as its member, also
+     * when you move the compound. Any other compound that the document does not
+     * hold becomes a sub-assembly of its members.
      */
     addChild(parent: LabelTag, shape: ShapeHandle, options?: AddChildOptions): LabelTag {
         this.#ensureOpen();
