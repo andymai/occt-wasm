@@ -1,0 +1,49 @@
+ts/package.json
+  s_adfa5711487af8::t_9fe2b23dc38ec2 19-24,29,51
+release-please-config.json
+  s_adfa5711487af8::t_9fe2b23dc38ec2 46-49
+crate/LICENSE-APACHE
+  s_adfa5711487af8::t_9fe2b23dc38ec2 1-202
+crate/SOURCE.txt
+  s_adfa5711487af8::t_9fe2b23dc38ec2 1-31
+README.md
+  s_adfa5711487af8::t_c096b0c5204817 520-522
+crate/LICENSE_LGPL_21.txt
+  s_adfa5711487af8::t_9fe2b23dc38ec2 1-502
+scripts/package-licenses.mjs
+  s_adfa5711487af8::t_27420e0b396c0c 1-164
+LICENSE-APACHE
+  s_adfa5711487af8::t_80f98c67b738b9 2-4,6,8,10-11,13-14,16-202
+ts/package-lock.json
+  s_adfa5711487af8::t_44530b5d001d08 10
+crate/LICENSE-MIT
+  s_adfa5711487af8::t_9fe2b23dc38ec2 1-21
+.github/workflows/ci.yml
+  s_adfa5711487af8::t_9fe2b23dc38ec2 64-66
+crate/README.md
+  s_adfa5711487af8::t_c096b0c5204817 159-161
+CLAUDE.md
+  s_adfa5711487af8::t_c096b0c5204817 59
+ts/.gitignore
+  s_adfa5711487af8::t_9fe2b23dc38ec2 3-8
+crate/Cargo.toml
+  s_adfa5711487af8::t_9fe2b23dc38ec2 5
+crate/OCCT_LGPL_EXCEPTION.txt
+  s_adfa5711487af8::t_9fe2b23dc38ec2 1-10
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ad8f8ad7d27346a5193fe3f6eaa57850ef43aa77",
+  "prompts": {},
+  "sessions": {
+    "s_adfa5711487af8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0054ddd3-2b7f-4c27-ac9c-e3ad27edf891",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
