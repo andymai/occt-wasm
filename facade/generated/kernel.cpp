@@ -1057,7 +1057,8 @@ static bool hasSaneTolerances(const TopoDS_Shape& result, const TopoDS_Shape& in
     };
     const double found = widest(result);
     Bnd_Box box;
-    BRepBndLib::Add(input, box);
+    // From the geometry: a mesh on the input must not move the limit.
+    BRepBndLib::Add(input, box, false);
     return found <= std::max(0.05 * std::sqrt(box.SquareExtent()), 2.0 * widest(input));
 }
 
