@@ -1,7 +1,8 @@
 /**
- * OCCT's blend builder can report success for a closed solid whose surfaces and
- * curves do not fit. A topology-only check passed those; some had a negative
- * volume or more volume than the body, and took minutes to mesh (#551).
+ * OCCT's blend builder can report success for a broken solid: surfaces and
+ * curves that do not fit, or tolerances wider than the body, which OCCT's own
+ * check accepts. Some had a negative volume or more volume than the body, and
+ * took minutes to mesh (#551).
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, beforeAll, afterEach, afterAll } from "vitest";
@@ -49,7 +50,6 @@ const cases: [string, number, [number, number, number][]][] = [
             [3.2263446617871523, 6.712063246406615, 3.9080406446009874],
         ],
     ],
-    // ShapeFix turns this one into a solid that passes the full check, so it must not repair it.
     [
         "with more volume than the body",
         1.4218621669802816,
@@ -60,9 +60,21 @@ const cases: [string, number, [number, number, number][]][] = [
             [8.051343836355954, 1.3138511655852199, 0.9442114122211933],
         ],
     ],
+    // OCCT's full check passes this one: its tolerances are wide enough to hide a
+    // torus face over parameters in the thousands, and over 2,000 times the volume.
+    [
+        "that passes OCCT's check with huge tolerances",
+        1.538089704996948,
+        [
+            [3.391903996650085, 2.8773468746232553, 3.8213689345034627],
+            [8.851055565220795, 11.239937787521601, 7.6059236561907095],
+            [4.752475024085713, 4.559712412096426, 5.22112369780481],
+            [4.094042063268852, 3.302201630222705, 3.317792417163864],
+        ],
+    ],
 ];
 
-describe("fillet refuses a result whose geometry does not fit", () => {
+describe("fillet refuses a broken result", () => {
     it.each(cases)("%s", (_name, radius, specs) => {
         const { body, rim } = discs(specs);
 
@@ -72,6 +84,28 @@ describe("fillet refuses a result whose geometry does not fit", () => {
         const box = kernel.makeBox(10, 10, 10);
         const rounded = kernel.fillet(box, [kernel.getSubShapes(box, "edge")[0]], 1);
         expect(kernel.getVolume(rounded)).toBeCloseTo(1000 - (1 - Math.PI / 4) * 10, 6);
+    });
+
+    // After a STEP round trip, a blend here comes out with correct geometry and edge
+    // tolerances a little too small, which the full check rejects until they are updated.
+    it.each(["fillet", "chamfer"])("keeps a %s whose only fault is a tolerance that is too small", (op) => {
+        const drill = kernel.translate(
+            kernel.rotate(kernel.makeCylinder(5 / 3, 16), { point: point(0, 0, 0), direction: point(1, 1, 0) }, 0.7),
+            2.5,
+            0,
+            -4,
+        );
+        const imported = kernel.importStep(kernel.exportStep(kernel.cut(kernel.makeCylinder(5, 4), drill)));
+        const body = kernel.getSubShapes(imported, "solid")[0];
+        const blended = kernel[op](body, [kernel.getSubShapes(body, "edge")[2]], 0.7);
+
+        expect(kernel.isValid(body)).toBe(true);
+        expect(kernel.getVolume(blended)).toBeLessThan(kernel.getVolume(body));
+        expect(kernel.isValid(blended)).toBe(false);
+        expect(kernel.getVolume(kernel.fixShape(blended))).toBeCloseTo(kernel.getVolume(blended), 6);
+        expect(kernel.isValid(kernel.fixShape(blended))).toBe(true);
+        // The input stays valid.
+        expect(kernel.isValid(body)).toBe(true);
     });
 
     // OCCT's check cannot tell a defect the fillet made from one it was given.

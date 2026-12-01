@@ -1046,10 +1046,30 @@ static bool isSolidResult(const TopoDS_Shape& shape) {
            TopExp_Explorer(shape, TopAbs_SOLID).More();
 }
 
-/// Whether `result` passes the full check, geometry included. An input that fails it
-/// passes any result: the check cannot tell a defect the blend made from one it was given.
-static bool isSoundResult(const TopoDS_Shape& result, const TopoDS_Shape& input) {
-    return BRepCheck_Analyzer(result).IsValid() || !BRepCheck_Analyzer(input).IsValid();
+/// A tolerance says how far an edge may sit from its faces, and OCCT's checks pass
+/// anything within it. Broken blends have come out with tolerances wider than the body.
+/// On random fused discs, results with one over a tenth of the body's diagonal almost
+/// always meshed open or with the wrong volume, and almost none under 3% did.
+static bool hasSaneTolerances(const TopoDS_Shape& result, const TopoDS_Shape& input) {
+    const auto widest = [](const TopoDS_Shape& shape) {
+        return std::max(BRep_Tool::MaxTolerance(shape, TopAbs_VERTEX),
+                        BRep_Tool::MaxTolerance(shape, TopAbs_EDGE));
+    };
+    const double found = widest(result);
+    Bnd_Box box;
+    BRepBndLib::Add(input, box);
+    return found <= std::max(0.05 * std::sqrt(box.SquareExtent()), 2.0 * widest(input));
+}
+
+/// `BRepCheck_Analyzer` in full, geometry included. Some blends on imported curved
+/// models have correct geometry and fail it only on tolerances that are too small, so a
+/// copy whose tolerances are brought up to date gets a second try.
+static bool passesFullCheck(const TopoDS_Shape& result, const TopoDS_Shape& input) {
+    if (BRepCheck_Analyzer(result).IsValid()) return true;
+    BRepBuilderAPI_Copy copy(result);
+    BRepLib::SameParameter(copy.Shape(), Precision::Confusion(), true);
+    return hasSaneTolerances(copy.Shape(), input) &&
+           BRepCheck_Analyzer(copy.Shape()).IsValid();
 }
 
 /// Validate a fillet/chamfer result, repairing when allowed.
@@ -1059,10 +1079,14 @@ static bool isSoundResult(const TopoDS_Shape& result, const TopoDS_Shape& input)
 /// shell whose surfaces and curves do not fit (#551: a torus face over parameters near
 /// 1e21, with a negative volume, that took minutes to mesh).
 ///
-/// When `repair`, `ShapeFix_Shape` may close an open shell. It never repairs geometry:
-/// it has turned such a result into one that passes the full check and has more volume
-/// than the body. History-returning variants pass `repair == false`: a repair would
-/// alter topology and desync the Modified/Generated face maps buildEvolution reads.
+/// When `repair`, a result that fails the topology check goes through `ShapeFix_Shape`.
+/// Its output must pass the same tests: it has made broken blends pass the full check,
+/// with tolerances wide enough to hide the defect. History-returning variants pass
+/// `repair == false`: a repair would desync the face maps buildEvolution reads. The
+/// tolerance update runs on a copy for the same reason, and so the input never changes.
+///
+/// For an input that fails the full check itself, the topology check and sane
+/// tolerances are enough: the full check cannot tell a new defect from an old one.
 ///
 /// The result must also still hold a solid. Past the size a body can take,
 /// `ShapeFix_Shape` can turn the open result into a compound that checks
@@ -1071,13 +1095,19 @@ static TopoDS_Shape validateFilletResult(const TopoDS_Shape& shape,
                                          const TopoDS_Shape& input, const char* op,
                                          bool repair) {
     if (shape.IsNull()) return shape;
+    // The usual case, at the cost of one analyzer pass.
+    if (TopExp_Explorer(shape, TopAbs_SOLID).More() && BRepCheck_Analyzer(shape).IsValid() &&
+        hasSaneTolerances(shape, input)) {
+        return shape;
+    }
     TopoDS_Shape result = shape;
-    if (!isSolidResult(result) && repair) {
+    if (repair && !isSolidResult(result)) {
         ShapeFix_Shape fixer(shape);
         fixer.Perform();
         result = fixer.Shape();
     }
-    if (!result.IsNull() && isSolidResult(result) && isSoundResult(result, input)) {
+    if (!result.IsNull() && isSolidResult(result) && hasSaneTolerances(result, input) &&
+        (passesFullCheck(result, input) || !BRepCheck_Analyzer(input).IsValid())) {
         return result;
     }
     throw std::runtime_error(std::string(op) + ": produced an invalid solid");
