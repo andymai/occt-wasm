@@ -657,7 +657,9 @@ export class OcctKernel {
     }
 
     /**
-     * Offset all faces of a solid by `distance`.
+     * Offset all faces of a solid by `distance`. A compound around one shape,
+     * as a boolean result can be, offsets as that shape. Throws if the offset
+     * leaves no shape.
      *
      * @param tolerance - OCCT precision for the offset reconstruction. Use
      *     `1e-6` for precise offsets (matches brepjs default); `1e-3` is a
@@ -2417,7 +2419,9 @@ export class OcctKernel {
     // =======================================================================
 
     /**
-     * Thicken a face/shell into a solid (or grow a solid uniformly).
+     * Thicken a face/shell into a solid (or grow a solid uniformly). A compound
+     * around one shape thickens as that shape. Throws if the result holds no
+     * shape.
      *
      * @param tolerance - OCCT precision for the offset reconstruction. Use
      *     `1e-6` for precise thickening (matches brepjs default); `1e-3` is a

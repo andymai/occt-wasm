@@ -872,7 +872,7 @@ maker.Build();
 if (!maker.IsDone()) {
     throw std::runtime_error(\"shell: operation failed\");
 }
-return store(maker.Shape());",
+return store(requireShape(maker.Shape(), \"shell\"));",
         includes: &["BRepOffsetAPI_MakeThickSolid.hxx", "NCollection_List.hxx"],
         category: "modeling",
         return_type: ReturnType::ShapeId,
@@ -889,12 +889,12 @@ return store(maker.Shape());",
         ctor_args: "",
         setup_code: "\
 BRepOffsetAPI_MakeOffsetShape maker;
-maker.PerformByJoin(get(solidId), distance, tolerance);
+maker.PerformByJoin(soleMember(get(solidId)), distance, tolerance);
 maker.Build();
 if (!maker.IsDone()) {
     throw std::runtime_error(\"offset: operation failed\");
 }
-return store(maker.Shape());",
+return store(requireShape(maker.Shape(), \"offset\"));",
         includes: &["BRepOffsetAPI_MakeOffsetShape.hxx"],
         category: "modeling",
         return_type: ReturnType::ShapeId,
@@ -929,7 +929,7 @@ maker.Build();
 if (!maker.IsDone()) {
     throw std::runtime_error(\"shellWithJoin: operation failed\");
 }
-return store(maker.Shape());",
+return store(requireShape(maker.Shape(), \"shellWithJoin\"));",
         includes: &[
             "BRepOffsetAPI_MakeThickSolid.hxx", "NCollection_List.hxx", "GeomAbs_JoinType.hxx",
             "BRepOffset_Mode.hxx",
@@ -951,13 +951,13 @@ return store(maker.Shape());",
         setup_code: "\
 const GeomAbs_JoinType jt = solidJoinType(joinType, \"offsetWithJoin\");
 BRepOffsetAPI_MakeOffsetShape maker;
-maker.PerformByJoin(get(solidId), distance, tolerance, BRepOffset_Skin, Standard_False,
+maker.PerformByJoin(soleMember(get(solidId)), distance, tolerance, BRepOffset_Skin, Standard_False,
                     Standard_False, jt);
 maker.Build();
 if (!maker.IsDone()) {
     throw std::runtime_error(\"offsetWithJoin: operation failed\");
 }
-return store(maker.Shape());",
+return store(requireShape(maker.Shape(), \"offsetWithJoin\"));",
         includes: &[
             "BRepOffsetAPI_MakeOffsetShape.hxx", "GeomAbs_JoinType.hxx", "BRepOffset_Mode.hxx",
         ],
@@ -1066,7 +1066,7 @@ return store(maker.Shape());",
         occt_class: "",
         ctor_args: "",
         setup_code: "\
-const auto& shape = get(shapeId);
+const TopoDS_Shape shape = soleMember(get(shapeId));
 if (shape.ShapeType() == TopAbs_FACE || shape.ShapeType() == TopAbs_SHELL) {
     BRepOffset_MakeOffset offsetMaker;
     offsetMaker.Initialize(shape, thickness, tolerance, BRepOffset_Skin, false, false, GeomAbs_Arc, true);
@@ -1074,7 +1074,7 @@ if (shape.ShapeType() == TopAbs_FACE || shape.ShapeType() == TopAbs_SHELL) {
     if (!offsetMaker.IsDone()) {
         throw std::runtime_error(\"thicken: offset operation failed\");
     }
-    return store(offsetMaker.Shape());
+    return store(requireShape(offsetMaker.Shape(), \"thicken\"));
 }
 NCollection_List<TopoDS_Shape> emptyList;
 BRepOffsetAPI_MakeThickSolid maker;
@@ -1083,7 +1083,7 @@ maker.Build();
 if (!maker.IsDone()) {
     throw std::runtime_error(\"thicken: operation failed\");
 }
-return store(maker.Shape());",
+return store(requireShape(maker.Shape(), \"thicken\"));",
         includes: &[
             "BRepOffset_MakeOffset.hxx", "BRepOffset_Mode.hxx",
             "BRepOffsetAPI_MakeThickSolid.hxx", "NCollection_List.hxx",
@@ -6108,7 +6108,7 @@ if (!maker.IsDone()) {
     throw std::runtime_error(\"shellWithHistory: operation failed\");
 }
 BatchScope result(*this, 1);
-uint32_t resultId = result.add(maker.Shape());
+uint32_t resultId = result.add(requireShape(maker.Shape(), \"shellWithHistory\"));
 EvolutionData evo = buildEvolution(maker, resultId, get(resultId), {solid}, inputFaceHashes, hashUpperBound);
 result.take();
 return evo;",
@@ -6127,14 +6127,14 @@ return evo;",
         occt_class: "",
         ctor_args: "",
         setup_code: "\
-const auto& solid = get(solidId);
+const TopoDS_Shape solid = soleMember(get(solidId));
 BRepOffsetAPI_MakeOffsetShape maker;
 maker.PerformByJoin(solid, distance, tolerance);
 maker.Build();
 if (!maker.IsDone()) {
     throw std::runtime_error(\"offsetWithHistory: operation failed\");
 }
-uint32_t resultId = store(maker.Shape());
+uint32_t resultId = store(requireShape(maker.Shape(), \"offsetWithHistory\"));
 return buildEvolution(maker, resultId, get(resultId), {solid}, inputFaceHashes, hashUpperBound);",
         includes: &["BRepOffsetAPI_MakeOffsetShape.hxx", "TopExp_Explorer.hxx", "TopTools_ShapeMapHasher.hxx"],
         category: "evolution",
@@ -6168,7 +6168,7 @@ if (!maker.IsDone()) {
     throw std::runtime_error(\"shellWithHistoryAndJoin: operation failed\");
 }
 BatchScope result(*this, 1);
-uint32_t resultId = result.add(maker.Shape());
+uint32_t resultId = result.add(requireShape(maker.Shape(), \"shellWithHistoryAndJoin\"));
 EvolutionData evo = buildEvolution(maker, resultId, get(resultId), {solid}, inputFaceHashes, hashUpperBound);
 result.take();
 return evo;",
@@ -6192,7 +6192,7 @@ return evo;",
         ctor_args: "",
         setup_code: "\
 const GeomAbs_JoinType jt = solidJoinType(joinType, \"offsetWithHistoryAndJoin\");
-const auto& solid = get(solidId);
+const TopoDS_Shape solid = soleMember(get(solidId));
 BRepOffsetAPI_MakeOffsetShape maker;
 maker.PerformByJoin(solid, distance, tolerance, BRepOffset_Skin, Standard_False,
                     Standard_False, jt);
@@ -6201,7 +6201,7 @@ if (!maker.IsDone()) {
     throw std::runtime_error(\"offsetWithHistoryAndJoin: operation failed\");
 }
 BatchScope result(*this, 1);
-uint32_t resultId = result.add(maker.Shape());
+uint32_t resultId = result.add(requireShape(maker.Shape(), \"offsetWithHistoryAndJoin\"));
 EvolutionData evo = buildEvolution(maker, resultId, get(resultId), {solid}, inputFaceHashes, hashUpperBound);
 result.take();
 return evo;",
@@ -6223,7 +6223,7 @@ return evo;",
         occt_class: "",
         ctor_args: "",
         setup_code: "\
-const auto& shape = get(shapeId);
+const TopoDS_Shape shape = soleMember(get(shapeId));
 
 // For faces/shells: use BRepOffset_MakeOffset (MakeThickSolid only works for solid
 // hollowing)
@@ -6235,7 +6235,7 @@ if (shape.ShapeType() == TopAbs_FACE || shape.ShapeType() == TopAbs_SHELL) {
     if (!offsetMaker.IsDone()) {
         throw std::runtime_error(\"thickenWithHistory: offset operation failed\");
     }
-    uint32_t resultId = store(offsetMaker.Shape());
+    uint32_t resultId = store(requireShape(offsetMaker.Shape(), \"thickenWithHistory\"));
     // No evolution tracking for BRepOffset_MakeOffset (different API)
     EvolutionData result{};
     result.resultId = resultId;
@@ -6249,7 +6249,7 @@ maker.Build();
 if (!maker.IsDone()) {
     throw std::runtime_error(\"thickenWithHistory: operation failed\");
 }
-uint32_t resultId = store(maker.Shape());
+uint32_t resultId = store(requireShape(maker.Shape(), \"thickenWithHistory\"));
 return buildEvolution(maker, resultId, get(resultId), {shape}, inputFaceHashes, hashUpperBound);",
         includes: &[
             "BRepOffset_MakeOffset.hxx", "BRepOffset_Mode.hxx",
