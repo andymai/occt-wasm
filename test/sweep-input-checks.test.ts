@@ -88,6 +88,12 @@ const badInputs: [string, RegExp, () => Inputs][] = [
     ["an empty wire as profile", /profile has no edge/, () => ({ profile: emptyWire(), spine: line() })],
     ["a degenerate edge in the profile", /profile has a degenerate edge/, () => ({ profile: poleWire(), spine: line() })],
     ["a null profile", /profile is null/, () => ({ profile: kernel.makeNullShape(), spine: line() })],
+    [
+        "a bare degenerate edge as profile",
+        /profile has a degenerate edge/,
+        () => ({ profile: kernel.getSubShapes(kernel.makeSphere(5), "edge")[0], spine: line() }),
+    ],
+    ["a profile too small to have a length", /profile has no length/, () => ({ profile: circle(1e-9), spine: line() })],
 ];
 const badGuides: [string, RegExp, () => Inputs][] = [
     ["an empty wire as guide", /auxiliary spine has no edge/, () => ({ profile: circle(), spine: line(), aux: emptyWire() })],
@@ -136,9 +142,17 @@ describe("approximation limits that corrupted memory", () => {
         stillWorks();
     });
 
+    it.each([Number.NaN, 1e30, Number.POSITIVE_INFINITY])("fillSurface refuses a count of %s", (count) => {
+        for (const field of ["degree", "pointsOnCurve", "iterations", "maxDegree", "maxSegments"]) {
+            expect(() => kernel.fillSurface(square(), { [field]: count }), field).toThrow(/finite integers/);
+        }
+        stillWorks();
+    });
+
     it("fillSurface bounds maxDegree at the highest degree a B-spline can have", () => {
         const fill = (maxDegree: number) => kernel.fillSurface(square(), { points: [point(0, 0, 3)], maxDegree });
         expect(() => fill(1e9)).toThrow(/maxDegree must be at most 25/);
+        expect(() => fill(26)).toThrow(/maxDegree must be at most 25/);
         stillWorks();
         expect(() => fill(25)).not.toThrow();
         stillWorks();

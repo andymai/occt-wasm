@@ -3179,6 +3179,12 @@ uint32_t OcctKernel::fillSurface(std::vector<uint32_t> freeEdgeIds, std::vector<
             throw std::runtime_error("fillSurface: params must be empty or hold 10 values");
         }
         const bool given = !params.empty();
+        // Casting NaN or a value outside int is undefined, and raw callers can pass anything.
+        for (const size_t count : {0, 1, 2, 8, 9}) {
+            if (given && !(params[count] >= -2147483648.0 && params[count] <= 2147483647.0)) {
+                throw std::runtime_error("fillSurface: degree, point, iteration and segment counts must be finite integers");
+            }
+        }
         const int degree = given ? static_cast<int>(params[0]) : 3;
         const int nbPtsOnCur = given ? static_cast<int>(params[1]) : 15;
         const int nbIter = given ? static_cast<int>(params[2]) : 2;
