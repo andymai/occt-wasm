@@ -1,5 +1,27 @@
 # Changelog
 
+## [5.22.0](https://github.com/andymai/occt-wasm/compare/v5.21.0...v5.22.0) (2026-12-01)
+
+
+### Features
+
+* **facade:** add XCAFDocument.addReference to place a label at a 3x4 matrix ([#548](https://github.com/andymai/occt-wasm/issues/548)) ([a679d78](https://github.com/andymai/occt-wasm/commit/a679d785b0c7533edfad4035c7db705633d5b8c0))
+* **facade:** add XCAFDocument.setLengthUnit to declare a document's unit ([#549](https://github.com/andymai/occt-wasm/issues/549)) ([51082d0](https://github.com/andymai/occt-wasm/commit/51082d035b8e08df0782ba5bcf58a36420b567a9)), closes [#541](https://github.com/andymai/occt-wasm/issues/541)
+
+
+### Bug Fixes
+
+* **facade:** keep a sub-assembly current when a located shape placed it ([798a857](https://github.com/andymai/occt-wasm/commit/798a8570a077dbc1a39606d7770b5159e5fa7103))
+* **facade:** place a repeated sub-assembly handle as that sub-assembly ([798a857](https://github.com/andymai/occt-wasm/commit/798a8570a077dbc1a39606d7770b5159e5fa7103))
+* **facade:** refuse a child that would put an XCAF assembly inside itself ([#546](https://github.com/andymai/occt-wasm/issues/546)) ([3c23281](https://github.com/andymai/occt-wasm/commit/3c232815f0b2bf513223a698cc7607052bc7bccc))
+* **facade:** refuse sweep and fill inputs that crashed the kernel ([#550](https://github.com/andymai/occt-wasm/issues/550)) ([92f58b5](https://github.com/andymai/occt-wasm/commit/92f58b5ebf6cdd59605fd3de4fd258b5669a6479))
+* ship the license texts and the source location in both packages ([#543](https://github.com/andymai/occt-wasm/issues/543)) ([d54979d](https://github.com/andymai/occt-wasm/commit/d54979dc67b523a0cf4f341223c99d9b7bd51d05)), closes [#542](https://github.com/andymai/occt-wasm/issues/542)
+
+
+### Performance
+
+* **facade:** rebuild XCAF assemblies when they are read, not after every add ([#547](https://github.com/andymai/occt-wasm/issues/547)) ([798a857](https://github.com/andymai/occt-wasm/commit/798a8570a077dbc1a39606d7770b5159e5fa7103))
+
 ## [5.21.0](https://github.com/andymai/occt-wasm/compare/v5.20.0...v5.21.0) (2026-11-30)
 
 
