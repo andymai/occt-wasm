@@ -24,6 +24,7 @@ import type {
     LabelOptions,
     AddShapeOptions,
     AddChildOptions,
+    AddReferenceOptions,
     GLTFExportOptions,
     StepExportOptions,
 } from "./types.js";
@@ -45,6 +46,23 @@ export interface RawXCAFKernel {
         rx: number,
         ry: number,
         rz: number,
+    ): number;
+    xcafAddReference(
+        docId: number,
+        parentTag: number,
+        prototypeTag: number,
+        m00: number,
+        m01: number,
+        m02: number,
+        m03: number,
+        m10: number,
+        m11: number,
+        m12: number,
+        m13: number,
+        m20: number,
+        m21: number,
+        m22: number,
+        m23: number,
     ): number;
     xcafSetColor(docId: number, tag: number, r: number, g: number, b: number): void;
     xcafSetName(docId: number, tag: number, name: string): void;
@@ -168,6 +186,43 @@ export class XCAFDocument {
                 loc.rx ?? 0,
                 loc.ry ?? 0,
                 loc.rz ?? 0,
+            ),
+        );
+        this.#applyOptions(t, options);
+        return tag(t);
+    }
+
+    /**
+     * Place a part or assembly that the document already holds as a component of
+     * `parent`, without looking it up by shape. Use it to place a sub-assembly,
+     * and to place something at an exact matrix.
+     *
+     * `prototype` is a label from {@link addShape} or {@link getReferredLabel},
+     * not a component. A root stops being a root once something places it. The
+     * label `addShape` returns for a located shape places that shape, location
+     * included, but cannot be a parent.
+     * `parent` takes components as in {@link addChild}: a part becomes an
+     * assembly on its first one. Throws, and changes nothing, if `prototype` is
+     * `parent` or holds it, or if the matrix scales, shears or mirrors.
+     */
+    addReference(parent: LabelTag, prototype: LabelTag, options?: AddReferenceOptions): LabelTag {
+        this.#ensureOpen();
+        const m = options?.matrix ?? [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0];
+        if (m.length !== 12) {
+            throw new OcctError(
+                "xcafAddReference",
+                `the matrix must have 12 elements (3x4), not ${m.length}`,
+                OcctErrorCode.KernelError,
+            );
+        }
+        const [m00, m01, m02, m03, m10, m11, m12, m13, m20, m21, m22, m23] = m as [
+            number, number, number, number, number, number,
+            number, number, number, number, number, number,
+        ];
+        const t = wrap("xcafAddReference", () =>
+            this.#raw.xcafAddReference(
+                this.#docId, parent, prototype,
+                m00, m01, m02, m03, m10, m11, m12, m13, m20, m21, m22, m23,
             ),
         );
         this.#applyOptions(t, options);

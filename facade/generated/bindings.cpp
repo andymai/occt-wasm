@@ -430,6 +430,7 @@ EMSCRIPTEN_BINDINGS(occt_wasm) {
         .function("xcafAddShape", &OcctKernel::xcafAddShape)
         .function("xcafAddAssembly", &OcctKernel::xcafAddAssembly)
         .function("xcafAddComponent", &OcctKernel::xcafAddComponent)
+        .function("xcafAddReference", &OcctKernel::xcafAddReference)
         .function("xcafSetColor", &OcctKernel::xcafSetColor)
         .function("xcafSetName", &OcctKernel::xcafSetName)
         .function("xcafGetLabelInfo", &OcctKernel::xcafGetLabelInfo)

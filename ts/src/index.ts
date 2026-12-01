@@ -24,6 +24,7 @@ export {
     SweepMode,
     TransitionMode,
     type AddChildOptions,
+    type AddReferenceOptions,
     type AddShapeOptions,
     type AlignAnchor,
     type BooleanOpOptions,
