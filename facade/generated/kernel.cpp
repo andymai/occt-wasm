@@ -1278,13 +1278,10 @@ static void buildSweep(BRepOffsetAPI_MakePipeShell& maker, const TopoDS_Shape& p
     if (setup.maxDegree > 0) {
         maker.SetMaxDegree(setup.maxDegree);
     }
-    // OCCT sizes a buffer from this count in a 32-bit int: a huge one overflows it and
-    // corrupts memory. The default is 100.
-    if (setup.maxSegments > 10000) {
-        throw std::runtime_error(op + ": maxSegments must be at most 10000");
-    }
+    // maxSegments is only a ceiling on the spans OCCT may use, so one that would overflow
+    // its buffer is lowered rather than refused.
     if (setup.maxSegments > 0) {
-        maker.SetMaxSegments(setup.maxSegments);
+        maker.SetMaxSegments(std::min(setup.maxSegments, sweepSegmentLimit(profile)));
     }
     if (setup.lawKind == 0) {
         maker.Add(profile, setup.withContact, setup.withCorrection);
@@ -3198,13 +3195,18 @@ uint32_t OcctKernel::fillSurface(std::vector<uint32_t> freeEdgeIds, std::vector<
         if (degree < 1 || nbPtsOnCur < 1 || nbIter < 1 || maxDeg < 1 || maxSegments < 1) {
             throw std::runtime_error("fillSurface: degree, point, iteration and segment counts must be positive");
         }
-        // A higher degree overflows OCCT's buffers and corrupts memory.
-        if (maxDeg > Geom_BSplineSurface::MaxDegree()) {
-            throw std::runtime_error("fillSurface: maxDegree must be at most 25");
+        // OCCT's approximation fails with an error from about 36 on, and from somewhere past ten
+        // million it overruns a buffer instead and corrupts memory.
+        if (maxDeg > 1000) {
+            throw std::runtime_error("fillSurface: maxDegree must be at most 1000");
         }
         BRepOffsetAPI_MakeFilling filler(degree, nbPtsOnCur, nbIter, anisotropy,
                                          tol2d, tol3d, tolAng, tolCurv, maxDeg, maxSegments);
         if (initFaceId != 0) {
+            // TopoDS::Face lets a null shape or another type through in a Release build.
+            if (get(initFaceId).IsNull() || get(initFaceId).ShapeType() != TopAbs_FACE) {
+                throw std::runtime_error("fillSurface: initSurface must be a face");
+            }
             filler.LoadInitSurface(TopoDS::Face(get(initFaceId)));
         }
         for (uint32_t id : freeEdgeIds) {

@@ -2299,13 +2299,18 @@ const int maxSegments = given ? static_cast<int>(params[9]) : 9;
 if (degree < 1 || nbPtsOnCur < 1 || nbIter < 1 || maxDeg < 1 || maxSegments < 1) {
     throw std::runtime_error(\"fillSurface: degree, point, iteration and segment counts must be positive\");
 }
-// A higher degree overflows OCCT's buffers and corrupts memory.
-if (maxDeg > Geom_BSplineSurface::MaxDegree()) {
-    throw std::runtime_error(\"fillSurface: maxDegree must be at most 25\");
+// OCCT's approximation fails with an error from about 36 on, and from somewhere past ten
+// million it overruns a buffer instead and corrupts memory.
+if (maxDeg > 1000) {
+    throw std::runtime_error(\"fillSurface: maxDegree must be at most 1000\");
 }
 BRepOffsetAPI_MakeFilling filler(degree, nbPtsOnCur, nbIter, anisotropy,
                                  tol2d, tol3d, tolAng, tolCurv, maxDeg, maxSegments);
 if (initFaceId != 0) {
+    // TopoDS::Face lets a null shape or another type through in a Release build.
+    if (get(initFaceId).IsNull() || get(initFaceId).ShapeType() != TopAbs_FACE) {
+        throw std::runtime_error(\"fillSurface: initSurface must be a face\");
+    }
     filler.LoadInitSurface(TopoDS::Face(get(initFaceId)));
 }
 for (uint32_t id : freeEdgeIds) {
@@ -2333,7 +2338,7 @@ if (!filler.IsDone()) {
 }
 return store(filler.Shape());",
         includes: &[
-            "BRepOffsetAPI_MakeFilling.hxx", "TopoDS.hxx", "GeomAbs_Shape.hxx", "gp_Pnt.hxx", "Geom_BSplineSurface.hxx",
+            "BRepOffsetAPI_MakeFilling.hxx", "TopoDS.hxx", "GeomAbs_Shape.hxx", "gp_Pnt.hxx",
         ],
         category: "construction",
         return_type: ReturnType::ShapeId,

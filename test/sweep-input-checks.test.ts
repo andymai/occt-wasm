@@ -119,7 +119,6 @@ describe.each(methods)("%s refuses what OCCT would crash on", (_method, takesGui
 });
 
 describe("approximation limits that corrupted memory", () => {
-    const scaled = { law: undefined as unknown, lawLength: 1, lawEndFactor: 0.5 };
     const square = () =>
         [
             [[-5, -5], [5, -5]],
@@ -127,18 +126,42 @@ describe("approximation limits that corrupted memory", () => {
             [[5, 5], [-5, 5]],
             [[-5, 5], [-5, -5]],
         ].map(([a, b]) => kernel.makeLineEdge(point(a![0]!, a![1]!, 0), point(b![0]!, b![1]!, 0)));
+    /** A closed spline profile with about `poles` poles. */
+    const wavy = (poles: number) =>
+        kernel.makeWire([
+            kernel.interpolatePoints(
+                Array.from({ length: poles }, (_, i) => {
+                    const angle = (2 * Math.PI * i) / poles;
+                    const radius = 12 + 0.3 * Math.sin(9 * angle);
+                    return point(radius * Math.cos(angle), radius * Math.sin(angle), 0);
+                }),
+                true,
+            ),
+        ]);
+    const scaled = (profile: number, maxSegments?: number, maxDegree?: number) =>
+        kernel.sweepFull(profile, line(100), {
+            law: SweepLaw.Linear,
+            lawLength: 1,
+            lawEndFactor: 0.5,
+            maxSegments,
+            maxDegree,
+        });
 
-    it.each([
-        ["sweepFull", (maxSegments: number) => kernel.sweepFull(circle(12), line(100), { ...scaled, law: SweepLaw.Linear, maxSegments })],
-        [
-            "sweepWithHistory",
-            (maxSegments: number) =>
-                kernel.sweepWithHistory(circle(12), line(100), [], 1000, { ...scaled, law: SweepLaw.Linear, maxSegments }),
-        ],
-    ])("%s bounds maxSegments", (_name, call) => {
-        expect(() => call(1e9)).toThrow(/maxSegments must be at most 10000/);
+    // maxSegments is a ceiling: one too high for OCCT's buffer is lowered, not refused.
+    it.each([10_001, 100_000, 1e9, 2_147_483_647])("takes maxSegments of %s and builds the same sweep", (count) => {
+        const usual = kernel.getVolume(scaled(circle(12)));
+        expect(kernel.getVolume(scaled(circle(12), count))).toBeCloseTo(usual, 6);
         stillWorks();
-        expect(() => call(10_000)).not.toThrow();
+    });
+
+    it("keeps memory intact for a high maxSegments on a profile with many poles", () => {
+        expect(kernel.getVolume(scaled(wavy(1192), 10_000, 14))).toBeGreaterThan(0);
+        stillWorks();
+    }, 60_000);
+
+    it("lowers maxSegments for the history sweep too", () => {
+        const options = { law: SweepLaw.Linear, lawLength: 1, lawEndFactor: 0.5, maxSegments: 1e9 };
+        expect(() => kernel.sweepWithHistory(circle(12), line(100), [], 1000, options)).not.toThrow();
         stillWorks();
     });
 
@@ -149,12 +172,40 @@ describe("approximation limits that corrupted memory", () => {
         stillWorks();
     });
 
-    it("fillSurface bounds maxDegree at the highest degree a B-spline can have", () => {
+    it("fillSurface keeps the degrees it accepted, and refuses ones that corrupt memory", () => {
         const fill = (maxDegree: number) => kernel.fillSurface(square(), { points: [point(0, 0, 3)], maxDegree });
-        expect(() => fill(1e9)).toThrow(/maxDegree must be at most 25/);
-        expect(() => fill(26)).toThrow(/maxDegree must be at most 25/);
+        expect(kernel.getSurfaceArea(fill(35))).toBeCloseTo(116.7707, 3);
+        expect(() => fill(1000)).toThrow();
+        expect(() => fill(1001)).toThrow(/maxDegree must be at most 1000/);
+        expect(() => fill(1e9)).toThrow(/maxDegree must be at most 1000/);
         stillWorks();
-        expect(() => fill(25)).not.toThrow();
+    });
+
+    it("fillSurface refuses an initSurface that is no face", () => {
+        for (const initSurface of [kernel.makeNullShape(), circle()]) {
+            expect(() => kernel.fillSurface(square(), { initSurface })).toThrow(/initSurface must be a face/);
+        }
         stillWorks();
+    });
+});
+
+// pipe also sweeps faces and compounds, which reach the same edges.
+describe.each([
+    ["pipe", (profile: number) => kernel.pipe(profile, line())],
+    ["simplePipe", (profile: number) => kernel.simplePipe(profile, line())],
+    ["pipeWithHistory", (profile: number) => kernel.pipeWithHistory(profile, line(), [], 1000)],
+])("%s looks inside a profile", (_method, call) => {
+    it.each([
+        ["a face with degenerate edges", /degenerate edge/, () => kernel.getSubShapes(kernel.makeSphere(5), "face")[0]],
+        ["a compound of such a wire", /degenerate edge/, () => kernel.makeCompound([poleWire()])],
+        ["a compound with an empty wire", /wire with no edge/, () => kernel.makeCompound([emptyWire()])],
+    ])("refuses %s", (_name, message, profile) => {
+        const given = profile();
+        expect(() => call(given)).toThrow(message);
+        stillWorks();
+    });
+
+    it("still sweeps a face into a solid", () => {
+        expect(() => call(kernel.makeFace(circle()))).not.toThrow();
     });
 });
