@@ -1,0 +1,20 @@
+ts/osv-scanner.toml
+  s_adfa5711487af8::t_735f07ce19b740 5,16
+  s_adfa5711487af8::t_05b113aa8efc7b 7-15,17-20
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a405a638ce120a1aa966a38bb8cb5622b33ee6f4",
+  "prompts": {},
+  "sessions": {
+    "s_adfa5711487af8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0054ddd3-2b7f-4c27-ac9c-e3ad27edf891",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
