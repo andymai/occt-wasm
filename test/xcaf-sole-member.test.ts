@@ -245,6 +245,15 @@ describe("XCAFDocument.addShape with a compound that addChild placed", () => {
         doc.close();
     });
 
+    // The two moves cancel, so only each location on its own shows them.
+    it("keeps the split when the compound's move undoes its member's", () => {
+        const wrapper = shifted(compound(shifted(cube(2), -10)), 10);
+        const { doc } = placedThen(wrapper);
+
+        expectSameBounds(doc.getLabelInfo(doc.addShape(wrapper)).shapeHandle, wrapper);
+        doc.close();
+    });
+
     it("keeps one document's compounds out of another", () => {
         const wrapper = compound(cube(2));
         placedThen(wrapper).doc.close();

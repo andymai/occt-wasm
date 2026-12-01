@@ -48,8 +48,8 @@ TopoDS_Shape xcafGeometryToMove(const TDF_Label& label);
 // A rigid placement from a 3x4 row-major matrix. Throws for a scale, a shear or a mirror.
 gp_Trsf xcafRigidPlacement(const std::array<double, 12>& matrix, const char* op);
 // What a component made from `shape` places. A compound that the document does not hold,
-// with one member that has no location and is no compound or compsolid, stands for that
-// member, because a split only adds an assembly level around it. Storing the compound as
+// with one member that is no compound or compsolid, stands for that member if neither has
+// a location, because a split only adds an assembly level around it. Storing the compound as
 // one part instead is no answer: a STEP file then holds the member's geometry again for
 // each compound around it. A member with a location keeps the split, because addShape
 // would need a second, located label for it, which a STEP file places a second time. A

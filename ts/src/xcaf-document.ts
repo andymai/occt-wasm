@@ -175,12 +175,13 @@ export class XCAFDocument {
      * prototype. Throws if `shape` is, or contains, `parent` itself or an
      * assembly that holds it.
      *
-     * Many boolean results are a compound around one shape. If the document
-     * does not hold such a compound, the component refers to a part for the
-     * shape itself, and {@link addShape} then treats the compound as that
-     * shape. This applies only if the shape is not a compound or compsolid, and
-     * neither it nor the compound has a location. Any other compound that the
-     * document does not hold becomes a sub-assembly of its members.
+     * Many boolean results are a compound around one shape, its member. If the
+     * document does not hold such a compound, the component refers to a part
+     * for the member. `addChild` does this only if the member is not a compound
+     * or compsolid, and neither the compound nor the member has a location.
+     * Afterwards, {@link addShape} treats the same compound as its member, also
+     * when you move the compound. Any other compound that the document does not
+     * hold becomes a sub-assembly of its members.
      */
     addChild(parent: LabelTag, shape: ShapeHandle, options?: AddChildOptions): LabelTag {
         this.#ensureOpen();

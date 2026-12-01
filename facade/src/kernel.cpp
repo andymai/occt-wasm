@@ -317,11 +317,11 @@ gp_Trsf xcafRigidPlacement(const std::array<double, 12>& m, const char* op) {
 
 TopoDS_Shape xcafSoleMember(const XCAFDoc_ShapeTool& shapeTool, const TopoDS_Shape& shape) {
     TDF_Label held;
-    if (shape.ShapeType() != TopAbs_COMPOUND || shapeTool.FindShape(shape, held, true) ||
+    if (shape.ShapeType() != TopAbs_COMPOUND || !xcafMovesNothing(shape.Location()) ||
+        shapeTool.FindShape(shape, held, true) ||
         shapeTool.FindShape(shape.Located(TopLoc_Location()), held, true)) {
         return shape;
     }
-    // The iterator composes the compound's own location into the member's.
     TopoDS_Iterator it(shape);
     if (!it.More()) {
         return shape;
