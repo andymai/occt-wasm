@@ -494,7 +494,9 @@ TopoDS_Shape soleMember(const TopoDS_Shape& shape) {
 }
 
 const TopoDS_Shape& requireShape(const TopoDS_Shape& shape, const char* op) {
-    if (shape.IsNull()) {
+    const bool empty =
+        !shape.IsNull() && shape.ShapeType() == TopAbs_COMPOUND && !TopoDS_Iterator(shape).More();
+    if (shape.IsNull() || empty) {
         throw std::runtime_error(std::string(op) + ": operation failed, with no result");
     }
     return shape;

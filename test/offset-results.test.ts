@@ -48,7 +48,7 @@ describe("an offset that holds no shape is an error", () => {
         ["offsetWithHistoryAndJoin", () => kernel.offsetWithHistory(box(), -6, 1e-6, [], 1000, JoinType.Intersection)],
         // The two arms of the L are not merged, so the inward offset fails.
         [
-            "offset",
+            "offset of an unmerged L",
             () => kernel.offset(solidOf(kernel.fuse(kernel.makeBox(30, 10, 10), kernel.makeBox(10, 30, 10))), -2, 1e-6),
         ],
     ];
@@ -116,7 +116,7 @@ describe("a compound around one shape offsets as that shape", () => {
     it("still refuses a compound of two solids", () => {
         const two = kernel.makeCompound([box(), kernel.translate(box(), 100, 0, 0)]);
 
-        expect(() => kernel.offset(two, 2, 1e-6)).toThrow(/offset/);
+        expect(() => kernel.offset(two, 2, 1e-6)).toThrow(/offset: operation failed/);
         expect(kernel.getShapeType(kernel.offset(box(), 2, 1e-6))).toBe("solid");
     });
 });
