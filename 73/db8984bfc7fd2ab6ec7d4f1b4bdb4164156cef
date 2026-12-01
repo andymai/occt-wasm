@@ -1,0 +1,23 @@
+test/xcaf-assembly-update.test.ts
+  s_adfa5711487af8::t_75c1bd92e59e19 3-5,97-114
+  s_adfa5711487af8::t_7a748eea4ee50c 84-96,115-117
+facade/src/kernel.cpp
+  s_adfa5711487af8::t_7a748eea4ee50c 69,145-153,199,206-238,268-276
+  s_adfa5711487af8::t_75c1bd92e59e19 200-205
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "73db8984bfc7fd2ab6ec7d4f1b4bdb4164156cef",
+  "prompts": {},
+  "sessions": {
+    "s_adfa5711487af8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0054ddd3-2b7f-4c27-ac9c-e3ad27edf891",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
