@@ -1279,9 +1279,12 @@ static void buildSweep(BRepOffsetAPI_MakePipeShell& maker, const TopoDS_Shape& p
         maker.SetMaxDegree(setup.maxDegree);
     }
     // maxSegments is only a ceiling on the spans OCCT may use, so one that would overflow
-    // its buffer is lowered rather than refused.
-    if (setup.maxSegments > 0) {
-        maker.SetMaxSegments(std::min(setup.maxSegments, sweepSegmentLimit(profile)));
+    // its buffer is lowered rather than refused. OCCT's default of 100 is lowered too,
+    // for a profile with enough poles to overflow even that.
+    const int ceiling = sweepSegmentLimit(profile);
+    const int spans = setup.maxSegments > 0 ? setup.maxSegments : 100;
+    if (setup.maxSegments > 0 || ceiling < spans) {
+        maker.SetMaxSegments(std::min(spans, ceiling));
     }
     if (setup.lawKind == 0) {
         maker.Add(profile, setup.withContact, setup.withCorrection);
