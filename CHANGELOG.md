@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.22.1](https://github.com/andymai/occt-wasm/compare/v5.22.0...v5.22.1) (2026-12-01)
+
+
+### Bug Fixes
+
+* **facade:** place a compound around one shape as that shape in addChild ([#554](https://github.com/andymai/occt-wasm/issues/554)) ([4ed8adc](https://github.com/andymai/occt-wasm/commit/4ed8adcdc010e94ac444510271c25302840d6e75))
+
 ## [5.22.0](https://github.com/andymai/occt-wasm/compare/v5.21.0...v5.22.0) (2026-12-01)
 
 
