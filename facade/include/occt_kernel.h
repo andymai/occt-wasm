@@ -111,6 +111,15 @@ TopoDS_Shape soleMember(const TopoDS_Shape& shape);
 // OCCT's offset builders can report success and hold no shape, or an empty one.
 const TopoDS_Shape& requireShape(const TopoDS_Shape& shape, const char* op);
 
+// Cuts a round channel along each edge: the solid less everything within `radius` of the
+// edges, as a circle swept along them would cut it. Edges that meet in pairs are swept as one
+// chain with mitered corners, so a pocket's rim comes out sharp at its inner corners. Where a
+// chain ends against a flat face that its edge runs into at a slant, the scoop runs on to that
+// face, within the face, and no further. Other ends are square. It throws where the scoop would
+// cross itself, and for an edge with a corner inside it.
+TopoDS_Shape coveEdges(const TopoDS_Shape& solid, const std::vector<TopoDS_Shape>& edges,
+                       double radius);
+
 // STL bytes to a face soup, as StlAPI_Reader reads a file; a null shape on failure.
 TopoDS_Shape readStl(const std::string& data);
 
@@ -523,6 +532,7 @@ class OcctKernel {
     uint32_t loft(std::vector<uint32_t> wireIds, bool isSolid, bool ruled);
     uint32_t loftWithVertices(std::vector<uint32_t> wireIds, bool isSolid, bool ruled,
                               uint32_t startVertexId, uint32_t endVertexId);
+    uint32_t filletConcave(uint32_t solidId, std::vector<uint32_t> edgeIds, double radius);
     uint32_t sweep(uint32_t wireId, uint32_t spineId, int transitionMode);
     uint32_t sweepPipeShell(uint32_t profileId, uint32_t spineId, bool freenet, bool smooth);
     uint32_t sweepOriented(uint32_t profileId, uint32_t spineId, int mode, double upX, double upY,

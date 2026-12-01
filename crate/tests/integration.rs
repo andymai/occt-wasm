@@ -969,6 +969,26 @@ fn fillet_radii_gives_each_edge_its_own_radius() {
 }
 
 #[test]
+fn fillet_concave_scoops_a_quarter_round_along_an_edge() {
+    let Some(mut kernel) = try_kernel() else {
+        return;
+    };
+    let cube = kernel.make_box(10.0, 10.0, 10.0).unwrap();
+    let edges = vertical_edges(&mut kernel, cube);
+
+    let scooped = kernel.fillet_concave(cube, &edges[..1], 2.0).unwrap();
+
+    let volume = kernel.get_volume(scooped).unwrap();
+    let removed = std::f64::consts::FRAC_PI_4 * 2.0 * 2.0 * 10.0;
+    let expected = 1000.0 - removed;
+    assert!(
+        (volume - expected).abs() < 1e-6,
+        "volume {volume}, expected {expected}"
+    );
+    assert!(kernel.fillet_concave(cube, &edges[..1], 0.0).is_err());
+}
+
+#[test]
 fn chamfer_distances_and_angles_per_edge() {
     let Some(mut kernel) = try_kernel() else {
         return;

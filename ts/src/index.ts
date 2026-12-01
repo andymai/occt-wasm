@@ -743,6 +743,35 @@ export class OcctKernel {
         });
     }
 
+    /**
+     * Cut a round channel along each edge, where {@link fillet} would round it
+     * off: the solid less everything within `radius` of the edges, as a circle
+     * swept along them would cut it. On an edge where two faces meet at a right
+     * angle, that leaves a quarter-round scoop. The edges may be curved, as the
+     * rim of a cylinder or a hole is.
+     *
+     * Edges that meet in pairs are swept as one chain with mitered corners, so
+     * a pocket's rim comes out sharp at its inner corners. Where a chain ends
+     * against a flat face that its edge runs into at a slant, the scoop runs on
+     * to that face, within the face, and no further. At any other end it stops
+     * square, as it does at a wall that rises from the end of the edge or at a
+     * face within 3 degrees of the edge's direction.
+     *
+     * An edge of an inside corner is scooped on all three quarters of the
+     * round, as that is the part of it inside the solid.
+     *
+     * Throws if an edge is not between two faces of the solid, if an edge has
+     * a corner inside it (split it there first), or if nothing is left. It
+     * also throws where the scoop would cross itself: the radius is not less
+     * than the radius of a curved edge, two parts of a chain are closer than
+     * twice the radius, or an edge is too short for the corners at its ends.
+     */
+    filletConcave(solid: ShapeHandle, edges: ShapeHandle[], radius: number): ShapeHandle {
+        return wrap("filletConcave", () =>
+            this.#withU32(edges, (vec) => handle(this.#raw.filletConcave(solid, vec, radius))),
+        );
+    }
+
     sweep(wire: ShapeHandle, spine: ShapeHandle, transitionMode: TransitionMode = TransitionMode.Transformed): ShapeHandle {
         return wrap("sweep", () => handle(this.#raw.sweep(wire, spine, transitionMode)));
     }

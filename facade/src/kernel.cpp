@@ -1,22 +1,33 @@
 #include "occt_kernel.h"
 
+#include <BOPAlgo_ArgumentAnalyzer.hxx>
 #include <BRepAdaptor_Curve.hxx>
 #include <BRepAdaptor_Curve2d.hxx>
 #include <BRepAdaptor_Surface.hxx>
+#include <BRepAlgoAPI_Common.hxx>
+#include <BRepAlgoAPI_Cut.hxx>
 #include <BRepBndLib.hxx>
+#include <BRepBuilderAPI_Copy.hxx>
+#include <BRepBuilderAPI_MakeEdge.hxx>
 #include <BRepBuilderAPI_MakeShapeOnMesh.hxx>
 #include <BRepBuilderAPI_MakeWire.hxx>
 #include <BRepBuilderAPI_ModifyShape.hxx>
 #include <BRepBuilderAPI_NurbsConvert.hxx>
+#include <BRepBuilderAPI_TransitionMode.hxx>
 #include <BRepGProp.hxx>
 #include <BRepGProp_Domain.hxx>
 #include <BRepGProp_Face.hxx>
 #include <BRepGProp_MeshProps.hxx>
 #include <BRepGProp_Sinert.hxx>
 #include <BRepGProp_Vinert.hxx>
+#include <BRepLProp_CLProps.hxx>
 #include <BRepLib_ToolTriangulatedShape.hxx>
 #include <BRepMesh_IncrementalMesh.hxx>
+#include <BRepOffsetAPI_MakePipeShell.hxx>
 #include <BRepOffsetAPI_ThruSections.hxx>
+#include <BRepPrimAPI_MakeBox.hxx>
+#include <BRepPrimAPI_MakeCylinder.hxx>
+#include <BRepPrimAPI_MakePrism.hxx>
 #include <BRepTools.hxx>
 #include <BRepTools_CopyModification.hxx>
 #include <BRepTools_History.hxx>
@@ -52,6 +63,8 @@
 #include <Message_ProgressRange.hxx>
 #include <NCollection_Array1.hxx>
 #include <NCollection_Array2.hxx>
+#include <NCollection_IndexedDataMap.hxx>
+#include <NCollection_List.hxx>
 #include <NCollection_Vec3.hxx>
 #include <OSD.hxx>
 #include <OSD_FileSystem.hxx>
@@ -92,7 +105,10 @@
 #include <cmath>
 #include <cstdlib>
 #include <gp_Ax1.hxx>
+#include <gp_Ax2.hxx>
+#include <gp_Circ.hxx>
 #include <gp_Dir.hxx>
+#include <gp_Pln.hxx>
 #include <gp_Pnt.hxx>
 #include <gp_Pnt2d.hxx>
 #include <gp_Trsf.hxx>
@@ -521,6 +537,399 @@ const TopoDS_Shape& requireShape(const TopoDS_Shape& shape, const char* op) {
         throw std::runtime_error(std::string(op) + ": operation failed, with no result");
     }
     return shape;
+}
+
+// --- Concave fillet ---
+
+namespace {
+
+using ShapeAncestors = NCollection_IndexedDataMap<TopoDS_Shape, NCollection_List<TopoDS_Shape>,
+                                                  TopTools_ShapeMapHasher>;
+
+// The edges that meet one after another, in order, and where an open run starts and ends.
+struct CoveChain {
+    std::vector<TopoDS_Edge> edges;
+    bool closed = false;
+    TopoDS_Vertex start;
+    TopoDS_Vertex end;
+};
+
+// The direction an edge's curve leaves its end at `vertex`, away from the edge.
+gp_Dir outwardTangent(const TopoDS_Edge& edge, const TopoDS_Vertex& vertex,
+                      const std::string& subject) {
+    const BRepAdaptor_Curve curve(edge);
+    const double at = BRep_Tool::Parameter(vertex, edge);
+    gp_Pnt point;
+    gp_Vec along;
+    curve.D1(at, point, along);
+    if (along.Magnitude() <= gp::Resolution()) {
+        throw std::runtime_error(subject + " has no direction where the scoop would end");
+    }
+    if (std::abs(at - curve.FirstParameter()) < std::abs(at - curve.LastParameter())) {
+        along.Reverse();
+    }
+    return gp_Dir(along);
+}
+
+const char* const kCrossesItself =
+    "filletConcave: the scoop would cross itself. The radius is wider than a bend of an edge, "
+    "two parts of the chain lie closer than twice the radius, or an edge is too short for the "
+    "corners at its ends";
+
+// Whether the edge turns a corner inside it, or where it closes: a round tube cannot follow one.
+bool hasCorner(const TopoDS_Edge& edge) {
+    const BRepAdaptor_Curve curve(edge);
+    if (curve.NbIntervals(GeomAbs_C1) > 1) {
+        return true;
+    }
+    TopoDS_Vertex first;
+    TopoDS_Vertex last;
+    TopExp::Vertices(edge, first, last, Standard_True);
+    if (!first.IsSame(last)) {
+        return false;
+    }
+    gp_Pnt point;
+    gp_Vec start;
+    gp_Vec end;
+    curve.D1(curve.FirstParameter(), point, start);
+    curve.D1(curve.LastParameter(), point, end);
+    return start.Magnitude() > gp::Resolution() && end.Magnitude() > gp::Resolution() &&
+           start.Angle(end) > 1e-4;
+}
+
+// The largest curvature along the edge, from samples along it.
+double maxCurvature(const TopoDS_Edge& edge) {
+    const BRepAdaptor_Curve curve(edge);
+    BRepLProp_CLProps properties(curve, 2, Precision::Confusion());
+    constexpr int samples = 64;
+    double widest = 0.0;
+    for (int i = 0; i <= samples; ++i) {
+        properties.SetParameter(curve.FirstParameter() +
+                                (curve.LastParameter() - curve.FirstParameter()) * i / samples);
+        if (properties.IsTangentDefined()) {
+            widest = std::max(widest, properties.Curvature());
+        }
+    }
+    return widest;
+}
+
+// Splits the edges into chains. Two edges that meet alone at a vertex are one chain;
+// at a vertex where three or more meet, each edge ends.
+std::vector<CoveChain> coveChains(const std::vector<TopoDS_Edge>& edges) {
+    std::vector<std::pair<TopoDS_Vertex, TopoDS_Vertex>> ends(edges.size());
+    std::unordered_map<TopoDS_Shape, std::vector<size_t>, TopTools_ShapeMapHasher,
+                       TopTools_ShapeMapHasher>
+        meeting;
+    for (size_t i = 0; i < edges.size(); ++i) {
+        TopExp::Vertices(edges[i], ends[i].first, ends[i].second, Standard_True);
+        if (!ends[i].first.IsSame(ends[i].second)) {
+            meeting[ends[i].first].push_back(i);
+            meeting[ends[i].second].push_back(i);
+        }
+    }
+    const auto joined = [&](const TopoDS_Vertex& vertex) {
+        const auto found = meeting.find(vertex);
+        return found != meeting.end() && found->second.size() == 2;
+    };
+    const auto other = [&](size_t edge, const TopoDS_Vertex& vertex) {
+        const auto& pair = meeting.at(vertex);
+        return pair[0] == edge ? pair[1] : pair[0];
+    };
+
+    std::vector<CoveChain> chains;
+    std::vector<bool> used(edges.size(), false);
+    // Walks on from `edge`, which is entered at `entry`.
+    const auto walk = [&](size_t edge, TopoDS_Vertex entry, bool loop) {
+        CoveChain chain;
+        chain.start = entry;
+        while (true) {
+            used[edge] = true;
+            chain.edges.push_back(ends[edge].first.IsSame(entry)
+                                      ? edges[edge]
+                                      : TopoDS::Edge(edges[edge].Reversed()));
+            const TopoDS_Vertex exit =
+                ends[edge].first.IsSame(entry) ? ends[edge].second : ends[edge].first;
+            if (!joined(exit)) {
+                chain.end = exit;
+                break;
+            }
+            const size_t next = other(edge, exit);
+            if (used[next]) {
+                chain.closed = loop;
+                chain.end = exit;
+                break;
+            }
+            edge = next;
+            entry = exit;
+        }
+        chain.closed = chain.closed || chain.start.IsSame(chain.end);
+        return chain;
+    };
+    for (size_t i = 0; i < edges.size(); ++i) {
+        if (!used[i] && ends[i].first.IsSame(ends[i].second)) {
+            used[i] = true;
+            CoveChain chain;
+            chain.edges.push_back(edges[i]);
+            chain.closed = true;
+            chains.push_back(chain);
+        }
+    }
+    for (size_t i = 0; i < edges.size(); ++i) {
+        if (used[i]) {
+            continue;
+        }
+        for (const TopoDS_Vertex& vertex : {ends[i].first, ends[i].second}) {
+            if (!joined(vertex)) {
+                chains.push_back(walk(i, vertex, false));
+                break;
+            }
+        }
+    }
+    for (size_t i = 0; i < edges.size(); ++i) {
+        if (!used[i]) {
+            chains.push_back(walk(i, ends[i].first, true));
+        }
+    }
+    return chains;
+}
+
+// How far a face may lean away from square to the edge, as the cosine of the angle between its
+// normal and the edge, and still end a scoop. Below it the scoop would run on for over 20 radii.
+constexpr double kMinEndAlignment = 0.05;
+
+// The flat face that a scoop ending at `vertex` runs on to, or none: the one face at the
+// vertex that is not beside the edge, if the edge meets it at a slant.
+bool coveEndFace(const ShapeAncestors& edgeFaces, const ShapeAncestors& vertexFaces,
+                 const TopoDS_Edge& edge, const TopoDS_Vertex& vertex, const gp_Dir& outward,
+                 TopoDS_Face& face, double& alignment) {
+    if (!edgeFaces.Contains(edge) || !vertexFaces.Contains(vertex)) {
+        return false;
+    }
+    TopoDS_Face found;
+    for (const TopoDS_Shape& face : vertexFaces.FindFromKey(vertex)) {
+        bool beside = false;
+        for (const TopoDS_Shape& next : edgeFaces.FindFromKey(edge)) {
+            beside = beside || face.IsSame(next);
+        }
+        if (beside) {
+            continue;
+        }
+        if (!found.IsNull() && !found.IsSame(face)) {
+            return false;
+        }
+        found = TopoDS::Face(face);
+    }
+    if (found.IsNull()) {
+        return false;
+    }
+    const BRepAdaptor_Surface surface(found);
+    if (surface.GetType() != GeomAbs_Plane) {
+        return false;
+    }
+    gp_Dir normal = surface.Plane().Axis().Direction();
+    if (found.Orientation() == TopAbs_REVERSED) {
+        normal.Reverse();
+    }
+    // The edge runs into the face from inside the solid when the face looks along the edge's way
+    // out. A face that looks back at the edge is a wall that rises from its end, with solid past
+    // it, and one within a few degrees of the edge is no end to it. Both leave a square end.
+    alignment = normal.Dot(outward);
+    if (alignment < kMinEndAlignment) {
+        return false;
+    }
+    face = found;
+    return true;
+}
+
+} // namespace
+
+TopoDS_Shape coveEdges(const TopoDS_Shape& given, const std::vector<TopoDS_Shape>& selected,
+                       double radius) {
+    const TopoDS_Shape source = soleMember(given);
+    if (source.IsNull() || source.ShapeType() != TopAbs_SOLID) {
+        throw std::runtime_error("filletConcave: the shape must be a solid");
+    }
+    if (!(radius > 0.0) || !std::isfinite(radius)) {
+        throw std::runtime_error("filletConcave: the radius must be a positive number");
+    }
+    if (radius <= Precision::Confusion()) {
+        throw std::runtime_error("filletConcave: the radius is too small");
+    }
+    if (radius > std::numeric_limits<double>::max() / 64.0) {
+        throw std::runtime_error("filletConcave: the radius is too large");
+    }
+    if (selected.empty()) {
+        throw std::runtime_error("filletConcave: no edges");
+    }
+    // The sweep takes its spine from the solid's own edges and writes tolerances into them.
+    BRepBuilderAPI_Copy copier(source);
+    const TopoDS_Shape solid = copier.Shape();
+    NCollection_IndexedMap<TopoDS_Shape, TopTools_ShapeMapHasher> sourceEdges;
+    TopExp::MapShapes(source, TopAbs_EDGE, sourceEdges);
+    ShapeAncestors edgeFaces;
+    ShapeAncestors vertexFaces;
+    TopExp::MapShapesAndAncestors(solid, TopAbs_EDGE, TopAbs_FACE, edgeFaces);
+    TopExp::MapShapesAndAncestors(solid, TopAbs_VERTEX, TopAbs_FACE, vertexFaces);
+
+    std::vector<TopoDS_Edge> edges;
+    for (size_t i = 0; i < selected.size(); ++i) {
+        const std::string subject = "filletConcave: edge " + std::to_string(i);
+        if (selected[i].IsNull() || selected[i].ShapeType() != TopAbs_EDGE) {
+            throw std::runtime_error(subject + " is not an edge");
+        }
+        if (!sourceEdges.Contains(selected[i])) {
+            throw std::runtime_error(subject + " is not an edge of the solid");
+        }
+        const TopoDS_Shape copied = copier.ModifiedShape(selected[i]);
+        if (copied.IsNull() || copied.ShapeType() != TopAbs_EDGE || !edgeFaces.Contains(copied)) {
+            throw std::runtime_error(subject + " is not an edge of the solid");
+        }
+        const TopoDS_Edge edge = TopoDS::Edge(copied);
+        double first = 0.0;
+        double last = 0.0;
+        if (BRep_Tool::Degenerated(edge) || BRep_Tool::Curve(edge, first, last).IsNull()) {
+            throw std::runtime_error(subject + " is degenerate");
+        }
+        if (hasCorner(edge)) {
+            throw std::runtime_error(subject +
+                                     " has a corner inside it. Split it at the corner first");
+        }
+        std::vector<TopoDS_Shape> faces;
+        for (const TopoDS_Shape& face : edgeFaces.FindFromKey(edge)) {
+            if (std::none_of(faces.begin(), faces.end(),
+                             [&](const TopoDS_Shape& known) { return known.IsSame(face); })) {
+                faces.push_back(face);
+            }
+        }
+        if (faces.size() != 2) {
+            throw std::runtime_error(subject + " does not lie between two faces");
+        }
+        if (std::none_of(edges.begin(), edges.end(),
+                         [&](const TopoDS_Edge& known) { return known.IsSame(edge); })) {
+            edges.push_back(edge);
+        }
+    }
+
+    // The scoop of an open end may run on past it, and is cut back to the face it meets.
+    NCollection_List<TopoDS_Shape> tools;
+    for (const CoveChain& chain : coveChains(edges)) {
+        const std::string subject = "filletConcave: an edge";
+        std::vector<TopoDS_Edge> path = chain.edges;
+        for (const TopoDS_Edge& edge : path) {
+            // A circle wider than a bend of the path sweeps a tube that folds through itself.
+            if (maxCurvature(edge) * radius >= 1.0) {
+                throw std::runtime_error(kCrossesItself);
+            }
+        }
+        // The cylinders that carry the scoop on past an end, and the plane each one stops at.
+        std::vector<TopoDS_Shape> runOns;
+        if (!chain.closed) {
+            const TopoDS_Vertex vertices[2] = {chain.start, chain.end};
+            const TopoDS_Edge ending[2] = {chain.edges.front(), chain.edges.back()};
+            for (int side = 0; side < 2; ++side) {
+                const gp_Dir outward = outwardTangent(ending[side], vertices[side], subject);
+                TopoDS_Face endFace;
+                double alignment = 0.0;
+                if (coveEndFace(edgeFaces, vertexFaces, ending[side], vertices[side], outward,
+                                endFace, alignment)) {
+                    // The rim of the circle meets the face `radius * tan(angle)` past the vertex
+                    // at the farthest, where the angle lies between the face's normal and the
+                    // edge. The length is that, and a margin.
+                    const double tilt =
+                        std::sqrt(std::max(0.0, 1.0 - alignment * alignment)) / alignment;
+                    const double reach = radius * (1.0 + 1.25 * tilt);
+                    // The run-on is the part of the cylinder that lies behind the end face, within
+                    // the outline of the face: the face swept back along the edge.
+                    const gp_Ax2 axis(BRep_Tool::Pnt(vertices[side]), outward);
+                    TopoDS_Shape behind =
+                        BRepPrimAPI_MakePrism(TopoDS::Face(BRepBuilderAPI_Copy(endFace).Shape()),
+                                              gp_Vec(outward.Reversed().XYZ() * reach))
+                            .Shape();
+                    GProp_GProps behindVolume;
+                    BRepGProp::VolumeProperties(behind, behindVolume);
+                    if (behindVolume.Mass() < 0.0) {
+                        behind.Reverse();
+                    }
+                    BRepAlgoAPI_Common clipped(
+                        BRepPrimAPI_MakeCylinder(axis, radius, reach).Shape(), behind);
+                    if (!clipped.IsDone() || clipped.HasErrors()) {
+                        throw std::runtime_error(
+                            "filletConcave: could not cut a scoop to its end face");
+                    }
+                    if (TopExp_Explorer(clipped.Shape(), TopAbs_SOLID).More()) {
+                        runOns.push_back(clipped.Shape());
+                    }
+                }
+            }
+        }
+        TopoDS_Vertex pathStart;
+        TopoDS_Vertex pathNext;
+        TopExp::Vertices(path.front(), pathStart, pathNext, Standard_True);
+        const gp_Pnt origin = BRep_Tool::Pnt(pathStart);
+        const gp_Dir heading = outwardTangent(path.front(), pathStart, subject).Reversed();
+        BRepBuilderAPI_MakeWire spine;
+        for (const TopoDS_Edge& edge : path) {
+            spine.Add(edge);
+        }
+        if (!spine.IsDone()) {
+            throw std::runtime_error("filletConcave: the edges do not make one chain");
+        }
+        BRepBuilderAPI_MakeEdge circle(gp_Circ(gp_Ax2(origin, heading), radius));
+        BRepOffsetAPI_MakePipeShell sweep(spine.Wire());
+        sweep.SetTransitionMode(BRepBuilderAPI_RightCorner);
+        sweep.Add(BRepBuilderAPI_MakeWire(circle.Edge()).Wire());
+        sweep.Build();
+        if (!sweep.IsDone() || !sweep.MakeSolid()) {
+            throw std::runtime_error("filletConcave: could not sweep a circle along the edges");
+        }
+        // The circle may face against the way the wire runs, which turns the tool inside out.
+        TopoDS_Shape tool = sweep.Shape();
+        GProp_GProps measure;
+        BRepGProp::VolumeProperties(tool, measure);
+        if (measure.Mass() < 0.0) {
+            tool.Reverse();
+        }
+        // Where the radius is wider than a curve, or two parts of the chain lie closer than two
+        // radii, the tube crosses itself and the cut has no well-defined inside.
+        BOPAlgo_ArgumentAnalyzer analyzer;
+        analyzer.SetShape1(tool);
+        analyzer.ArgumentTypeMode() = false;
+        analyzer.SmallEdgeMode() = false;
+        analyzer.RebuildFaceMode() = false;
+        analyzer.TangentMode() = false;
+        analyzer.ContinuityMode() = false;
+        analyzer.CurveOnSurfaceMode() = false;
+        analyzer.SelfInterMode() = true;
+        analyzer.Perform();
+        if (analyzer.HasFaulty()) {
+            throw std::runtime_error(kCrossesItself);
+        }
+        tools.Append(tool);
+        for (const TopoDS_Shape& runOn : runOns) {
+            tools.Append(runOn);
+        }
+    }
+
+    NCollection_List<TopoDS_Shape> arguments;
+    arguments.Append(solid);
+    BRepAlgoAPI_Cut cutter;
+    cutter.SetArguments(arguments);
+    cutter.SetTools(tools);
+    cutter.SetRunParallel(true);
+    cutter.Build();
+    if (!cutter.IsDone() || cutter.HasErrors() || cutter.Shape().IsNull()) {
+        throw std::runtime_error("filletConcave: operation failed");
+    }
+    // Every selected edge has solid within `radius` of it, so a cut that removes nothing is wrong.
+    // A cut that touched the solid changes its faces, whatever the size of the scoop.
+    GProp_GProps before;
+    GProp_GProps after;
+    BRepGProp::VolumeProperties(solid, before);
+    BRepGProp::VolumeProperties(cutter.Shape(), after);
+    if (!(cutter.HasModified() || cutter.HasDeleted()) || !(after.Mass() < before.Mass())) {
+        throw std::runtime_error("filletConcave: the scoop removed nothing");
+    }
+    return cutter.Shape();
 }
 
 // --- STL import ---

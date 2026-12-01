@@ -65,6 +65,7 @@ export interface OcctWorkerProxy {
     pipe(profile: ShapeHandle, spine: ShapeHandle): Promise<ShapeHandle>;
     loft(wires: ShapeHandle[], isSolid: boolean, ruled: boolean): Promise<ShapeHandle>;
     sweep(wire: ShapeHandle, spine: ShapeHandle, transitionMode?: TransitionMode): Promise<ShapeHandle>;
+    filletConcave(solid: ShapeHandle, edges: ShapeHandle[], radius: number): Promise<ShapeHandle>;
     draftPrism(shape: ShapeHandle, dx: number, dy: number, dz: number, angleDeg: number): Promise<ShapeHandle>;
 
     // Construction

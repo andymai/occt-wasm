@@ -4482,6 +4482,27 @@ return store(straightenEdges(maker.Shape()));",
         category: "sweep",
         return_type: ReturnType::ShapeId,
     },
+    // A scoop where `fillet` would round: a circle of `radius` swept along each edge, cut out.
+    MethodSpec {
+        name: "filletConcave",
+        kind: MethodKind::CustomBody,
+        params: &[
+            FacadeParam::ShapeId("solidId"),
+            FacadeParam::VectorShapeIds("edgeIds"),
+            FacadeParam::Double("radius"),
+        ],
+        occt_class: "",
+        ctor_args: "",
+        setup_code: "\
+std::vector<TopoDS_Shape> edges;
+for (uint32_t id : edgeIds) edges.push_back(get(id));
+const TopoDS_Shape& input = get(solidId);
+return store(validateFilletResult(
+    unwrapSingletonSolid(coveEdges(input, edges, radius)), input, \"filletConcave\", false));",
+        includes: &[],
+        category: "modeling",
+        return_type: ReturnType::ShapeId,
+    },
     MethodSpec {
         name: "sweep",
         kind: MethodKind::CustomBody,
