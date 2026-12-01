@@ -1,5 +1,12 @@
 # Changelog
 
+## [8.1.4](https://github.com/andymai/occt-wasm/compare/crate-v8.1.3...crate-v8.1.4) (2026-12-01)
+
+
+### Bug Fixes
+
+* **facade:** fillet correctly after generalTransform ([#564](https://github.com/andymai/occt-wasm/issues/564)) ([703699a](https://github.com/andymai/occt-wasm/commit/703699a84568b44bfb65621c4abf0619b181a586)), closes [#552](https://github.com/andymai/occt-wasm/issues/552)
+
 ## [8.1.3](https://github.com/andymai/occt-wasm/compare/crate-v8.1.2...crate-v8.1.3) (2026-12-01)
 
 
