@@ -6,9 +6,11 @@ effectiveUntil = 2027-02-01
 reason = """
 minimatch 10.2.6 reaches the lockfile only through typedoc 0.28.20, which pins
 minimatch ^10. The fix exists only in minimatch 11, and typedoc 0.28 does not
-support it. The bug needs an attacker-controlled glob pattern. typedoc reads
-its patterns from typedoc.json in this repository, and only when it builds the
-docs. Recheck when typedoc accepts minimatch 11.
+support it. The bug needs an attacker-controlled glob pattern and the option
+optimizationLevel 2 or higher. typedoc never sets that option, so minimatch
+uses its default of 1. typedoc reads its patterns from typedoc.json in this
+repository, and only when it builds the docs. Recheck when typedoc accepts
+minimatch 11.
 """
 
 [[IgnoredVulns]]
