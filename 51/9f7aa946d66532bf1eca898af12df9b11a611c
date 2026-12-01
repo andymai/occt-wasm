@@ -1,0 +1,23 @@
+facade/generated/kernel.cpp
+  s_adfa5711487af8::t_56dbd12619f09e 3182-3187
+test/sweep-input-checks.test.ts
+  s_adfa5711487af8::t_02f911836dd890 91-96,145-151,155
+xtask/src/codegen/config.rs
+  s_adfa5711487af8::t_067fdfa769ed2f 2283-2288
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "519f7aa946d66532bf1eca898af12df9b11a611c",
+  "prompts": {},
+  "sessions": {
+    "s_adfa5711487af8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0054ddd3-2b7f-4c27-ac9c-e3ad27edf891",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
