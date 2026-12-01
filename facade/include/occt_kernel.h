@@ -99,6 +99,12 @@ void requireSweepProfile(const TopoDS_Shape& profile, const char* op);
 // past that, the write runs over other memory and every later call fails.
 int sweepSegmentLimit(const TopoDS_Shape& profile);
 
+// A compound that wraps a single shape, at any depth, stands for that shape. A boolean
+// result can be such a compound, and OCCT's offset builders give a shell back for one.
+TopoDS_Shape soleMember(const TopoDS_Shape& shape);
+// OCCT's offset builders can report success and hold no shape, or an empty one.
+const TopoDS_Shape& requireShape(const TopoDS_Shape& shape, const char* op);
+
 // STL bytes to a face soup, as StlAPI_Reader reads a file; a null shape on failure.
 TopoDS_Shape readStl(const std::string& data);
 

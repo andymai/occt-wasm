@@ -477,6 +477,31 @@ int sweepSegmentLimit(const TopoDS_Shape& profile) {
     return std::max(1, spansTimesPoles / std::max(poles, 16));
 }
 
+// --- Offset inputs and results ---
+
+TopoDS_Shape soleMember(const TopoDS_Shape& shape) {
+    if (!shape.IsNull() && shape.ShapeType() == TopAbs_COMPOUND) {
+        TopoDS_Iterator it(shape);
+        if (it.More()) {
+            const TopoDS_Shape member = it.Value();
+            it.Next();
+            if (!it.More()) {
+                return soleMember(member);
+            }
+        }
+    }
+    return shape;
+}
+
+const TopoDS_Shape& requireShape(const TopoDS_Shape& shape, const char* op) {
+    const bool empty =
+        !shape.IsNull() && shape.ShapeType() == TopAbs_COMPOUND && !TopoDS_Iterator(shape).More();
+    if (shape.IsNull() || empty) {
+        throw std::runtime_error(std::string(op) + ": operation failed, with no result");
+    }
+    return shape;
+}
+
 // --- STL import ---
 
 namespace {
