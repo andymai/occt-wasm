@@ -428,6 +428,29 @@ describe("XCAFDocument.addChild with the parent's own geometry", () => {
         doc.close();
     });
 
+    it("refuses a sub-shape label as parent, and keeps the sub-shape", () => {
+        const box = kernel.makeBox(10, 10, 10);
+        const doc = kernel.createXCAFDocument();
+        const part = doc.addShape(box);
+        const face = doc.addSubShape(part, kernel.getSubShapes(box, "face")[0], { name: "top" });
+
+        expect(() => doc.addChild(face, kernel.makeSphere(1))).toThrow(/sub-shape/);
+        expect(() => doc.addChild(face, box)).toThrow(/sub-shape/);
+        expect(doc.getRoots()).toEqual([part]);
+        expect(doc.getSubShapes(part)).toEqual([face]);
+        doc.close();
+    });
+
+    it("refuses a null child, and leaves a part a part", () => {
+        const doc = kernel.createXCAFDocument();
+        const part = doc.addShape(kernel.makeBox(10, 10, 10));
+
+        expect(() => doc.addChild(part, kernel.makeNullShape())).toThrow(/null/);
+        expect(doc.getLabelInfo(part).isAssembly).toBe(false);
+        expect(doc.getChildren(part)).toEqual([]);
+        doc.close();
+    });
+
     it("still writes the assembly after a refused call", () => {
         const doc = kernel.createXCAFDocument();
         const root = emptyAssembly(doc);

@@ -185,7 +185,9 @@ bool xcafShapeHolds(const XCAFDoc_ShapeTool& shapeTool, const TopoDS_Shape& shap
         return false;
     }
     for (TopoDS_Iterator it(unlocated); it.More(); it.Next()) {
-        if (xcafShapeHolds(shapeTool, it.Value(), target, targetMovesItsGeometry)) {
+        // AddShape looks a compound's member up without its location.
+        const TopoDS_Shape member = it.Value().Located(TopLoc_Location());
+        if (xcafShapeHolds(shapeTool, member, target, targetMovesItsGeometry)) {
             return true;
         }
     }

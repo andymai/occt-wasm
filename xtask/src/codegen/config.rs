@@ -6854,6 +6854,12 @@ TDF_Label parentLabel = lookupLabel(it->second.labelRegistry, parentLabelId);
 const TopoDS_Shape& child = get(shapeId);
 if (shapeTool->IsReference(parentLabel))
     throw std::runtime_error(\"xcafAddComponent: parent must be a part or an assembly, not a component\");
+// A sub-shape label sits under its part. Components added to it are lost, and the
+// cycle check cannot see which part it belongs to.
+if (!shapeTool->IsTopLevel(parentLabel))
+    throw std::runtime_error(\"xcafAddComponent: parent must be a part or an assembly, not a sub-shape\");
+if (child.IsNull())
+    throw std::runtime_error(\"xcafAddComponent: the child shape is null\");
 
 // XDE has no part that also has components: an assembly's shape is the
 // compound of its components, so a part given children would lose its own
@@ -6916,13 +6922,15 @@ if (movesOwnGeometry) {
         TDataStd_Name::Set(partLabel, nameAttr->Get());
         TDataStd_Name::Set(ownComp, nameAttr->Get());
     }
-    // The parent still stores its old geometry. Rebuild its compound now, or the
-    // AddShape below finds the parent for that geometry and adds it to itself.
+    // The parent still stores its old geometry, so the AddShape below would find the
+    // parent for it and add it to itself. Store the compound now, the way
+    // UpdateAssemblies does: SetShape would also walk every sub-shape again.
     TopoDS_Compound assembled;
     BRep_Builder builder;
     builder.MakeCompound(assembled);
     builder.Add(assembled, own);
-    shapeTool->SetShape(parentLabel, assembled);
+    TNaming_Builder naming(parentLabel);
+    naming.Generated(assembled);
 }
 
 // Build location transform (Euler angles in radians)
@@ -6950,7 +6958,7 @@ return facadeId;",
             "XCAFDoc_ShapeTool.hxx", "XCAFDoc_DocumentTool.hxx", "XCAFDoc_ColorTool.hxx",
             "TDF_Label.hxx", "TopLoc_Location.hxx", "TopAbs_ShapeEnum.hxx",
             "TDataStd_Name.hxx", "Quantity_Color.hxx", "NCollection_Sequence.hxx",
-            "XCAFDoc_ColorType.hxx", "BRep_Builder.hxx", "TopoDS_Compound.hxx",
+            "XCAFDoc_ColorType.hxx", "BRep_Builder.hxx", "TopoDS_Compound.hxx", "TNaming_Builder.hxx",
             "gp_Ax1.hxx", "gp_Dir.hxx", "gp_Pnt.hxx", "gp_Trsf.hxx", "gp_Vec.hxx",
         ],
         category: "xcaf",
