@@ -451,6 +451,11 @@ EMSCRIPTEN_BINDINGS(occt_wasm) {
             return val::global("Uint8Array").new_(typed_memory_view(
                 bytes.size(), reinterpret_cast<const uint8_t*>(bytes.data())));
         })
+        .function("xcafExportGLBWithOptions", +[](OcctKernel& kernel, uint32_t docId, double linDeflection, double angDeflection, const std::string& unit, const std::string& nodeNameFormat, const std::string& meshNameFormat, bool forceUVExport) {
+            const std::string bytes = kernel.xcafExportGLBWithOptions(docId, linDeflection, angDeflection, unit, nodeNameFormat, meshNameFormat, forceUVExport);
+            return val::global("Uint8Array").new_(typed_memory_view(
+                bytes.size(), reinterpret_cast<const uint8_t*>(bytes.data())));
+        })
 
         // marshal
         .function("allocBytes", &OcctKernel::allocBytes)

@@ -102,6 +102,15 @@ export interface RawXCAFKernel {
     xcafExportSTEPWithOptions(docId: number, unit: string, schema: string): string;
     xcafImportSTEP(stepData: string): number;
     xcafExportGLB(docId: number, linDefl: number, angDefl: number): Uint8Array;
+    xcafExportGLBWithOptions(
+        docId: number,
+        linDefl: number,
+        angDefl: number,
+        unit: string,
+        nodeNameFormat: string,
+        meshNameFormat: string,
+        forceUVExport: boolean,
+    ): Uint8Array;
 }
 
 /** @deprecated glTF export no longer goes through the Emscripten FS. */
@@ -246,10 +255,11 @@ export class XCAFDocument {
      *
      * - {@link exportSTEP} writes this unit unless its options name another,
      *   and then converts into that one.
-     * - {@link exportGLTF} converts into meters, the unit glTF requires. A
-     *   document that never calls this writes its numbers into the GLB as they
-     *   are, so call it, with `"mm"` too, for a GLB at true size. The export's
-     *   `linearDeflection` stays in the document's unit.
+     * - {@link exportGLTF} converts into meters, the unit glTF requires, unless
+     *   its `unit` option names another. A document that never calls this
+     *   writes its numbers into the GLB as they are, so call it, with `"mm"`
+     *   too, for a GLB at true size. The export's `linearDeflection` stays in
+     *   the document's unit.
      *
      * A document from {@link fromSTEP} is in millimeters, which the importer
      * converts to and declares.
@@ -386,6 +396,10 @@ export class XCAFDocument {
     /**
      * Export as glTF binary (.glb). Returns raw bytes as Uint8Array.
      *
+     * @param options - the mesh deflections, plus the writer's `unit` (default
+     *     meters, see {@link setLengthUnit}), `nodeNameFormat`,
+     *     `meshNameFormat` and `forceUVExport`; see {@link GLTFExportOptions}.
+     *
      * An `fs` in the options is ignored; the export no longer goes through
      * the Emscripten FS.
      */
@@ -401,7 +415,26 @@ export class XCAFDocument {
         const options = legacy ? maybeOptions : (fsOrOptions as GLTFExportOptions | undefined);
         const linDefl = options?.linearDeflection ?? 0.1;
         const angDefl = options?.angularDeflection ?? 0.5;
-        return wrap("xcafExportGLB", () => this.#raw.xcafExportGLB(this.#docId, linDefl, angDefl));
+        const unit = options?.unit;
+        const nodeNameFormat = options?.nodeNameFormat;
+        const meshNameFormat = options?.meshNameFormat;
+        const forceUVExport = options?.forceUVExport;
+        return wrap("xcafExportGLB", () =>
+            unit === undefined &&
+            nodeNameFormat === undefined &&
+            meshNameFormat === undefined &&
+            forceUVExport === undefined
+                ? this.#raw.xcafExportGLB(this.#docId, linDefl, angDefl)
+                : this.#raw.xcafExportGLBWithOptions(
+                      this.#docId,
+                      linDefl,
+                      angDefl,
+                      unit ?? "",
+                      nodeNameFormat ?? "",
+                      meshNameFormat ?? "",
+                      forceUVExport ?? false,
+                  ),
+        );
     }
 
     /** Close the document and free OCCT resources. */

@@ -290,12 +290,45 @@ export interface LabelInfo {
     shapeHandle: ShapeHandle | null;
 }
 
+/**
+ * How glTF export names nodes and meshes, after the XCAF labels they come
+ * from: the product (the part or assembly a label defines), the instance (the
+ * component that places it), a fallback between the two, or both, as
+ * `"Product [Instance]"`. `"productAndInstanceAndOcaf"` appends the label's
+ * OCAF entry, and `"empty"` writes no name.
+ */
+export type GLTFNameFormat =
+    | "empty"
+    | "product"
+    | "instance"
+    | "instanceOrProduct"
+    | "productOrInstance"
+    | "productAndInstance"
+    | "productAndInstanceAndOcaf";
+
 /** Options for glTF export via XCAF. */
 export interface GLTFExportOptions {
-    /** Maximum chord deviation for mesh generation. */
+    /** Maximum chord deviation for mesh generation, in the document's unit. */
     linearDeflection?: number | undefined;
     /** Maximum angular deviation in radians for mesh generation. */
     angularDeflection?: number | undefined;
+    /**
+     * Unit the GLB's lengths are written in (default `"m"`, the unit glTF
+     * specifies). The geometry is scaled from the unit the document declares,
+     * so a 25.4 mm edge reads as 1 with `"inch"`; a document that declares no
+     * unit is written unscaled. Any other unit than meters departs from the
+     * glTF specification, for consumers that expect the model's own unit.
+     */
+    unit?: LengthUnit | undefined;
+    /** How nodes are named (default `"instanceOrProduct"`). */
+    nodeNameFormat?: GLTFNameFormat | undefined;
+    /** How meshes are named (default `"product"`). */
+    meshNameFormat?: GLTFNameFormat | undefined;
+    /**
+     * Write texture coordinates (`TEXCOORD_0`) for every primitive, also for
+     * parts without a texture (default `false`).
+     */
+    forceUVExport?: boolean | undefined;
 }
 
 /**

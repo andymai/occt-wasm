@@ -725,6 +725,30 @@ fn xcaf_export_glb() {
 }
 
 #[test]
+fn xcaf_export_glb_with_options() {
+    let Some(mut kernel) = try_kernel() else {
+        return;
+    };
+    let (doc, _, _) = housing_with_gear(&mut kernel);
+    let has_uvs = |glb: &[u8]| glb.windows(10).any(|w| w == b"TEXCOORD_0");
+    let plain = kernel.xcaf_export_glb(doc, 0.5, 0.5).unwrap();
+    let defaults = kernel
+        .xcaf_export_glb_with_options(doc, 0.5, 0.5, "", "", "", false)
+        .unwrap();
+    assert_eq!(defaults, plain);
+    assert!(!has_uvs(&plain));
+    let chosen = kernel
+        .xcaf_export_glb_with_options(doc, 0.5, 0.5, "mm", "productAndInstance", "product", true)
+        .unwrap();
+    assert!(has_uvs(&chosen));
+    let unknown = kernel
+        .xcaf_export_glb_with_options(doc, 0.5, 0.5, "", "bogus", "", false)
+        .is_err();
+    assert!(unknown);
+    kernel.xcaf_close(doc).unwrap();
+}
+
+#[test]
 fn xcaf_step_roundtrip() {
     let Some(mut kernel) = try_kernel() else {
         return;

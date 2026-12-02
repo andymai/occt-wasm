@@ -6962,30 +6962,25 @@ std::string OcctKernel::xcafExportGLB(uint32_t docId, double linDeflection, doub
         if (it == xcafDocs_.end())
             throw std::runtime_error("xcafExportGLB: invalid document ID");
         xcafUpdateAll(it->second.staleAssemblies);
-        
-        // Tessellate all shapes in the document
-        Handle(XCAFDoc_ShapeTool) shapeTool =
-            XCAFDoc_DocumentTool::ShapeTool(it->second.doc->Main());
-        NCollection_Sequence<TDF_Label> labels;
-        shapeTool->GetFreeShapes(labels);
-        for (int i = 1; i <= labels.Length(); ++i) {
-            TopoDS_Shape shape;
-            if (shapeTool->GetShape(labels.Value(i), shape)) {
-                BRepMesh_IncrementalMesh mesh(shape, linDeflection, Standard_False, angDeflection,
-                                              Standard_True);
-            }
-        }
-        
-        NCollection_IndexedDataMap<TCollection_AsciiString, TCollection_AsciiString> fileInfo;
-        return writeToMemory(".glb", [&](const TCollection_AsciiString& url) {
-            Handle(RWGltf_CafWriter) writer = new RWGltf_CafWriter(url, Standard_True);
-            writer->SetTransformationFormat(RWGltf_WriterTrsfFormat_Compact);
-            if (!writer->Perform(it->second.doc, fileInfo, Message_ProgressRange())) {
-                throw std::runtime_error("xcafExportGLB: write failed");
-            }
-        });
+        return writeGlb(it->second.doc, linDeflection, angDeflection, GltfWriteOptions{},
+                        "xcafExportGLB");
     } catch (const Standard_Failure& e) {
         throw std::runtime_error(std::string("xcafExportGLB: ") + e.what());
+    }
+}
+
+std::string OcctKernel::xcafExportGLBWithOptions(uint32_t docId, double linDeflection, double angDeflection, const std::string& unit, const std::string& nodeNameFormat, const std::string& meshNameFormat, bool forceUVExport) {
+    try {
+        auto it = xcafDocs_.find(docId);
+        if (it == xcafDocs_.end())
+            throw std::runtime_error("xcafExportGLBWithOptions: invalid document ID");
+        xcafUpdateAll(it->second.staleAssemblies);
+        GltfWriteOptions options = gltfWriteOptions(unit, nodeNameFormat, meshNameFormat, forceUVExport,
+                                                    "xcafExportGLBWithOptions");
+        return writeGlb(it->second.doc, linDeflection, angDeflection, options,
+                        "xcafExportGLBWithOptions");
+    } catch (const Standard_Failure& e) {
+        throw std::runtime_error(std::string("xcafExportGLBWithOptions: ") + e.what());
     }
 }
 
