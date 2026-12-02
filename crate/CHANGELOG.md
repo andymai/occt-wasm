@@ -1,5 +1,12 @@
 # Changelog
 
+## [8.2.0](https://github.com/andymai/occt-wasm/compare/crate-v8.1.4...crate-v8.2.0) (2026-12-01)
+
+
+### Features
+
+* **facade:** add filletConcave to scoop a round channel along edges ([#568](https://github.com/andymai/occt-wasm/issues/568)) ([a669787](https://github.com/andymai/occt-wasm/commit/a6697877982eb0b9a04ff24e5c6b8d004f7c73f6))
+
 ## [8.1.4](https://github.com/andymai/occt-wasm/compare/crate-v8.1.3...crate-v8.1.4) (2026-12-01)
 
 
