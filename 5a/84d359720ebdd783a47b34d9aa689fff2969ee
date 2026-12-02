@@ -1,0 +1,23 @@
+CLAUDE.md
+  s_adfa5711487af8::t_3cc14bfe3bd301 48
+.github/workflows/build-wasi.yml
+  s_adfa5711487af8::t_3cc14bfe3bd301 51-52,54-62
+.github/workflows/build-wasm.yml
+  s_adfa5711487af8::t_3cc14bfe3bd301 31-32,34-42
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5a84d359720ebdd783a47b34d9aa689fff2969ee",
+  "prompts": {},
+  "sessions": {
+    "s_adfa5711487af8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0054ddd3-2b7f-4c27-ac9c-e3ad27edf891",
+        "model": "unknown"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
