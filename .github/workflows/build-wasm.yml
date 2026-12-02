@@ -7,6 +7,10 @@ on:
         description: Build in release mode (LTO + wasm-opt)
         type: boolean
         default: false
+      ref:
+        description: Git ref to build. Empty builds the ref that started the workflow.
+        type: string
+        default: ""
     outputs:
       artifact-name:
         description: Name of the uploaded dist artifact
@@ -21,7 +25,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           submodules: recursive
+
+      - name: Check the builder image's OCCT sources
+        run: scripts/check-builder-image.sh
 
       - name: Link pre-built OCCT libs
         run: |

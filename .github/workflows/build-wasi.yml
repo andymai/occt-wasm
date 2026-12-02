@@ -48,6 +48,9 @@ jobs:
         with:
           submodules: recursive
 
+      - name: Check the builder image's OCCT sources
+        run: scripts/check-builder-image.sh
+
       - name: Link pre-built OCCT libs from builder image
         run: |
           cp -r /workspace/occt/build occt/build
