@@ -760,7 +760,10 @@ fn xcaf_export_glb_with_options() {
         let rejected = kernel
             .xcaf_export_glb_with_options(doc, 0.5, 0.5, unit, node, mesh, false)
             .is_err();
-        assert!(rejected, "accepted unit {unit:?}, node {node:?}, mesh {mesh:?}");
+        assert!(
+            rejected,
+            "accepted unit {unit:?}, node {node:?}, mesh {mesh:?}"
+        );
     }
     kernel.xcaf_close(doc).unwrap();
 }
