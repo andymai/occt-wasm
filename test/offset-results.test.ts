@@ -59,6 +59,113 @@ describe("an offset that holds no shape is an error", () => {
     });
 });
 
+describe("an inward shell or offset that reaches past the middle of a solid is an error", () => {
+    const slab = () => kernel.makeBox(10, 20, 30);
+    const topOf = (solid: number) =>
+        kernel.getSubShapes(solid, "face").filter((f: number) => {
+            const bounds = kernel.getBoundingBox(f);
+            return Math.abs(bounds.zmin - 30) < 1e-6 && Math.abs(bounds.zmax - 30) < 1e-6;
+        });
+
+    // Walls 5 thick close the 10 wide cavity to nothing. Past that, OCCT gave the input back.
+    const opened = (hollow: (solid: number, faces: number[]) => unknown) => () => {
+        const solid = slab();
+        return hollow(solid, topOf(solid));
+    };
+    const shells: [string, (depth: number) => unknown][] = [
+        ["shell", (depth) => opened((solid, faces) => kernel.shell(solid, faces, depth, 1e-6))()],
+        [
+            "shellWithJoin",
+            (depth) => opened((solid, faces) => kernel.shell(solid, faces, depth, 1e-6, JoinType.Intersection))(),
+        ],
+        [
+            "shellWithHistory",
+            (depth) => opened((solid, faces) => kernel.shellWithHistory(solid, faces, depth, 1e-6, [], 1000))(),
+        ],
+        [
+            "shellWithHistoryAndJoin",
+            (depth) =>
+                opened((solid, faces) =>
+                    kernel.shellWithHistory(solid, faces, depth, 1e-6, [], 1000, JoinType.Intersection),
+                )(),
+        ],
+    ];
+
+    it.each(shells)("%s refuses walls as thick as half the width, or thicker", (_name, call) => {
+        for (const depth of [5, 6, 50]) {
+            expect(() => call(depth)).toThrow(/operation failed/);
+        }
+        expect(kernel.getVolume(kernel.offset(box(), 1, 1e-6))).toBeGreaterThan(9000);
+    });
+
+    it.each(shells)("%s still hollows a solid with walls that leave a cavity", (_name, call) => {
+        const result: any = call(4);
+        const id = typeof result === "number" ? result : result.result;
+
+        expect(kernel.isValid(id)).toBe(true);
+        expect(kernel.getVolume(id)).toBeCloseTo(6000 - 2 * 12 * 26, 4);
+    });
+
+    const offsets: [string, (distance: number, shape?: number) => unknown][] = [
+        ["offset", (distance, shape = slab()) => kernel.offset(shape, distance, 1e-6)],
+        [
+            "offsetWithJoin",
+            (distance, shape = slab()) => kernel.offset(shape, distance, 1e-6, JoinType.Intersection),
+        ],
+        [
+            "offsetWithHistory",
+            (distance, shape = slab()) => kernel.offsetWithHistory(shape, distance, 1e-6, [], 1000),
+        ],
+        [
+            "offsetWithHistoryAndJoin",
+            (distance, shape = slab()) =>
+                kernel.offsetWithHistory(shape, distance, 1e-6, [], 1000, JoinType.Intersection),
+        ],
+    ];
+
+    it.each(offsets)("%s refuses a distance of half the width, which has no volume", (_name, call) => {
+        expect(() => call(-5)).toThrow(/operation failed/);
+        expect(() => call(-6)).toThrow(/operation failed/);
+    });
+
+    it.each(offsets)("%s refuses a distance that leaves a cone with an invalid solid", (_name, call) => {
+        expect(() => call(-5, kernel.makeCone(5, 2, 10))).toThrow(/operation failed/);
+    });
+
+    it.each(offsets)("%s still offsets a solid inward by just under half the width", (_name, call) => {
+        const result: any = call(-4.99);
+        const id = typeof result === "number" ? result : result.result;
+
+        expect(kernel.isValid(id)).toBe(true);
+        expect(kernel.getVolume(id)).toBeCloseTo(0.02 * 10.02 * 20.02, 4);
+    });
+
+    it.each([
+        ["thicken", (shape: number) => kernel.thicken(shape, -5, 1e-6)],
+        ["thickenWithHistory", (shape: number) => kernel.thickenWithHistory(shape, -5, 1e-6, [], 1000)],
+    ])("%s refuses to thicken a solid inward past its middle: %s", (_name, call) => {
+        expect(() => call(slab())).toThrow(/operation failed/);
+    });
+});
+
+describe("a wire offset inward past the contour", () => {
+    it("is an empty compound, and a smaller offset still gives a wire", () => {
+        const point = (x: number, y: number) => ({ x, y, z: 0 });
+        const corners = [point(0, 0), point(10, 0), point(10, 20), point(0, 20)];
+        const wire = kernel.makeWire(
+            corners.map((at, i) => kernel.makeLineEdge(at, corners[(i + 1) % corners.length])),
+        );
+
+        const gone = kernel.offsetWire2D(wire, -6);
+        expect(kernel.getShapeType(gone)).toBe("compound");
+        expect(kernel.getSubShapes(gone, "edge")).toHaveLength(0);
+
+        const kept = kernel.offsetWire2D(wire, -4);
+        expect(kernel.getShapeType(kept)).toBe("wire");
+        expect(kernel.getSubShapes(kept, "edge")).toHaveLength(4);
+    });
+});
+
 describe("a compound around one shape offsets as that shape", () => {
     it.each([
         ["offset", (s: number) => kernel.offset(s, -2, 1e-6)],

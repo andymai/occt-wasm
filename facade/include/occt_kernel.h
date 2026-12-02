@@ -110,6 +110,11 @@ void unwrapEdgeCurves(const TopoDS_Shape& shape);
 TopoDS_Shape soleMember(const TopoDS_Shape& shape);
 // OCCT's offset builders can report success and hold no shape, or an empty one.
 const TopoDS_Shape& requireShape(const TopoDS_Shape& shape, const char* op);
+// An inward shell, offset or thicken of a solid that reaches past the middle of a thin part can
+// leave a solid that is not valid, one with no volume, or the input as it was. `depth` is how far
+// the walls move inward, so a call that moves them outward (not above 0) passes as it is.
+const TopoDS_Shape& requireInwardResult(const TopoDS_Shape& result, const TopoDS_Shape& input,
+                                        double depth, const char* op);
 
 // Cuts a round channel along each edge: the solid less everything within `radius` of the
 // edges, as a circle swept along them would cut it. Edges that meet in pairs are swept as one

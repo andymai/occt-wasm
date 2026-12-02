@@ -14,6 +14,7 @@
 #include <BRepBuilderAPI_ModifyShape.hxx>
 #include <BRepBuilderAPI_NurbsConvert.hxx>
 #include <BRepBuilderAPI_TransitionMode.hxx>
+#include <BRepCheck_Analyzer.hxx>
 #include <BRepGProp.hxx>
 #include <BRepGProp_Domain.hxx>
 #include <BRepGProp_Face.hxx>
@@ -537,6 +538,31 @@ const TopoDS_Shape& requireShape(const TopoDS_Shape& shape, const char* op) {
         throw std::runtime_error(std::string(op) + ": operation failed, with no result");
     }
     return shape;
+}
+
+const TopoDS_Shape& requireInwardResult(const TopoDS_Shape& result, const TopoDS_Shape& input,
+                                        double depth, const char* op) {
+    if (!(depth > 0.0) || input.IsNull() || input.ShapeType() != TopAbs_SOLID) {
+        return result;
+    }
+    const std::string failure = std::string(op) + ": operation failed, ";
+    if (!BRepCheck_Analyzer(result).IsValid()) {
+        throw std::runtime_error(failure + "the result is not a valid solid");
+    }
+    GProp_GProps before;
+    GProp_GProps after;
+    GProp_GProps area;
+    BRepGProp::VolumeProperties(input, before);
+    BRepGProp::VolumeProperties(result, after);
+    BRepGProp::SurfaceProperties(input, area);
+    if (!(after.Mass() > 0.0)) {
+        throw std::runtime_error(failure + "nothing is left of the solid");
+    }
+    // Inward by `depth`, the walls give up about depth times the area of the solid.
+    if (!(before.Mass() - after.Mass() > 1e-6 * depth * area.Mass())) {
+        throw std::runtime_error(failure + "the solid is too thin for this depth");
+    }
+    return result;
 }
 
 // --- Concave fillet ---

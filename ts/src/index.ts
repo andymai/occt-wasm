@@ -635,7 +635,8 @@ export class OcctKernel {
 
     /**
      * Hollow a solid by removing the listed faces and offsetting remaining
-     * faces inward by `thickness`.
+     * faces inward by `thickness`. Throws if the walls are as thick as half
+     * the solid or thicker, where no cavity is left.
      *
      * @param tolerance - OCCT precision for the thick-solid reconstruction.
      *     Use `1e-6` for precise shells (matches brepjs default); `1e-3` is a
@@ -659,7 +660,8 @@ export class OcctKernel {
     /**
      * Offset all faces of a solid by `distance`. A compound around one shape,
      * as a boolean result can be, offsets as that shape. Throws if the offset
-     * leaves no shape.
+     * leaves no shape, or if an inward offset leaves a solid with no volume or
+     * one that is not valid.
      *
      * @param tolerance - OCCT precision for the offset reconstruction. Use
      *     `1e-6` for precise offsets (matches brepjs default); `1e-3` is a
@@ -2490,7 +2492,10 @@ export class OcctKernel {
         return wrap("filletVariable", () => handle(this.#raw.filletVariable(solid, edge, startRadius, endRadius)));
     }
 
-    /** Offset a 2D wire. */
+    /**
+     * Offset a 2D wire. An inward offset that is larger than the contour can
+     * hold gives an empty compound, with no wire in it.
+     */
     offsetWire2D(wire: ShapeHandle, offset: number, joinType: JoinType = JoinType.Arc): ShapeHandle {
         return wrap("offsetWire2D", () => handle(this.#raw.offsetWire2D(wire, offset, RAW_JOIN_CODE[joinType])));
     }
