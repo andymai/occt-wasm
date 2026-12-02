@@ -1,5 +1,13 @@
 # Changelog
 
+## [8.2.1](https://github.com/andymai/occt-wasm/compare/crate-v8.2.0...crate-v8.2.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* **facade:** refuse an inward shell, offset or thicken that leaves no solid ([#574](https://github.com/andymai/occt-wasm/issues/574)) ([b4284be](https://github.com/andymai/occt-wasm/commit/b4284becd523f365d903b3fa3a367a2d848dbc1b))
+* ship the RapidJSON license text in both packages ([#573](https://github.com/andymai/occt-wasm/issues/573)) ([6dec836](https://github.com/andymai/occt-wasm/commit/6dec836eb65639738f3b057c2501685c3ce936b2))
+
 ## [8.2.0](https://github.com/andymai/occt-wasm/compare/crate-v8.1.4...crate-v8.2.0) (2026-12-01)
 
 
