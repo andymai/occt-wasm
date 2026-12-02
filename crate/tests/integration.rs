@@ -422,6 +422,15 @@ fn brep_binary_roundtrip() {
 }
 
 #[test]
+fn an_error_without_text_from_occt_still_says_what_failed() {
+    let Some(mut kernel) = try_kernel() else {
+        return;
+    };
+    let error = kernel.make_box(0.0, 1.0, 1.0).unwrap_err();
+    assert!(error.to_string().contains("operation failed"), "{error}");
+}
+
+#[test]
 fn stl_binary_roundtrip() {
     let Some(mut kernel) = try_kernel() else {
         return;

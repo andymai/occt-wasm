@@ -543,6 +543,10 @@ const TopoDS_Shape& requireShape(const TopoDS_Shape& shape, const char* op) {
     return shape;
 }
 
+std::string failureMessage(const char* op, const char* what) {
+    return std::string(op) + ": " + (what != nullptr && *what != '\0' ? what : "operation failed");
+}
+
 const TopoDS_Shape& requireInwardResult(const TopoDS_Shape& result, const TopoDS_Shape& input,
                                         double depth, const char* op) {
     if (!(depth > 0.0) || input.IsNull() || input.ShapeType() != TopAbs_SOLID) {
