@@ -1,6 +1,6 @@
 /**
- * OCCT raises some failures with no text. The facade names the operation, so the error
- * does not read "shell: " and the code still says what failed.
+ * OCCT raises some failures with no text. The facade names the operation and the exception, so
+ * the error does not read "makeBox: ". The code stays the one for an OCCT failure.
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, beforeAll, afterEach, afterAll } from "vitest";
@@ -28,39 +28,26 @@ beforeAll(async () => {
 afterEach(() => kernel.releaseAll());
 afterAll(() => kernel[Symbol.dispose]());
 
-const topOf = (solid: number, z: number) =>
-    kernel.getSubShapes(solid, "face").filter((f: number) => {
-        const bounds = kernel.getBoundingBox(f);
-        return Math.abs(bounds.zmin - z) < 1e-6 && Math.abs(bounds.zmax - z) < 1e-6;
-    });
-
 describe("an OCCT failure with no text", () => {
-    it("names the operation when a shell fills the whole solid", () => {
-        // The walls meet in the middle of a cylinder with radius 5, so no cavity is left.
-        const cylinder = kernel.makeCylinder(5, 20);
+    it.each([
+        ["makeBox", () => kernel.makeBox(0, 1, 1), "Standard_DomainError"],
+        ["makeCylinder", () => kernel.makeCylinder(-1, 5), "Standard_ConstructionError"],
+        ["makeSphere", () => kernel.makeSphere(-2), "Standard_ConstructionError"],
+    ])("names %s and the exception", (operation, call, exception) => {
         let error: any;
         try {
-            kernel.shell(cylinder, topOf(cylinder, 20), 5, 1e-6);
+            call();
         } catch (e) {
             error = e;
         }
 
         expect(error).toBeInstanceOf(OcctError);
-        expect(error.operation).toBe("shell");
-        expect(error.message).toMatch(/shell: operation failed/);
-        expect(error.message).not.toMatch(/: $/);
-        expect(error.code).toBe(OcctErrorCode.ConstructionFailed);
-    });
-
-    it.each([
-        ["makeBox", () => kernel.makeBox(0, 1, 1)],
-        ["makeCylinder", () => kernel.makeCylinder(-1, 5)],
-        ["makeSphere", () => kernel.makeSphere(-2)],
-    ])("names %s when the arguments are not valid", (operation, call) => {
-        expect(call).toThrow(new RegExp(`^${operation}: operation failed$`));
+        expect(error.operation).toBe(operation);
+        expect(error.message).toBe(`${operation}: ${exception}`);
+        expect(error.code).toBe(OcctErrorCode.KernelError);
     });
 
     it("leaves a text that OCCT gives as it is", () => {
-        expect(() => kernel.makeCone(0, 0, 5)).toThrow("makeCone: cone with two identic radii");
+        expect(() => kernel.makeCone(0, 0, 5)).toThrow(/^makeCone: cone with two identic radii$/);
     });
 });

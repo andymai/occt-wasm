@@ -427,7 +427,13 @@ fn an_error_without_text_from_occt_still_says_what_failed() {
         return;
     };
     let error = kernel.make_box(0.0, 1.0, 1.0).unwrap_err();
-    assert!(error.to_string().contains("operation failed"), "{error}");
+    let OcctError::Operation { message, .. } = &error else {
+        panic!("expected an operation error, got {error}");
+    };
+    assert!(
+        message.contains("makeBox: Standard_DomainError"),
+        "{message}"
+    );
 }
 
 #[test]
