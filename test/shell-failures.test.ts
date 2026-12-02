@@ -1,6 +1,6 @@
 /**
  * A shell that OCCT cannot build is an error that says why, or a shell built another way. An
- * inward shell as thick as the solid says the solid is too thin. An outward shell around a
+ * inward shell deeper than the solid allows says the depth is too large. An outward shell around a
  * concave edge, which OCCT returns as the input with a result that is not valid, is the offset
  * of the solid less the solid, cut at the plane of each open face.
  */
@@ -83,10 +83,10 @@ const outwardShellVolume = (t: number, join: "arc" | "intersection") => {
     return t * (area + perimeter * t + 4 * t * t) + L_HEIGHT * (perimeter * t + 4 * t * t);
 };
 
-describe("an inward shell as thick as the solid", () => {
+describe("an inward shell deeper than the solid allows", () => {
     // The walls of a cylinder with radius 5 meet in the middle at thickness 5.
     const cylinder = () => kernel.makeCylinder(5, 20);
-    const failure = /operation failed, the solid is too thin for this depth/;
+    const failure = /operation failed, the depth is too large for this solid/;
 
     it.each([
         ["shell", () => kernel.shell(cylinder(), flatFacesAt(cylinder(), 20), 5, TOLERANCE)],
@@ -101,7 +101,7 @@ describe("an inward shell as thick as the solid", () => {
                 return kernel.shellWithHistory(solid, flatFacesAt(solid, 20), 5, TOLERANCE, [], 1000);
             },
         ],
-    ])("%s says the solid is too thin", (operation, call) => {
+    ])("%s says the depth is too large", (operation, call) => {
         let error: any;
         try {
             call();
@@ -185,7 +185,28 @@ describe("an outward shell around a concave edge", () => {
             kernel.fuse(kernel.makeBox(30, 10, 10), kernel.makeBox(10, 30, 5)),
             "solid",
         )[0];
-        expect(() => kernel.shell(solid, flatFacesAt(solid, 5), -1, TOLERANCE)).toThrow(/shell: operation failed/);
+        expect(() => kernel.shell(solid, flatFacesAt(solid, 5), -1, TOLERANCE)).toThrow(/^shell: (operation failed|Standard_\w+)/);
+    });
+
+    it("is not built when another face lies on the plane of the open face", () => {
+        // Splitting the top in two leaves a face on the plane of the open face. Cutting away all
+        // that lies past the plane would take the cap of the other arm with it.
+        const split = kernel.split(lPrism(), [kernel.makeLineEdge(point(10, 0, L_HEIGHT), point(10, 10, L_HEIGHT))]);
+        const solid = kernel.getSubShapes(split, "solid")[0];
+        const open = flatFacesAt(solid, L_HEIGHT).filter((f: number) => kernel.getBoundingBox(f).xmax <= 10 + 1e-6);
+        expect(open).toHaveLength(1);
+
+        let shell: number | undefined;
+        try {
+            shell = kernel.shell(solid, open, -1, TOLERANCE);
+        } catch (e: any) {
+            expect(e.message).toMatch(/^shell: (operation failed|Standard_\w+)/);
+        }
+        if (shell !== undefined) {
+            // OCCT built it. The arm that stays closed keeps its cap.
+            const cap = kernel.common(shell, kernel.makeBoxFromCorners(point(10, -2, L_HEIGHT), point(32, 10, L_HEIGHT + 2)));
+            expect(kernel.getVolume(cap)).toBeGreaterThan(100);
+        }
     });
 
     it("is an error for the history variant, which has no history to give", () => {

@@ -126,14 +126,14 @@ const TopoDS_Shape& requireInwardResult(const TopoDS_Shape& result, const TopoDS
                                         double depth, const char* op);
 // Builds the shell of `solid` less `openFaces` into `maker`, `thickness` inward (outward when
 // negative), or throws an error that names `op`. An inward shell that fails where the same shell
-// at a hundredth of the depth does not says that the solid is too thin for the depth.
+// at a hundredth of the depth builds says that the depth is too large for the solid.
 void buildThickSolid(BRepOffsetAPI_MakeThickSolid& maker, const TopoDS_Shape& solid,
                      const NCollection_List<TopoDS_Shape>& openFaces, double thickness,
                      double tolerance, GeomAbs_JoinType join, const char* op);
 // The shell of `solid` less `openFaces`, as `buildThickSolid` builds it. OCCT cannot build an
 // outward shell around a concave edge, so there the shell is cut from the offset of the solid
-// when every open face is flat and no part of the solid reaches past its plane. Throws for a
-// result that is not valid.
+// when every open face is a flat face of the solid, no part of the solid reaches past its plane,
+// and no other face lies on it. Throws for a result that is not valid.
 TopoDS_Shape thickSolid(const TopoDS_Shape& solid, const NCollection_List<TopoDS_Shape>& openFaces,
                         double thickness, double tolerance, GeomAbs_JoinType join, const char* op);
 

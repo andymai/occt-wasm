@@ -608,85 +608,128 @@ double volumeOf(const TopoDS_Shape& shape) {
     return std::abs(props.Mass());
 }
 
+using ShapeSet = NCollection_IndexedMap<TopoDS_Shape, TopTools_ShapeMapHasher>;
+
+// The region past the plane of an open face, as a prism on that plane, when the solid does not
+// reach into it and no part of the solid but the open faces touches the plane. A null shape
+// otherwise.
+TopoDS_Shape regionPastOpenFace(const TopoDS_Shape& solid, const ShapeSet& solidFaces,
+                                const ShapeSet& solidVertices, const ShapeSet& openVertices,
+                                const TopoDS_Shape& open, const gp_Pnt& middle, double reach,
+                                double size, double tolerance) {
+    if (open.IsNull() || open.ShapeType() != TopAbs_FACE || !solidFaces.Contains(open)) {
+        return TopoDS_Shape();
+    }
+    const BRepAdaptor_Surface surface(TopoDS::Face(open));
+    if (surface.GetType() != GeomAbs_Plane) {
+        return TopoDS_Shape();
+    }
+    const gp_Pln plane = surface.Plane();
+    // A vertex of another face on the plane means that face lies on it, or touches it. The cut
+    // would then take away that face's wall, and leave a shell with a missing cap.
+    for (const TopoDS_Shape& vertex : solidVertices) {
+        if (!openVertices.Contains(vertex) &&
+            plane.Distance(BRep_Tool::Pnt(TopoDS::Vertex(vertex))) <= tolerance) {
+            return TopoDS_Shape();
+        }
+    }
+    const gp_Dir normal = plane.Axis().Direction();
+    const gp_Vec toMiddle(plane.Location(), middle);
+    const gp_Pnt center = middle.Translated(gp_Vec(normal) * -toMiddle.Dot(gp_Vec(normal)));
+    const TopoDS_Face base =
+        BRepBuilderAPI_MakeFace(gp_Pln(center, normal), -reach, reach, -reach, reach).Face();
+    // The open face has the solid behind it. The side the solid does not reach is the one to cut
+    // away.
+    for (const double sense : {1.0, -1.0}) {
+        BRepPrimAPI_MakePrism prism(base, gp_Vec(normal) * (sense * reach));
+        prism.Build();
+        if (!prism.IsDone()) {
+            return TopoDS_Shape();
+        }
+        BRepAlgoAPI_Common reaches(solid, prism.Shape());
+        if (!reaches.IsDone() || reaches.HasErrors()) {
+            return TopoDS_Shape();
+        }
+        if (reaches.Shape().IsNull() || !(volumeOf(reaches.Shape()) > 1e-9 * size)) {
+            return prism.Shape();
+        }
+    }
+    return TopoDS_Shape();
+}
+
 // Where the walls of a shell grow outward, OCCT's thick-solid builder gives up at a concave edge:
-// it reports success with the solid as it was, or one that is not valid. The shell is also the
-// offset of the solid, less the solid, less all that lies past the plane of each open face. That
-// holds when every open face is flat and no part of the solid reaches past its plane. Returns a
-// null shape when it does not.
+// it throws, or gives back the solid as it was with a result that is not valid. The shell is also
+// the offset of the solid, less the solid, less all that lies past the plane of each open face.
+// That holds when every open face is a flat face of the solid, no part of the solid reaches past
+// its plane, and no other face lies on it. Returns a null shape when it does not hold, and when
+// OCCT fails to build the offset or a cut.
 TopoDS_Shape outwardShellByCut(const TopoDS_Shape& solid,
                                const NCollection_List<TopoDS_Shape>& openFaces, double distance,
                                double tolerance, GeomAbs_JoinType join) {
-    if (openFaces.IsEmpty()) {
-        return TopoDS_Shape();
-    }
-    Bnd_Box bounds;
-    BRepBndLib::Add(solid, bounds);
-    if (bounds.IsVoid()) {
-        return TopoDS_Shape();
-    }
-    const gp_Pnt lower = bounds.CornerMin();
-    const gp_Pnt upper = bounds.CornerMax();
-    const gp_Pnt middle((lower.X() + upper.X()) / 2, (lower.Y() + upper.Y()) / 2,
-                        (lower.Z() + upper.Z()) / 2);
-    const double reach = lower.Distance(upper) + distance + 1.0;
-    const double size = volumeOf(solid);
-
-    BRepOffsetAPI_MakeOffsetShape offset;
-    offset.PerformByJoin(solid, distance, tolerance, BRepOffset_Skin, Standard_False,
-                         Standard_False, join);
-    offset.Build();
-    if (!offset.IsDone() || offset.Shape().IsNull()) {
-        return TopoDS_Shape();
-    }
-    BRepAlgoAPI_Cut skin(offset.Shape(), solid);
-    if (!skin.IsDone() || skin.HasErrors()) {
-        return TopoDS_Shape();
-    }
-    TopoDS_Shape shell = skin.Shape();
-
-    for (const TopoDS_Shape& open : openFaces) {
-        const BRepAdaptor_Surface surface(TopoDS::Face(open));
-        if (surface.GetType() != GeomAbs_Plane) {
+    try {
+        if (openFaces.IsEmpty()) {
             return TopoDS_Shape();
         }
-        const gp_Pln plane = surface.Plane();
-        const gp_Dir normal = plane.Axis().Direction();
-        const gp_Vec toMiddle(plane.Location(), middle);
-        const gp_Pnt center = middle.Translated(gp_Vec(normal) * -toMiddle.Dot(gp_Vec(normal)));
-        const TopoDS_Face base =
-            BRepBuilderAPI_MakeFace(gp_Pln(center, normal), -reach, reach, -reach, reach).Face();
-        // The open face has the solid behind it. The side the solid does not reach is the one to
-        // cut away, and it shares only the face with the solid.
-        TopoDS_Shape beyond;
-        for (const double sense : {1.0, -1.0}) {
-            BRepPrimAPI_MakePrism prism(base, gp_Vec(normal) * (sense * reach));
-            prism.Build();
-            if (!prism.IsDone()) {
+        Bnd_Box bounds;
+        BRepBndLib::Add(solid, bounds);
+        if (bounds.IsVoid()) {
+            return TopoDS_Shape();
+        }
+        const gp_Pnt lower = bounds.CornerMin();
+        const gp_Pnt upper = bounds.CornerMax();
+        const gp_Pnt middle((lower.X() + upper.X()) / 2, (lower.Y() + upper.Y()) / 2,
+                            (lower.Z() + upper.Z()) / 2);
+        const double reach = lower.Distance(upper) + distance + 1.0;
+        const double size = volumeOf(solid);
+
+        ShapeSet solidFaces;
+        ShapeSet solidVertices;
+        TopExp::MapShapes(solid, TopAbs_FACE, solidFaces);
+        TopExp::MapShapes(solid, TopAbs_VERTEX, solidVertices);
+        ShapeSet openVertices;
+        for (const TopoDS_Shape& open : openFaces) {
+            if (!open.IsNull()) {
+                TopExp::MapShapes(open, TopAbs_VERTEX, openVertices);
+            }
+        }
+        std::vector<TopoDS_Shape> regions;
+        for (const TopoDS_Shape& open : openFaces) {
+            const TopoDS_Shape region =
+                regionPastOpenFace(solid, solidFaces, solidVertices, openVertices, open, middle,
+                                   reach, size, tolerance);
+            if (region.IsNull()) {
                 return TopoDS_Shape();
             }
-            BRepAlgoAPI_Common reaches(solid, prism.Shape());
-            if (!reaches.IsDone() || reaches.HasErrors()) {
+            regions.push_back(region);
+        }
+
+        BRepOffsetAPI_MakeOffsetShape offset;
+        offset.PerformByJoin(solid, distance, tolerance, BRepOffset_Skin, Standard_False,
+                             Standard_False, join);
+        offset.Build();
+        if (!offset.IsDone() || offset.Shape().IsNull()) {
+            return TopoDS_Shape();
+        }
+        BRepAlgoAPI_Cut skin(offset.Shape(), solid);
+        if (!skin.IsDone() || skin.HasErrors()) {
+            return TopoDS_Shape();
+        }
+        TopoDS_Shape shell = skin.Shape();
+        for (const TopoDS_Shape& region : regions) {
+            BRepAlgoAPI_Cut trimmed(shell, region);
+            if (!trimmed.IsDone() || trimmed.HasErrors()) {
                 return TopoDS_Shape();
             }
-            if (reaches.Shape().IsNull() || !(volumeOf(reaches.Shape()) > 1e-9 * size)) {
-                beyond = prism.Shape();
-                break;
-            }
+            shell = trimmed.Shape();
         }
-        if (beyond.IsNull()) {
+        shell = soleMember(shell);
+        if (shell.IsNull() || !BRepCheck_Analyzer(shell).IsValid() || !(volumeOf(shell) > 0.0)) {
             return TopoDS_Shape();
         }
-        BRepAlgoAPI_Cut trimmed(shell, beyond);
-        if (!trimmed.IsDone() || trimmed.HasErrors()) {
-            return TopoDS_Shape();
-        }
-        shell = trimmed.Shape();
-    }
-    shell = soleMember(shell);
-    if (shell.IsNull() || !BRepCheck_Analyzer(shell).IsValid() || !(volumeOf(shell) > 0.0)) {
+        return shell;
+    } catch (const Standard_Failure&) {
         return TopoDS_Shape();
     }
-    return shell;
 }
 
 } // namespace
@@ -705,11 +748,11 @@ void buildThickSolid(BRepOffsetAPI_MakeThickSolid& maker, const TopoDS_Shape& so
     } catch (const Standard_Failure& e) {
         cause = failureMessage(op, e);
     }
-    // A solid that shells at a hundredth of the depth does not shell at the full depth because
-    // the walls would meet.
+    // A shell that builds at a hundredth of the depth fails at the full depth for a feature the
+    // walls do not fit in: a wall thinner than the depth, or a convex curve tighter than it.
     if (thickness > 0.0 && shellsAt(solid, openFaces, thickness * 0.01, tolerance, join)) {
         throw std::runtime_error(std::string(op) +
-                                 ": operation failed, the solid is too thin for this depth");
+                                 ": operation failed, the depth is too large for this solid");
     }
     throw std::runtime_error(cause.empty() ? std::string(op) + ": operation failed" : cause);
 }
@@ -730,19 +773,19 @@ TopoDS_Shape thickSolid(const TopoDS_Shape& solid, const NCollection_List<TopoDS
         }
         return cut;
     }
-    TopoDS_Shape result = requireShape(maker.Shape(), op);
-    if (outward) {
-        const double size = volumeOf(solid);
-        const bool unchanged = std::abs(volumeOf(result) - size) <= 1e-9 * size;
-        if (unchanged || !BRepCheck_Analyzer(result).IsValid()) {
-            const TopoDS_Shape cut =
-                outwardShellByCut(solid, openFaces, -thickness, tolerance, join);
-            if (!cut.IsNull()) {
-                return cut;
-            }
-        }
+    const TopoDS_Shape& result = requireShape(maker.Shape(), op);
+    if (!outward) {
+        return requireInwardResult(result, solid, thickness, op);
     }
-    return requireInwardResult(result, solid, thickness, op);
+    if (BRepCheck_Analyzer(result).IsValid()) {
+        return result;
+    }
+    const TopoDS_Shape cut = outwardShellByCut(solid, openFaces, -thickness, tolerance, join);
+    if (cut.IsNull()) {
+        throw std::runtime_error(std::string(op) +
+                                 ": operation failed, the result is not a valid solid");
+    }
+    return cut;
 }
 
 // --- Concave fillet ---

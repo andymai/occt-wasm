@@ -637,15 +637,17 @@ export class OcctKernel {
     /**
      * Hollow a solid by removing the listed faces and offsetting remaining
      * faces inward by `thickness`. A negative `thickness` grows the walls
-     * outward. Throws if nothing is left of the solid, if the solid is too
-     * thin for the depth, if the result is the input as it was, or if the
-     * result is not a valid solid while the input is valid.
+     * outward. Throws if nothing is left of the solid, if the depth is too
+     * large for the solid (the walls are thinner than the depth, or a convex
+     * curve is tighter than it), if the result is the input as it was, or if
+     * the result is not a valid solid while the input is valid.
      *
      * OCCT cannot grow the walls outward around a concave edge. There the
      * shell is the offset of the solid, less the solid, less all that lies past
-     * the plane of each open face. That needs open faces that are flat and a
-     * solid that does not reach past their planes. {@link OcctKernel.shellWithHistory}
-     * has no such fallback and throws.
+     * the plane of each open face. That needs open faces that are flat faces of
+     * the solid, a solid that does not reach past their planes, and no other
+     * face on those planes. {@link OcctKernel.shellWithHistory} has no such
+     * fallback and throws.
      *
      * @param tolerance - OCCT precision for the thick-solid reconstruction.
      *     Use `1e-6` for precise shells (matches brepjs default); `1e-3` is a
@@ -670,8 +672,8 @@ export class OcctKernel {
      * Offset all faces of a solid by `distance`. A compound around one shape,
      * as a boolean result can be, offsets as that shape. Throws if the offset
      * leaves no shape. An inward offset also throws if nothing is left of the
-     * solid, if the result is the input as it was, or if the result is not a
-     * valid solid while the input is valid.
+     * solid or if the result is the input as it was. Any offset throws if the
+     * result is not a valid solid while the input is valid.
      *
      * @param tolerance - OCCT precision for the offset reconstruction. Use
      *     `1e-6` for precise offsets (matches brepjs default); `1e-3` is a
@@ -2466,8 +2468,9 @@ export class OcctKernel {
     /**
      * Thicken a face/shell into a solid, or grow a solid uniformly (a negative
      * thickness shrinks it). A compound around one shape thickens as that
-     * shape. Throws if the result holds no shape. A negative thickness on a
-     * solid throws under the same conditions as an inward {@link OcctKernel.offset}.
+     * shape. Throws if the result holds no shape. On a solid, it throws under
+     * the same conditions as {@link OcctKernel.offset}, with a negative
+     * thickness as the inward offset.
      *
      * @param tolerance - OCCT precision for the offset reconstruction. Use
      *     `1e-6` for precise thickening (matches brepjs default); `1e-3` is a
