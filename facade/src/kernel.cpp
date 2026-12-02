@@ -555,11 +555,13 @@ const TopoDS_Shape& requireInwardResult(const TopoDS_Shape& result, const TopoDS
     const std::string failure = std::string(op) + ": operation failed, ";
     GProp_GProps after;
     volumeProperties(result, after);
-    if (!(after.Mass() > 0.0)) {
+    // The caller turns a result that is inside out the right way round afterwards.
+    const double left = std::abs(after.Mass());
+    if (!(left > 0.0)) {
         throw std::runtime_error(failure + "nothing is left of the solid");
     }
     // A result that is the input as it was holds the same volume, to the last digits.
-    if (!(before.Mass() - after.Mass() > 1e-9 * before.Mass())) {
+    if (!(before.Mass() - left > 1e-9 * before.Mass())) {
         throw std::runtime_error(failure + "the solid is too thin for this depth");
     }
     if (!BRepCheck_Analyzer(result).IsValid() && BRepCheck_Analyzer(input).IsValid()) {
