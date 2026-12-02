@@ -48,7 +48,11 @@ function glbJson(bytes: Uint8Array): any {
     return JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + view.getUint32(12, true))));
 }
 
-/** The largest vertex coordinate in a GLB, node translations applied. */
+/**
+ * The largest local vertex coordinate plus the largest node translation. It
+ * is not the true bounding extent, but it scales with the output unit, which
+ * is all these tests compare.
+ */
 function glbReach(bytes: Uint8Array): number {
     const json = glbJson(bytes);
     const reach = json.accessors.filter((a: any) => a.max?.length === 3).flatMap((a: any) => a.max);
