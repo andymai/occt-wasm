@@ -60,6 +60,7 @@ describe("an offset that holds no shape is an error", () => {
 });
 
 describe("an inward shell or offset that reaches past the middle of a solid is an error", () => {
+    const failsInward = /operation failed, (nothing is left of the solid|the solid is too thin for this depth|the result is not a valid solid)/;
     const slab = () => kernel.makeBox(10, 20, 30);
     const topOf = (solid: number) =>
         kernel.getSubShapes(solid, "face").filter((f: number) => {
@@ -93,7 +94,7 @@ describe("an inward shell or offset that reaches past the middle of a solid is a
 
     it.each(shells)("%s refuses walls as thick as half the width, or thicker", (_name, call) => {
         for (const depth of [5, 6, 50]) {
-            expect(() => call(depth)).toThrow(/operation failed/);
+            expect(() => call(depth)).toThrow(failsInward);
         }
         expect(kernel.getVolume(kernel.offset(box(), 1, 1e-6))).toBeGreaterThan(9000);
     });
@@ -124,7 +125,7 @@ describe("an inward shell or offset that reaches past the middle of a solid is a
     ];
 
     it.each(offsets)("%s refuses a distance of half the width, which has no volume", (_name, call) => {
-        expect(() => call(-5)).toThrow(/operation failed/);
+        expect(() => call(-5)).toThrow(failsInward);
         expect(() => call(-6)).toThrow(/operation failed/);
     });
 
@@ -190,7 +191,7 @@ describe("an inward shell or offset that reaches past the middle of a solid is a
         ["thicken", (shape: number) => kernel.thicken(shape, -5, 1e-6)],
         ["thickenWithHistory", (shape: number) => kernel.thickenWithHistory(shape, -5, 1e-6, [], 1000)],
     ])("%s refuses to thicken a solid inward past its middle: %s", (_name, call) => {
-        expect(() => call(slab())).toThrow(/operation failed/);
+        expect(() => call(slab())).toThrow(failsInward);
     });
 });
 
