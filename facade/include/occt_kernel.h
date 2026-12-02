@@ -29,6 +29,7 @@
 
 class BRepOffsetAPI_ThruSections;
 class Bnd_Box;
+class Standard_Failure;
 class BRepTools_History;
 class GProp_GProps;
 class XCAFDoc_ShapeTool;
@@ -112,6 +113,9 @@ void unwrapEdgeCurves(const TopoDS_Shape& shape);
 TopoDS_Shape soleMember(const TopoDS_Shape& shape);
 // OCCT's offset builders can report success and hold no shape, or an empty one.
 const TopoDS_Shape& requireShape(const TopoDS_Shape& shape, const char* op);
+// The text of an error that names its operation. OCCT raises some failures with no text, and
+// an error that reads "shell: " says nothing, so the text is then the name of the exception.
+std::string failureMessage(const char* op, const Standard_Failure& failure);
 // An inward shell, offset or thicken of a solid that reaches past the middle of a thin part can
 // leave a solid with no volume, the input as it was, or a solid that is not valid. `depth` is how
 // far the walls move inward, so a call that moves them outward (not above 0) passes as it is.

@@ -1520,7 +1520,7 @@ uint32_t OcctKernel::makeBox(double dx, double dy, double dz) {
         }
         return store(maker.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("makeBox: ") + e.what());
+        throw std::runtime_error(failureMessage("makeBox", e));
     }
 }
 
@@ -1533,7 +1533,7 @@ uint32_t OcctKernel::makeBoxFromCorners(double x1, double y1, double z1, double 
         }
         return store(maker.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("makeBoxFromCorners: ") + e.what());
+        throw std::runtime_error(failureMessage("makeBoxFromCorners", e));
     }
 }
 
@@ -1546,7 +1546,7 @@ uint32_t OcctKernel::makeCylinder(double radius, double height) {
         }
         return store(maker.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("makeCylinder: ") + e.what());
+        throw std::runtime_error(failureMessage("makeCylinder", e));
     }
 }
 
@@ -1559,7 +1559,7 @@ uint32_t OcctKernel::makeSphere(double radius) {
         }
         return store(maker.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("makeSphere: ") + e.what());
+        throw std::runtime_error(failureMessage("makeSphere", e));
     }
 }
 
@@ -1572,7 +1572,7 @@ uint32_t OcctKernel::makeCone(double r1, double r2, double height) {
         }
         return store(maker.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("makeCone: ") + e.what());
+        throw std::runtime_error(failureMessage("makeCone", e));
     }
 }
 
@@ -1585,7 +1585,7 @@ uint32_t OcctKernel::makeTorus(double majorRadius, double minorRadius) {
         }
         return store(maker.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("makeTorus: ") + e.what());
+        throw std::runtime_error(failureMessage("makeTorus", e));
     }
 }
 
@@ -1607,7 +1607,7 @@ uint32_t OcctKernel::makeEllipsoid(double rx, double ry, double rz) {
         }
         return store(xform.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("makeEllipsoid: ") + e.what());
+        throw std::runtime_error(failureMessage("makeEllipsoid", e));
     }
 }
 
@@ -1624,7 +1624,7 @@ uint32_t OcctKernel::halfSpace(double ox, double oy, double oz, double nx, doubl
         }
         return store(maker.Solid());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("halfSpace: ") + e.what());
+        throw std::runtime_error(failureMessage("halfSpace", e));
     }
 }
 
@@ -1645,7 +1645,7 @@ uint32_t OcctKernel::makeRectangle(double width, double height) {
         }
         return store(faceMaker.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("makeRectangle: ") + e.what());
+        throw std::runtime_error(failureMessage("makeRectangle", e));
     }
 }
 
@@ -1661,7 +1661,7 @@ uint32_t OcctKernel::fuse(uint32_t a, uint32_t b) {
         }
         return store(op.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("fuse: ") + e.what());
+        throw std::runtime_error(failureMessage("fuse", e));
     }
 }
 
@@ -1674,7 +1674,7 @@ uint32_t OcctKernel::cut(uint32_t a, uint32_t b) {
         }
         return store(op.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("cut: ") + e.what());
+        throw std::runtime_error(failureMessage("cut", e));
     }
 }
 
@@ -1687,7 +1687,7 @@ uint32_t OcctKernel::common(uint32_t a, uint32_t b) {
         }
         return store(op.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("common: ") + e.what());
+        throw std::runtime_error(failureMessage("common", e));
     }
 }
 
@@ -1700,7 +1700,7 @@ uint32_t OcctKernel::section(uint32_t a, uint32_t b) {
         }
         return store(op.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("section: ") + e.what());
+        throw std::runtime_error(failureMessage("section", e));
     }
 }
 
@@ -1716,7 +1716,7 @@ uint32_t OcctKernel::sectionPlane(uint32_t shapeId, double ox, double oy, double
         }
         return store(op.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("sectionPlane: ") + e.what());
+        throw std::runtime_error(failureMessage("sectionPlane", e));
     }
 }
 
@@ -1724,7 +1724,7 @@ uint32_t OcctKernel::intersect(uint32_t a, uint32_t b) {
     try {
         return common(a, b);
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("intersect: ") + e.what());
+        throw std::runtime_error(failureMessage("intersect", e));
     }
 }
 
@@ -1753,7 +1753,7 @@ uint32_t OcctKernel::fuseAll(std::vector<uint32_t> shapeIds) {
         }
         return store(fuser.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("fuseAll: ") + e.what());
+        throw std::runtime_error(failureMessage("fuseAll", e));
     }
 }
 
@@ -1788,7 +1788,7 @@ uint32_t OcctKernel::intersectionCells(std::vector<uint32_t> shapeIds) {
         builder.RemoveInternalBoundaries();
         return store(builder.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("intersectionCells: ") + e.what());
+        throw std::runtime_error(failureMessage("intersectionCells", e));
     }
 }
 
@@ -1814,7 +1814,7 @@ uint32_t OcctKernel::cutAll(uint32_t shapeId, std::vector<uint32_t> toolIds) {
         }
         return store(cutter.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("cutAll: ") + e.what());
+        throw std::runtime_error(failureMessage("cutAll", e));
     }
 }
 
@@ -1879,7 +1879,7 @@ EvolutionData OcctKernel::booleanOp(int opCode, std::vector<uint32_t> argIds, st
         }
         return evo;
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("booleanOp: ") + e.what());
+        throw std::runtime_error(failureMessage("booleanOp", e));
     }
 }
 
@@ -1904,7 +1904,7 @@ uint32_t OcctKernel::booleanPipeline(uint32_t baseId, std::vector<int> opCodes, 
         }
         return store(current);
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("booleanPipeline: ") + e.what());
+        throw std::runtime_error(failureMessage("booleanPipeline", e));
     }
 }
 
@@ -1925,7 +1925,7 @@ uint32_t OcctKernel::split(uint32_t shapeId, std::vector<uint32_t> toolIds) {
         }
         return store(splitter.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("split: ") + e.what());
+        throw std::runtime_error(failureMessage("split", e));
     }
 }
 
@@ -1940,7 +1940,7 @@ uint32_t OcctKernel::extrude(uint32_t shapeId, double dx, double dy, double dz) 
         }
         return store(normalizeSolidOrientation(maker.Shape()));
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("extrude: ") + e.what());
+        throw std::runtime_error(failureMessage("extrude", e));
     }
 }
 
@@ -1955,7 +1955,7 @@ uint32_t OcctKernel::revolve(uint32_t shapeId, double px, double py, double pz, 
         // inside-out solid as extrude; normalize so downstream booleans accept it.
         return store(normalizeSolidOrientation(maker.Shape()));
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("revolve: ") + e.what());
+        throw std::runtime_error(failureMessage("revolve", e));
     }
 }
 
@@ -1974,7 +1974,7 @@ uint32_t OcctKernel::fillet(uint32_t solidId, std::vector<uint32_t> edgeIds, dou
         }
         return store(validateFilletResult(unwrapSingletonSolid(maker.Shape()), get(solidId), "fillet", true));
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("fillet: ") + e.what());
+        throw std::runtime_error(failureMessage("fillet", e));
     }
 }
 
@@ -1993,7 +1993,7 @@ uint32_t OcctKernel::chamfer(uint32_t solidId, std::vector<uint32_t> edgeIds, do
         }
         return store(validateFilletResult(unwrapSingletonSolid(maker.Shape()), get(solidId), "chamfer", true));
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("chamfer: ") + e.what());
+        throw std::runtime_error(failureMessage("chamfer", e));
     }
 }
 
@@ -2023,7 +2023,7 @@ uint32_t OcctKernel::chamferDistAngle(uint32_t solidId, std::vector<uint32_t> ed
         }
         return store(validateFilletResult(unwrapSingletonSolid(maker.Shape()), get(solidId), "chamferDistAngle", true));
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("chamferDistAngle: ") + e.what());
+        throw std::runtime_error(failureMessage("chamferDistAngle", e));
     }
 }
 
@@ -2061,7 +2061,7 @@ uint32_t OcctKernel::chamferAsymmetric(uint32_t solidId, uint32_t edgeId, double
         }
         return store(validateFilletResult(unwrapSingletonSolid(maker.Shape()), get(solidId), "chamferAsymmetric", true));
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("chamferAsymmetric: ") + e.what());
+        throw std::runtime_error(failureMessage("chamferAsymmetric", e));
     }
 }
 
@@ -2086,7 +2086,7 @@ uint32_t OcctKernel::filletRadii(uint32_t solidId, std::vector<uint32_t> edgeIds
         }
         return store(validateFilletResult(unwrapSingletonSolid(maker.Shape()), get(solidId), "filletRadii", true));
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("filletRadii: ") + e.what());
+        throw std::runtime_error(failureMessage("filletRadii", e));
     }
 }
 
@@ -2107,7 +2107,7 @@ uint32_t OcctKernel::chamferDistances(uint32_t solidId, std::vector<uint32_t> ed
         }
         return store(validateFilletResult(unwrapSingletonSolid(maker.Shape()), get(solidId), "chamferDistances", true));
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("chamferDistances: ") + e.what());
+        throw std::runtime_error(failureMessage("chamferDistances", e));
     }
 }
 
@@ -2132,7 +2132,7 @@ uint32_t OcctKernel::chamferDistAngles(uint32_t solidId, std::vector<uint32_t> e
         }
         return store(validateFilletResult(unwrapSingletonSolid(maker.Shape()), get(solidId), "chamferDistAngles", true));
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("chamferDistAngles: ") + e.what());
+        throw std::runtime_error(failureMessage("chamferDistAngles", e));
     }
 }
 
@@ -2151,7 +2151,7 @@ uint32_t OcctKernel::shell(uint32_t solidId, std::vector<uint32_t> faceIds, doub
         return store(normalizeSolidOrientation(requireInwardResult(requireShape(maker.Shape(), "shell"),
                                                                   soleMember(get(solidId)), thickness, "shell")));
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("shell: ") + e.what());
+        throw std::runtime_error(failureMessage("shell", e));
     }
 }
 
@@ -2165,7 +2165,7 @@ uint32_t OcctKernel::offset(uint32_t solidId, double distance, double tolerance)
         }
         return store(requireInwardResult(requireShape(maker.Shape(), "offset"), soleMember(get(solidId)), -distance, "offset"));
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("offset: ") + e.what());
+        throw std::runtime_error(failureMessage("offset", e));
     }
 }
 
@@ -2186,7 +2186,7 @@ uint32_t OcctKernel::shellWithJoin(uint32_t solidId, std::vector<uint32_t> faceI
         return store(normalizeSolidOrientation(requireInwardResult(requireShape(maker.Shape(), "shellWithJoin"),
                                                                   soleMember(get(solidId)), thickness, "shellWithJoin")));
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("shellWithJoin: ") + e.what());
+        throw std::runtime_error(failureMessage("shellWithJoin", e));
     }
 }
 
@@ -2202,7 +2202,7 @@ uint32_t OcctKernel::offsetWithJoin(uint32_t solidId, double distance, double to
         }
         return store(requireInwardResult(requireShape(maker.Shape(), "offsetWithJoin"), soleMember(get(solidId)), -distance, "offsetWithJoin"));
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("offsetWithJoin: ") + e.what());
+        throw std::runtime_error(failureMessage("offsetWithJoin", e));
     }
 }
 
@@ -2217,7 +2217,7 @@ uint32_t OcctKernel::draft(uint32_t shapeId, uint32_t faceId, double angleRad, d
         }
         return store(maker.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("draft: ") + e.what());
+        throw std::runtime_error(failureMessage("draft", e));
     }
 }
 
@@ -2265,7 +2265,7 @@ uint32_t OcctKernel::draftFaces(uint32_t shapeId, std::vector<uint32_t> faceIds,
         }
         return store(maker.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("draftFaces: ") + e.what());
+        throw std::runtime_error(failureMessage("draftFaces", e));
     }
 }
 
@@ -2292,7 +2292,7 @@ uint32_t OcctKernel::thicken(uint32_t shapeId, double thickness, double toleranc
         return store(normalizeSolidOrientation(
             requireInwardResult(requireShape(maker.Shape(), "thicken"), shape, -thickness, "thicken")));
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("thicken: ") + e.what());
+        throw std::runtime_error(failureMessage("thicken", e));
     }
 }
 
@@ -2314,7 +2314,7 @@ uint32_t OcctKernel::defeature(uint32_t shapeId, std::vector<uint32_t> faceIds, 
         }
         return store(maker.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("defeature: ") + e.what());
+        throw std::runtime_error(failureMessage("defeature", e));
     }
 }
 
@@ -2322,7 +2322,7 @@ uint32_t OcctKernel::reverseShape(uint32_t id) {
     try {
         return store(get(id).Reversed());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("reverseShape: ") + e.what());
+        throw std::runtime_error(failureMessage("reverseShape", e));
     }
 }
 
@@ -2330,7 +2330,7 @@ uint32_t OcctKernel::simplify(uint32_t id) {
     try {
         return unifySameDomain(id);
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("simplify: ") + e.what());
+        throw std::runtime_error(failureMessage("simplify", e));
     }
 }
 
@@ -2344,7 +2344,7 @@ uint32_t OcctKernel::filletVariable(uint32_t solidId, uint32_t edgeId, double st
         }
         return store(validateFilletResult(unwrapSingletonSolid(maker.Shape()), get(solidId), "filletVariable", true));
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("filletVariable: ") + e.what());
+        throw std::runtime_error(failureMessage("filletVariable", e));
     }
 }
 
@@ -2372,7 +2372,7 @@ std::vector<uint32_t> OcctKernel::filletBatch(std::vector<uint32_t> solidIds, st
         }
         return results.take();
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("filletBatch: ") + e.what());
+        throw std::runtime_error(failureMessage("filletBatch", e));
     }
 }
 
@@ -2433,7 +2433,7 @@ uint32_t OcctKernel::offsetWire2D(uint32_t wireId, double offset, int joinType) 
         }
         return store(maker.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("offsetWire2D: ") + e.what());
+        throw std::runtime_error(failureMessage("offsetWire2D", e));
     }
 }
 
@@ -2456,7 +2456,7 @@ uint32_t OcctKernel::reverseSurfaceU(uint32_t faceId) {
         }
         return store(mkFace.Face());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("reverseSurfaceU: ") + e.what());
+        throw std::runtime_error(failureMessage("reverseSurfaceU", e));
     }
 }
 
@@ -2468,7 +2468,7 @@ uint32_t OcctKernel::filletConcave(uint32_t solidId, std::vector<uint32_t> edgeI
         return store(validateFilletResult(
             unwrapSingletonSolid(coveEdges(input, edges, radius)), input, "filletConcave", false));
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("filletConcave: ") + e.what());
+        throw std::runtime_error(failureMessage("filletConcave", e));
     }
 }
 
@@ -2520,7 +2520,7 @@ uint32_t OcctKernel::draftPrism(uint32_t shapeId, double dx, double dy, double d
         }
         return store(drafter.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("draftPrism: ") + e.what());
+        throw std::runtime_error(failureMessage("draftPrism", e));
     }
 }
 
@@ -2533,7 +2533,7 @@ uint32_t OcctKernel::translate(uint32_t id, double dx, double dy, double dz) {
         BRepBuilderAPI_Transform maker(get(id), trsf, true);
         return store(maker.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("translate: ") + e.what());
+        throw std::runtime_error(failureMessage("translate", e));
     }
 }
 
@@ -2544,7 +2544,7 @@ uint32_t OcctKernel::rotate(uint32_t id, double px, double py, double pz, double
         BRepBuilderAPI_Transform maker(get(id), trsf, true);
         return store(maker.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("rotate: ") + e.what());
+        throw std::runtime_error(failureMessage("rotate", e));
     }
 }
 
@@ -2555,7 +2555,7 @@ uint32_t OcctKernel::scale(uint32_t id, double px, double py, double pz, double 
         BRepBuilderAPI_Transform maker(get(id), trsf, true);
         return store(maker.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("scale: ") + e.what());
+        throw std::runtime_error(failureMessage("scale", e));
     }
 }
 
@@ -2566,7 +2566,7 @@ uint32_t OcctKernel::mirror(uint32_t id, double px, double py, double pz, double
         BRepBuilderAPI_Transform maker(get(id), trsf, true);
         return store(maker.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("mirror: ") + e.what());
+        throw std::runtime_error(failureMessage("mirror", e));
     }
 }
 
@@ -2575,7 +2575,7 @@ uint32_t OcctKernel::copy(uint32_t id) {
         BRepBuilderAPI_Copy maker(get(id));
         return store(maker.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("copy: ") + e.what());
+        throw std::runtime_error(failureMessage("copy", e));
     }
 }
 
@@ -2598,7 +2598,7 @@ uint32_t OcctKernel::linearPattern(uint32_t id, double dx, double dy, double dz,
         }
         return store(compound);
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("linearPattern: ") + e.what());
+        throw std::runtime_error(failureMessage("linearPattern", e));
     }
 }
 
@@ -2619,7 +2619,7 @@ uint32_t OcctKernel::circularPattern(uint32_t id, double cx, double cy, double c
         }
         return store(compound);
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("circularPattern: ") + e.what());
+        throw std::runtime_error(failureMessage("circularPattern", e));
     }
 }
 
@@ -2634,7 +2634,7 @@ uint32_t OcctKernel::transform(uint32_t id, std::vector<double> matrix) {
         BRepBuilderAPI_Transform maker(get(id), trsf, true);
         return store(maker.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("transform: ") + e.what());
+        throw std::runtime_error(failureMessage("transform", e));
     }
 }
 
@@ -2649,7 +2649,7 @@ uint32_t OcctKernel::located(uint32_t id, std::vector<double> matrix) {
         TopLoc_Location loc(trsf);
         return store(get(id).Moved(loc));
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("located: ") + e.what());
+        throw std::runtime_error(failureMessage("located", e));
     }
 }
 
@@ -2675,7 +2675,7 @@ uint32_t OcctKernel::generalTransform(uint32_t id, std::vector<double> matrix) {
         unwrapEdgeCurves(result);
         return store(result);
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("generalTransform: ") + e.what());
+        throw std::runtime_error(failureMessage("generalTransform", e));
     }
 }
 
@@ -2693,7 +2693,7 @@ std::vector<uint32_t> OcctKernel::translateBatch(std::vector<uint32_t> ids, std:
         }
         return results.take();
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("translateBatch: ") + e.what());
+        throw std::runtime_error(failureMessage("translateBatch", e));
     }
 }
 
@@ -2710,7 +2710,7 @@ std::vector<double> OcctKernel::composeTransform(std::vector<double> m1, std::ve
                 result.Value(2, 1), result.Value(2, 2), result.Value(2, 3), result.Value(2, 4),
                 result.Value(3, 1), result.Value(3, 2), result.Value(3, 3), result.Value(3, 4)};
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("composeTransform: ") + e.what());
+        throw std::runtime_error(failureMessage("composeTransform", e));
     }
 }
 
@@ -2732,7 +2732,7 @@ std::vector<uint32_t> OcctKernel::transformBatch(std::vector<uint32_t> ids, std:
         }
         return results.take();
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("transformBatch: ") + e.what());
+        throw std::runtime_error(failureMessage("transformBatch", e));
     }
 }
 
@@ -2752,7 +2752,7 @@ std::vector<uint32_t> OcctKernel::rotateBatch(std::vector<uint32_t> ids, std::ve
         }
         return results.take();
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("rotateBatch: ") + e.what());
+        throw std::runtime_error(failureMessage("rotateBatch", e));
     }
 }
 
@@ -2771,7 +2771,7 @@ std::vector<uint32_t> OcctKernel::scaleBatch(std::vector<uint32_t> ids, std::vec
         }
         return results.take();
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("scaleBatch: ") + e.what());
+        throw std::runtime_error(failureMessage("scaleBatch", e));
     }
 }
 
@@ -2791,7 +2791,7 @@ std::vector<uint32_t> OcctKernel::mirrorBatch(std::vector<uint32_t> ids, std::ve
         }
         return results.take();
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("mirrorBatch: ") + e.what());
+        throw std::runtime_error(failureMessage("mirrorBatch", e));
     }
 }
 
@@ -2802,7 +2802,7 @@ uint32_t OcctKernel::makeVertex(double x, double y, double z) {
         BRepBuilderAPI_MakeVertex maker(gp_Pnt(x, y, z));
         return store(maker.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("makeVertex: ") + e.what());
+        throw std::runtime_error(failureMessage("makeVertex", e));
     }
 }
 
@@ -2814,7 +2814,7 @@ uint32_t OcctKernel::makeEdge(uint32_t v1, uint32_t v2) {
         }
         return store(maker.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("makeEdge: ") + e.what());
+        throw std::runtime_error(failureMessage("makeEdge", e));
     }
 }
 
@@ -2844,7 +2844,7 @@ uint32_t OcctKernel::makeWire(std::vector<uint32_t> edgeIds) {
         }
         return store(fixer.Wire());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("makeWire: ") + e.what());
+        throw std::runtime_error(failureMessage("makeWire", e));
     }
 }
 
@@ -2856,7 +2856,7 @@ uint32_t OcctKernel::makeFace(uint32_t wireId) {
         }
         return store(maker.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("makeFace: ") + e.what());
+        throw std::runtime_error(failureMessage("makeFace", e));
     }
 }
 
@@ -2870,7 +2870,7 @@ uint32_t OcctKernel::makeFaceOnSurface(uint32_t faceId, uint32_t wireId) {
         }
         return store(maker.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("makeFaceOnSurface: ") + e.what());
+        throw std::runtime_error(failureMessage("makeFaceOnSurface", e));
     }
 }
 
@@ -2897,7 +2897,7 @@ uint32_t OcctKernel::makeSolid(uint32_t shellId) {
         }
         return store(maker.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("makeSolid: ") + e.what());
+        throw std::runtime_error(failureMessage("makeSolid", e));
     }
 }
 
@@ -2914,7 +2914,7 @@ uint32_t OcctKernel::sew(std::vector<uint32_t> shapeIds, double tolerance) {
         }
         return store(sewn);
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("sew: ") + e.what());
+        throw std::runtime_error(failureMessage("sew", e));
     }
 }
 
@@ -2928,7 +2928,7 @@ uint32_t OcctKernel::makeCompound(std::vector<uint32_t> shapeIds) {
         }
         return store(compound);
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("makeCompound: ") + e.what());
+        throw std::runtime_error(failureMessage("makeCompound", e));
     }
 }
 
@@ -2940,7 +2940,7 @@ uint32_t OcctKernel::makeLineEdge(double x1, double y1, double z1, double x2, do
         }
         return store(maker.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("makeLineEdge: ") + e.what());
+        throw std::runtime_error(failureMessage("makeLineEdge", e));
     }
 }
 
@@ -2954,7 +2954,7 @@ uint32_t OcctKernel::makeCircleEdge(double cx, double cy, double cz, double nx, 
         }
         return store(maker.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("makeCircleEdge: ") + e.what());
+        throw std::runtime_error(failureMessage("makeCircleEdge", e));
     }
 }
 
@@ -2970,7 +2970,7 @@ uint32_t OcctKernel::makeCircleArc(double cx, double cy, double cz, double nx, d
         }
         return store(maker.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("makeCircleArc: ") + e.what());
+        throw std::runtime_error(failureMessage("makeCircleArc", e));
     }
 }
 
@@ -2986,7 +2986,7 @@ uint32_t OcctKernel::makeArcEdge(double x1, double y1, double z1, double x2, dou
         }
         return store(maker.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("makeArcEdge: ") + e.what());
+        throw std::runtime_error(failureMessage("makeArcEdge", e));
     }
 }
 
@@ -3000,7 +3000,7 @@ uint32_t OcctKernel::makeEllipseEdge(double cx, double cy, double cz, double nx,
         }
         return store(maker.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("makeEllipseEdge: ") + e.what());
+        throw std::runtime_error(failureMessage("makeEllipseEdge", e));
     }
 }
 
@@ -3022,7 +3022,7 @@ uint32_t OcctKernel::makeBezierEdge(std::vector<double> flatPoints) {
         }
         return store(maker.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("makeBezierEdge: ") + e.what());
+        throw std::runtime_error(failureMessage("makeBezierEdge", e));
     }
 }
 
@@ -3072,7 +3072,7 @@ uint32_t OcctKernel::makeBSplineEdge(std::vector<double> poles, std::vector<doub
         }
         return store(maker.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("makeBSplineEdge: ") + e.what());
+        throw std::runtime_error(failureMessage("makeBSplineEdge", e));
     }
 }
 
@@ -3088,7 +3088,7 @@ uint32_t OcctKernel::makeEllipseArc(double cx, double cy, double cz, double nx, 
         }
         return store(maker.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("makeEllipseArc: ") + e.what());
+        throw std::runtime_error(failureMessage("makeEllipseArc", e));
     }
 }
 
@@ -3109,7 +3109,7 @@ uint32_t OcctKernel::makeEllipseArcOriented(double cx, double cy, double cz, dou
         }
         return store(maker.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("makeEllipseArcOriented: ") + e.what());
+        throw std::runtime_error(failureMessage("makeEllipseArcOriented", e));
     }
 }
 
@@ -3147,7 +3147,7 @@ uint32_t OcctKernel::makeHelixWire(double px, double py, double pz, double dx, d
         }
         return store(wire);
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("makeHelixWire: ") + e.what());
+        throw std::runtime_error(failureMessage("makeHelixWire", e));
     }
 }
 
@@ -3183,7 +3183,7 @@ uint32_t OcctKernel::makeHelixWireHanded(double px, double py, double pz, double
         }
         return store(wire);
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("makeHelixWireHanded: ") + e.what());
+        throw std::runtime_error(failureMessage("makeHelixWireHanded", e));
     }
 }
 
@@ -3200,7 +3200,7 @@ uint32_t OcctKernel::threadGroove(double px, double py, double pz, double dx, do
         occtwasm::ThreadGrooveSpec spec{pitch, length, coverRadius, rootRadius, coverHalfWidth, rootHalfWidth, phase};
         return store(occtwasm::buildThreadGroove(frame, spec));
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("threadGroove: ") + e.what());
+        throw std::runtime_error(failureMessage("threadGroove", e));
     }
 }
 
@@ -3216,7 +3216,7 @@ uint32_t OcctKernel::makeNonPlanarFace(uint32_t wireId) {
         }
         return store(filler.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("makeNonPlanarFace: ") + e.what());
+        throw std::runtime_error(failureMessage("makeNonPlanarFace", e));
     }
 }
 
@@ -3294,7 +3294,7 @@ uint32_t OcctKernel::fillSurface(std::vector<uint32_t> freeEdgeIds, std::vector<
         }
         return store(filler.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("fillSurface: ") + e.what());
+        throw std::runtime_error(failureMessage("fillSurface", e));
     }
 }
 
@@ -3342,7 +3342,7 @@ uint32_t OcctKernel::edgeOnSurface(uint32_t faceId, std::vector<double> flatPoin
         }
         return store(edge);
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("edgeOnSurface: ") + e.what());
+        throw std::runtime_error(failureMessage("edgeOnSurface", e));
     }
 }
 
@@ -3367,7 +3367,7 @@ uint32_t OcctKernel::addHolesInFace(uint32_t faceId, std::vector<uint32_t> holeW
         fixer.Perform();
         return store(fixer.Face());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("addHolesInFace: ") + e.what());
+        throw std::runtime_error(failureMessage("addHolesInFace", e));
     }
 }
 
@@ -3398,7 +3398,7 @@ uint32_t OcctKernel::removeHolesFromFace(uint32_t faceId, std::vector<int> holeI
         }
         return store(maker.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("removeHolesFromFace: ") + e.what());
+        throw std::runtime_error(failureMessage("removeHolesFromFace", e));
     }
 }
 
@@ -3406,7 +3406,7 @@ uint32_t OcctKernel::solidFromShell(uint32_t shellId) {
     try {
         return makeSolid(shellId);
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("solidFromShell: ") + e.what());
+        throw std::runtime_error(failureMessage("solidFromShell", e));
     }
 }
 
@@ -3414,7 +3414,7 @@ uint32_t OcctKernel::buildSolidFromFaces(std::vector<uint32_t> faceIds, double t
     try {
         return sewAndSolidify(faceIds, tolerance);
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("buildSolidFromFaces: ") + e.what());
+        throw std::runtime_error(failureMessage("buildSolidFromFaces", e));
     }
 }
 
@@ -3440,7 +3440,7 @@ uint32_t OcctKernel::sewAndSolidify(std::vector<uint32_t> faceIds, double tolera
         }
         return store(sewn);
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("sewAndSolidify: ") + e.what());
+        throw std::runtime_error(failureMessage("sewAndSolidify", e));
     }
 }
 
@@ -3460,7 +3460,7 @@ uint32_t OcctKernel::buildTriFace(double ax, double ay, double az, double bx, do
         }
         return store(faceMaker.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("buildTriFace: ") + e.what());
+        throw std::runtime_error(failureMessage("buildTriFace", e));
     }
 }
 
@@ -3481,7 +3481,7 @@ uint32_t OcctKernel::makeTangentArc(double x1, double y1, double z1, double tx, 
         }
         return store(edgeMaker.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("makeTangentArc: ") + e.what());
+        throw std::runtime_error(failureMessage("makeTangentArc", e));
     }
 }
 
@@ -3516,7 +3516,7 @@ uint32_t OcctKernel::bsplineSurface(std::vector<double> flatPoints, int rows, in
         }
         return store(faceMaker.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("bsplineSurface: ") + e.what());
+        throw std::runtime_error(failureMessage("bsplineSurface", e));
     }
 }
 
@@ -3639,7 +3639,7 @@ uint32_t OcctKernel::nurbsSurface(std::vector<double> flatPoles, std::vector<dou
         }
         return store(faceMaker.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("nurbsSurface: ") + e.what());
+        throw std::runtime_error(failureMessage("nurbsSurface", e));
     }
 }
 
@@ -3659,7 +3659,7 @@ std::string OcctKernel::getShapeType(uint32_t id) {
         default: return "shape";
         }
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("getShapeType: ") + e.what());
+        throw std::runtime_error(failureMessage("getShapeType", e));
     }
 }
 
@@ -3673,7 +3673,7 @@ std::vector<uint32_t> OcctKernel::getSubShapes(uint32_t id, const std::string& s
         }
         return result.take();
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("getSubShapes: ") + e.what());
+        throw std::runtime_error(failureMessage("getSubShapes", e));
     }
 }
 
@@ -3682,7 +3682,7 @@ int OcctKernel::subShapeCount(uint32_t id, const std::string& shapeType) {
         TopologyIndex scratch(get(id));
         return topologyFor(id, scratch).count(parseShapeType(shapeType));
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("subShapeCount: ") + e.what());
+        throw std::runtime_error(failureMessage("subShapeCount", e));
     }
 }
 
@@ -3698,7 +3698,7 @@ std::vector<int> OcctKernel::subShapeHashes(uint32_t id, const std::string& shap
         }
         return result;
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("subShapeHashes: ") + e.what());
+        throw std::runtime_error(failureMessage("subShapeHashes", e));
     }
 }
 
@@ -3710,7 +3710,7 @@ double OcctKernel::distanceBetween(uint32_t a, uint32_t b) {
         }
         return dist.Value();
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("distanceBetween: ") + e.what());
+        throw std::runtime_error(failureMessage("distanceBetween", e));
     }
 }
 
@@ -3718,7 +3718,7 @@ bool OcctKernel::isSame(uint32_t a, uint32_t b) {
     try {
         return get(a).IsSame(get(b));
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("isSame: ") + e.what());
+        throw std::runtime_error(failureMessage("isSame", e));
     }
 }
 
@@ -3726,7 +3726,7 @@ bool OcctKernel::isEqual(uint32_t a, uint32_t b) {
     try {
         return get(a).IsEqual(get(b));
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("isEqual: ") + e.what());
+        throw std::runtime_error(failureMessage("isEqual", e));
     }
 }
 
@@ -3734,7 +3734,7 @@ bool OcctKernel::isNull(uint32_t id) {
     try {
         return get(id).IsNull();
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("isNull: ") + e.what());
+        throw std::runtime_error(failureMessage("isNull", e));
     }
 }
 
@@ -3742,7 +3742,7 @@ int OcctKernel::hashCode(uint32_t id, int upperBound) {
     try {
         return static_cast<int>(TopTools_ShapeMapHasher{}(get(id)) % static_cast<size_t>(upperBound));
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("hashCode: ") + e.what());
+        throw std::runtime_error(failureMessage("hashCode", e));
     }
 }
 
@@ -3761,7 +3761,7 @@ std::string OcctKernel::shapeOrientation(uint32_t id) {
             return "unknown";
         }
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("shapeOrientation: ") + e.what());
+        throw std::runtime_error(failureMessage("shapeOrientation", e));
     }
 }
 
@@ -3773,7 +3773,7 @@ std::vector<uint32_t> OcctKernel::iterShapes(uint32_t id) {
         }
         return result.take();
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("iterShapes: ") + e.what());
+        throw std::runtime_error(failureMessage("iterShapes", e));
     }
 }
 
@@ -3804,7 +3804,7 @@ std::vector<int> OcctKernel::edgeToFaceMap(uint32_t id, int hashUpperBound) {
         }
         return result;
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("edgeToFaceMap: ") + e.what());
+        throw std::runtime_error(failureMessage("edgeToFaceMap", e));
     }
 }
 
@@ -3821,7 +3821,7 @@ std::vector<int> OcctKernel::subShapesIndexed(uint32_t shapeId, uint32_t partId,
         }
         return result;
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("subShapesIndexed: ") + e.what());
+        throw std::runtime_error(failureMessage("subShapesIndexed", e));
     }
 }
 
@@ -3842,7 +3842,7 @@ std::vector<int> OcctKernel::ancestorsIndexed(uint32_t id, const std::string& su
         result.insert(result.end(), found.values.begin(), found.values.end());
         return result;
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("ancestorsIndexed: ") + e.what());
+        throw std::runtime_error(failureMessage("ancestorsIndexed", e));
     }
 }
 
@@ -3858,7 +3858,7 @@ uint32_t OcctKernel::downcast(uint32_t id, const std::string& targetType) {
         // callers the post-downcast release() bookkeeping (see issue #205).
         return id;
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("downcast: ") + e.what());
+        throw std::runtime_error(failureMessage("downcast", e));
     }
 }
 
@@ -3888,7 +3888,7 @@ std::vector<uint32_t> OcctKernel::adjacentFaces(uint32_t shapeId, uint32_t faceI
         }
         return result.take();
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("adjacentFaces: ") + e.what());
+        throw std::runtime_error(failureMessage("adjacentFaces", e));
     }
 }
 
@@ -3907,7 +3907,7 @@ std::vector<uint32_t> OcctKernel::sharedEdges(uint32_t faceA, uint32_t faceB) {
         }
         return result.take();
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("sharedEdges: ") + e.what());
+        throw std::runtime_error(failureMessage("sharedEdges", e));
     }
 }
 
@@ -3925,7 +3925,7 @@ BBoxData OcctKernel::getBoundingBox(uint32_t id, bool useTriangulation) {
         box.Get(result.xmin, result.ymin, result.zmin, result.xmax, result.ymax, result.zmax);
         return result;
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("getBoundingBox: ") + e.what());
+        throw std::runtime_error(failureMessage("getBoundingBox", e));
     }
 }
 
@@ -3941,7 +3941,7 @@ BBoxData OcctKernel::getBoundingBoxLoose(uint32_t id, bool useTriangulation) {
         box.Get(result.xmin, result.ymin, result.zmin, result.xmax, result.ymax, result.zmax);
         return result;
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("getBoundingBoxLoose: ") + e.what());
+        throw std::runtime_error(failureMessage("getBoundingBoxLoose", e));
     }
 }
 
@@ -3952,7 +3952,7 @@ double OcctKernel::getVolume(uint32_t id) {
         volumeProperties(shape, props);
         return props.Mass();
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("getVolume: ") + e.what());
+        throw std::runtime_error(failureMessage("getVolume", e));
     }
 }
 
@@ -3963,7 +3963,7 @@ double OcctKernel::getSurfaceArea(uint32_t id) {
         surfaceProperties(shape, props);
         return props.Mass();
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("getSurfaceArea: ") + e.what());
+        throw std::runtime_error(failureMessage("getSurfaceArea", e));
     }
 }
 
@@ -3974,7 +3974,7 @@ double OcctKernel::getLength(uint32_t id) {
         BRepGProp::LinearProperties(shape, props);
         return props.Mass();
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("getLength: ") + e.what());
+        throw std::runtime_error(failureMessage("getLength", e));
     }
 }
 
@@ -3986,7 +3986,7 @@ std::vector<double> OcctKernel::getCenterOfMass(uint32_t id) {
         gp_Pnt com = props.CentreOfMass();
         return {com.X(), com.Y(), com.Z()};
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("getCenterOfMass: ") + e.what());
+        throw std::runtime_error(failureMessage("getCenterOfMass", e));
     }
 }
 
@@ -4000,7 +4000,7 @@ std::vector<double> OcctKernel::getInertia(uint32_t id) {
                 m(2, 1), m(2, 2), m(2, 3),
                 m(3, 1), m(3, 2), m(3, 3)};
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("getInertia: ") + e.what());
+        throw std::runtime_error(failureMessage("getInertia", e));
     }
 }
 
@@ -4012,7 +4012,7 @@ bool OcctKernel::containsPoint(uint32_t id, double x, double y, double z, double
         TopAbs_State state = classifier.State();
         return state == TopAbs_IN || state == TopAbs_ON;
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("containsPoint: ") + e.what());
+        throw std::runtime_error(failureMessage("containsPoint", e));
     }
 }
 
@@ -4024,7 +4024,7 @@ std::vector<double> OcctKernel::getSurfaceCenterOfMass(uint32_t faceId) {
         gp_Pnt com = props.CentreOfMass();
         return {com.X(), com.Y(), com.Z()};
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("getSurfaceCenterOfMass: ") + e.what());
+        throw std::runtime_error(failureMessage("getSurfaceCenterOfMass", e));
     }
 }
 
@@ -4033,7 +4033,7 @@ std::vector<double> OcctKernel::vertexPosition(uint32_t vertexId) {
         gp_Pnt p = BRep_Tool::Pnt(TopoDS::Vertex(get(vertexId)));
         return {p.X(), p.Y(), p.Z()};
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("vertexPosition: ") + e.what());
+        throw std::runtime_error(failureMessage("vertexPosition", e));
     }
 }
 
@@ -4042,7 +4042,7 @@ std::string OcctKernel::surfaceType(uint32_t faceId) {
         BRepAdaptor_Surface surf(TopoDS::Face(get(faceId)));
         return surfaceKindName(surf.GetType());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("surfaceType: ") + e.what());
+        throw std::runtime_error(failureMessage("surfaceType", e));
     }
 }
 
@@ -4120,7 +4120,7 @@ SurfaceData OcctKernel::surfaceData(uint32_t faceId) {
         }
         return result;
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("surfaceData: ") + e.what());
+        throw std::runtime_error(failureMessage("surfaceData", e));
     }
 }
 
@@ -4141,7 +4141,7 @@ std::vector<double> OcctKernel::surfaceNormal(uint32_t faceId, double u, double 
         }
         return {normal.X(), normal.Y(), normal.Z()};
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("surfaceNormal: ") + e.what());
+        throw std::runtime_error(failureMessage("surfaceNormal", e));
     }
 }
 
@@ -4151,7 +4151,7 @@ std::vector<double> OcctKernel::pointOnSurface(uint32_t faceId, double u, double
         gp_Pnt pt = surf.Value(u, v);
         return {pt.X(), pt.Y(), pt.Z()};
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("pointOnSurface: ") + e.what());
+        throw std::runtime_error(failureMessage("pointOnSurface", e));
     }
 }
 
@@ -4163,7 +4163,7 @@ uint32_t OcctKernel::outerWire(uint32_t faceId) {
         }
         return store(wire);
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("outerWire: ") + e.what());
+        throw std::runtime_error(failureMessage("outerWire", e));
     }
 }
 
@@ -4175,7 +4175,7 @@ std::vector<double> OcctKernel::getLinearCenterOfMass(uint32_t id) {
         gp_Pnt com = props.CentreOfMass();
         return {com.X(), com.Y(), com.Z()};
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("getLinearCenterOfMass: ") + e.what());
+        throw std::runtime_error(failureMessage("getLinearCenterOfMass", e));
     }
 }
 
@@ -4192,7 +4192,7 @@ std::vector<double> OcctKernel::surfaceCurvature(uint32_t faceId, double u, doub
         double minK = props.MinCurvature();
         return {mean, gaussian, maxK, minK};
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("surfaceCurvature: ") + e.what());
+        throw std::runtime_error(failureMessage("surfaceCurvature", e));
     }
 }
 
@@ -4202,7 +4202,7 @@ std::vector<double> OcctKernel::uvBounds(uint32_t faceId) {
         return {surf.FirstUParameter(), surf.LastUParameter(), surf.FirstVParameter(),
                 surf.LastVParameter()};
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("uvBounds: ") + e.what());
+        throw std::runtime_error(failureMessage("uvBounds", e));
     }
 }
 
@@ -4215,7 +4215,7 @@ std::vector<double> OcctKernel::getFaceCylinderData(uint32_t faceId) {
         gp_Cylinder cyl = surf.Cylinder();
         return {cyl.Radius(), cyl.Direct() ? 1.0 : 0.0};
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("getFaceCylinderData: ") + e.what());
+        throw std::runtime_error(failureMessage("getFaceCylinderData", e));
     }
 }
 
@@ -4227,7 +4227,7 @@ std::vector<double> OcctKernel::uvFromPoint(uint32_t faceId, double x, double y,
         gp_Pnt2d uv = sas.ValueOfUV(gp_Pnt(x, y, z), 1e-6);
         return {uv.X(), uv.Y()};
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("uvFromPoint: ") + e.what());
+        throw std::runtime_error(failureMessage("uvFromPoint", e));
     }
 }
 
@@ -4244,7 +4244,7 @@ std::vector<double> OcctKernel::projectPointOnFace(uint32_t faceId, double x, do
         proj.LowerDistanceParameters(u, v);
         return {nearest.X(), nearest.Y(), nearest.Z(), u, v, proj.LowerDistance()};
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("projectPointOnFace: ") + e.what());
+        throw std::runtime_error(failureMessage("projectPointOnFace", e));
     }
 }
 
@@ -4263,7 +4263,7 @@ std::string OcctKernel::classifyPointOnFace(uint32_t faceId, double u, double v)
             return "unknown";
         }
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("classifyPointOnFace: ") + e.what());
+        throw std::runtime_error(failureMessage("classifyPointOnFace", e));
     }
 }
 
@@ -4277,7 +4277,7 @@ bool OcctKernel::hasTriangulation(uint32_t id) {
         }
         return false;
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("hasTriangulation: ") + e.what());
+        throw std::runtime_error(failureMessage("hasTriangulation", e));
     }
 }
 
@@ -4310,7 +4310,7 @@ std::vector<double> OcctKernel::queryBatch(std::vector<uint32_t> ids) {
         }
         return result;
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("queryBatch: ") + e.what());
+        throw std::runtime_error(failureMessage("queryBatch", e));
     }
 }
 
@@ -4329,7 +4329,7 @@ std::string OcctKernel::curveType(uint32_t id) {
         }
         return curveKindName(ctype);
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("curveType: ") + e.what());
+        throw std::runtime_error(failureMessage("curveType", e));
     }
 }
 
@@ -4410,7 +4410,7 @@ CurveData OcctKernel::curveData(uint32_t edgeId) {
         }
         return result;
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("curveData: ") + e.what());
+        throw std::runtime_error(failureMessage("curveData", e));
     }
 }
 
@@ -4427,7 +4427,7 @@ std::vector<double> OcctKernel::curvePointAtParam(uint32_t id, double param) {
         }
         return {pt.X(), pt.Y(), pt.Z()};
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("curvePointAtParam: ") + e.what());
+        throw std::runtime_error(failureMessage("curvePointAtParam", e));
     }
 }
 
@@ -4448,7 +4448,7 @@ std::vector<double> OcctKernel::curveTangent(uint32_t id, double param) {
         }
         return {tangent.X(), tangent.Y(), tangent.Z()};
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("curveTangent: ") + e.what());
+        throw std::runtime_error(failureMessage("curveTangent", e));
     }
 }
 
@@ -4462,7 +4462,7 @@ std::vector<double> OcctKernel::curveParameters(uint32_t id) {
         BRepAdaptor_Curve curve(TopoDS::Edge(shape));
         return {curve.FirstParameter(), curve.LastParameter()};
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("curveParameters: ") + e.what());
+        throw std::runtime_error(failureMessage("curveParameters", e));
     }
 }
 
@@ -4475,7 +4475,7 @@ bool OcctKernel::curveIsClosed(uint32_t id) {
         BRepAdaptor_Curve curve(TopoDS::Edge(shape));
         return curve.IsClosed();
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("curveIsClosed: ") + e.what());
+        throw std::runtime_error(failureMessage("curveIsClosed", e));
     }
 }
 
@@ -4489,7 +4489,7 @@ double OcctKernel::curveLength(uint32_t id) {
         BRepAdaptor_Curve curve(TopoDS::Edge(shape));
         return GCPnts_AbscissaPoint::Length(curve);
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("curveLength: ") + e.what());
+        throw std::runtime_error(failureMessage("curveLength", e));
     }
 }
 
@@ -4518,7 +4518,7 @@ uint32_t OcctKernel::interpolatePoints(std::vector<double> flatPoints, bool peri
         }
         return store(edgeMaker.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("interpolatePoints: ") + e.what());
+        throw std::runtime_error(failureMessage("interpolatePoints", e));
     }
 }
 
@@ -4547,7 +4547,7 @@ uint32_t OcctKernel::interpolatePointsWithTangents(std::vector<double> flatPoint
         }
         return store(edgeMaker.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("interpolatePointsWithTangents: ") + e.what());
+        throw std::runtime_error(failureMessage("interpolatePointsWithTangents", e));
     }
 }
 
@@ -4569,7 +4569,7 @@ std::vector<double> OcctKernel::projectPointOnEdge(uint32_t edgeId, double x, do
         curve->D1(param, cp, tan);
         return {cp.X(), cp.Y(), cp.Z(), tan.X(), tan.Y(), tan.Z(), param};
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("projectPointOnEdge: ") + e.what());
+        throw std::runtime_error(failureMessage("projectPointOnEdge", e));
     }
 }
 
@@ -4583,7 +4583,7 @@ bool OcctKernel::curveIsPeriodic(uint32_t id) {
         BRepAdaptor_Curve curve(TopoDS::Edge(shape));
         return curve.IsPeriodic();
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("curveIsPeriodic: ") + e.what());
+        throw std::runtime_error(failureMessage("curveIsPeriodic", e));
     }
 }
 
@@ -4611,7 +4611,7 @@ uint32_t OcctKernel::approximatePoints(std::vector<double> flatPoints, double to
         }
         return store(edgeMaker.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("approximatePoints: ") + e.what());
+        throw std::runtime_error(failureMessage("approximatePoints", e));
     }
 }
 
@@ -4650,7 +4650,7 @@ uint32_t OcctKernel::liftCurve2dToPlane(std::vector<double> flatPoints2d, double
         }
         return store(edgeMaker.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("liftCurve2dToPlane: ") + e.what());
+        throw std::runtime_error(failureMessage("liftCurve2dToPlane", e));
     }
 }
 
@@ -4667,7 +4667,7 @@ NurbsCurveData OcctKernel::getNurbsCurveData(uint32_t edgeId) {
         }
         return toNurbsCurveData(bspline);
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("getNurbsCurveData: ") + e.what());
+        throw std::runtime_error(failureMessage("getNurbsCurveData", e));
     }
 }
 
@@ -4689,7 +4689,7 @@ uint32_t OcctKernel::curveDegreeElevate(uint32_t edgeId, int elevateBy) {
         }
         return store(maker.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("curveDegreeElevate: ") + e.what());
+        throw std::runtime_error(failureMessage("curveDegreeElevate", e));
     }
 }
 
@@ -4711,7 +4711,7 @@ uint32_t OcctKernel::curveKnotInsert(uint32_t edgeId, double knot, int times) {
         }
         return store(maker.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("curveKnotInsert: ") + e.what());
+        throw std::runtime_error(failureMessage("curveKnotInsert", e));
     }
 }
 
@@ -4746,7 +4746,7 @@ uint32_t OcctKernel::curveKnotRemove(uint32_t edgeId, double knot, double tolera
         }
         return store(maker.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("curveKnotRemove: ") + e.what());
+        throw std::runtime_error(failureMessage("curveKnotRemove", e));
     }
 }
 
@@ -4780,7 +4780,7 @@ std::vector<uint32_t> OcctKernel::curveSplit(uint32_t edgeId, double param) {
         result.push_back(store(rightMaker.Shape()));
         return result;
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("curveSplit: ") + e.what());
+        throw std::runtime_error(failureMessage("curveSplit", e));
     }
 }
 
@@ -4797,7 +4797,7 @@ uint32_t OcctKernel::pipe(uint32_t profileId, uint32_t spineId) {
         }
         return store(maker.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("pipe: ") + e.what());
+        throw std::runtime_error(failureMessage("pipe", e));
     }
 }
 
@@ -4805,7 +4805,7 @@ uint32_t OcctKernel::simplePipe(uint32_t profileId, uint32_t spineId) {
     try {
         return pipe(profileId, spineId);
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("simplePipe: ") + e.what());
+        throw std::runtime_error(failureMessage("simplePipe", e));
     }
 }
 
@@ -4813,7 +4813,7 @@ uint32_t OcctKernel::revolveVec(uint32_t shapeId, double cx, double cy, double c
     try {
         return revolve(shapeId, cx, cy, cz, dx, dy, dz, angle);
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("revolveVec: ") + e.what());
+        throw std::runtime_error(failureMessage("revolveVec", e));
     }
 }
 
@@ -4829,7 +4829,7 @@ uint32_t OcctKernel::loft(std::vector<uint32_t> wireIds, bool isSolid, bool rule
         }
         return store(straightenEdges(maker.Shape()));
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("loft: ") + e.what());
+        throw std::runtime_error(failureMessage("loft", e));
     }
 }
 
@@ -4851,7 +4851,7 @@ uint32_t OcctKernel::loftWithVertices(std::vector<uint32_t> wireIds, bool isSoli
         }
         return store(straightenEdges(maker.Shape()));
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("loftWithVertices: ") + e.what());
+        throw std::runtime_error(failureMessage("loftWithVertices", e));
     }
 }
 
@@ -4869,7 +4869,7 @@ uint32_t OcctKernel::sweep(uint32_t wireId, uint32_t spineId, int transitionMode
         maker.MakeSolid();
         return store(maker.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("sweep: ") + e.what());
+        throw std::runtime_error(failureMessage("sweep", e));
     }
 }
 
@@ -4892,7 +4892,7 @@ uint32_t OcctKernel::sweepPipeShell(uint32_t profileId, uint32_t spineId, bool f
         maker.MakeSolid();
         return store(maker.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("sweepPipeShell: ") + e.what());
+        throw std::runtime_error(failureMessage("sweepPipeShell", e));
     }
 }
 
@@ -4963,7 +4963,7 @@ uint32_t OcctKernel::sweepOriented(uint32_t profileId, uint32_t spineId, int mod
         maker.MakeSolid();
         return store(maker.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("sweepOriented: ") + e.what());
+        throw std::runtime_error(failureMessage("sweepOriented", e));
     }
 }
 
@@ -5038,7 +5038,7 @@ uint32_t OcctKernel::sweepAdvanced(uint32_t profileId, uint32_t spineId, int mod
         maker.MakeSolid();
         return store(maker.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("sweepAdvanced: ") + e.what());
+        throw std::runtime_error(failureMessage("sweepAdvanced", e));
     }
 }
 
@@ -5076,7 +5076,7 @@ uint32_t OcctKernel::sweepFull(uint32_t profileId, uint32_t spineId, int mode, d
         maker.MakeSolid();
         return store(maker.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("sweepFull: ") + e.what());
+        throw std::runtime_error(failureMessage("sweepFull", e));
     }
 }
 
@@ -5088,7 +5088,7 @@ uint32_t OcctKernel::fixShape(uint32_t id) {
         fixer.Perform();
         return store(fixer.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("fixShape: ") + e.what());
+        throw std::runtime_error(failureMessage("fixShape", e));
     }
 }
 
@@ -5096,7 +5096,7 @@ uint32_t OcctKernel::unifySameDomain(uint32_t id) {
     try {
         return store(unifyCopy(get(id), {}, nullptr));
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("unifySameDomain: ") + e.what());
+        throw std::runtime_error(failureMessage("unifySameDomain", e));
     }
 }
 
@@ -5122,7 +5122,7 @@ uint32_t OcctKernel::unifySameDomainWithin(uint32_t id, double linearTolerance, 
         }
         return store(result);
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("unifySameDomainWithin: ") + e.what());
+        throw std::runtime_error(failureMessage("unifySameDomainWithin", e));
     }
 }
 
@@ -5131,7 +5131,7 @@ bool OcctKernel::isValid(uint32_t id) {
         BRepCheck_Analyzer checker(get(id));
         return checker.IsValid();
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("isValid: ") + e.what());
+        throw std::runtime_error(failureMessage("isValid", e));
     }
 }
 
@@ -5142,7 +5142,7 @@ uint32_t OcctKernel::healSolid(uint32_t id, double tolerance) {
         fixer->Perform();
         return store(fixer->Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("healSolid: ") + e.what());
+        throw std::runtime_error(failureMessage("healSolid", e));
     }
 }
 
@@ -5153,7 +5153,7 @@ uint32_t OcctKernel::healFace(uint32_t id, double tolerance) {
         fixer.Perform();
         return store(fixer.Face());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("healFace: ") + e.what());
+        throw std::runtime_error(failureMessage("healFace", e));
     }
 }
 
@@ -5165,7 +5165,7 @@ uint32_t OcctKernel::healWire(uint32_t id, double tolerance) {
         fixer.Perform();
         return store(fixer.Wire());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("healWire: ") + e.what());
+        throw std::runtime_error(failureMessage("healWire", e));
     }
 }
 
@@ -5175,7 +5175,7 @@ uint32_t OcctKernel::fixFaceOrientations(uint32_t id) {
         fixer.Perform();
         return store(fixer.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("fixFaceOrientations: ") + e.what());
+        throw std::runtime_error(failureMessage("fixFaceOrientations", e));
     }
 }
 
@@ -5183,7 +5183,7 @@ void OcctKernel::buildCurves3d(uint32_t wireId) {
     try {
         BRepLib::BuildCurves3d(get(wireId));
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("buildCurves3d: ") + e.what());
+        throw std::runtime_error(failureMessage("buildCurves3d", e));
     }
 }
 
@@ -5193,7 +5193,7 @@ uint32_t OcctKernel::fixWireOnFace(uint32_t wireId, uint32_t faceId, double tole
         fixer.FixEdgeCurves();
         return store(fixer.Wire());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("fixWireOnFace: ") + e.what());
+        throw std::runtime_error(failureMessage("fixWireOnFace", e));
     }
 }
 
@@ -5203,7 +5203,7 @@ uint32_t OcctKernel::removeDegenerateEdges(uint32_t id) {
         fixer.Perform();
         return store(fixer.Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("removeDegenerateEdges: ") + e.what());
+        throw std::runtime_error(failureMessage("removeDegenerateEdges", e));
     }
 }
 
@@ -5226,7 +5226,7 @@ uint32_t OcctKernel::importStep(const std::string& data) {
         
         return store(reader.OneShape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("importStep: ") + e.what());
+        throw std::runtime_error(failureMessage("importStep", e));
     }
 }
 
@@ -5234,7 +5234,7 @@ std::string OcctKernel::exportStep(uint32_t id) {
     try {
         return writeStep(get(id), StepWriteOptions{}, "exportStep");
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("exportStep: ") + e.what());
+        throw std::runtime_error(failureMessage("exportStep", e));
     }
 }
 
@@ -5244,7 +5244,7 @@ std::string OcctKernel::exportStepWithUnit(uint32_t id, const std::string& unit)
         options.unit = stepLengthUnit(unit, "exportStepWithUnit");
         return writeStep(get(id), options, "exportStepWithUnit");
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("exportStepWithUnit: ") + e.what());
+        throw std::runtime_error(failureMessage("exportStepWithUnit", e));
     }
 }
 
@@ -5253,7 +5253,7 @@ std::string OcctKernel::exportStepWithOptions(uint32_t id, const std::string& un
         return writeStep(get(id), stepWriteOptions(unit, schema, "exportStepWithOptions"),
                          "exportStepWithOptions");
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("exportStepWithOptions: ") + e.what());
+        throw std::runtime_error(failureMessage("exportStepWithOptions", e));
     }
 }
 
@@ -5273,7 +5273,7 @@ std::string OcctKernel::exportStl(uint32_t id, double linearDeflection, bool asc
         }
         return oss.str();
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("exportStl: ") + e.what());
+        throw std::runtime_error(failureMessage("exportStl", e));
     }
 }
 
@@ -5296,7 +5296,7 @@ uint32_t OcctKernel::importStl(const std::string& data) {
         
         return store(shape);
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("importStl: ") + e.what());
+        throw std::runtime_error(failureMessage("importStl", e));
     }
 }
 
@@ -5315,7 +5315,7 @@ std::string OcctKernel::toBREP(uint32_t id) {
         BRepTools::Write(get(id), oss);
         return oss.str();
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("toBREP: ") + e.what());
+        throw std::runtime_error(failureMessage("toBREP", e));
     }
 }
 
@@ -5331,7 +5331,7 @@ uint32_t OcctKernel::fromBREP(const std::string& data) {
         }
         return store(shape);
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("fromBREP: ") + e.what());
+        throw std::runtime_error(failureMessage("fromBREP", e));
     }
 }
 
@@ -5341,7 +5341,7 @@ std::string OcctKernel::toBREPBinary(uint32_t id) {
         BinTools::Write(get(id), oss, true, false, BinTools_FormatVersion_CURRENT);
         return oss.str();
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("toBREPBinary: ") + e.what());
+        throw std::runtime_error(failureMessage("toBREPBinary", e));
     }
 }
 
@@ -5355,7 +5355,7 @@ uint32_t OcctKernel::fromBREPBinary(const std::string& data) {
         }
         return store(shape);
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("fromBREPBinary: ") + e.what());
+        throw std::runtime_error(failureMessage("fromBREPBinary", e));
     }
 }
 
@@ -5367,7 +5367,7 @@ std::string OcctKernel::exportBrepBinary(uint32_t id) {
         BinTools::Write(get(id), path.c_str());
         return path;
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("exportBrepBinary: ") + e.what());
+        throw std::runtime_error(failureMessage("exportBrepBinary", e));
     }
 }
 
@@ -5380,7 +5380,7 @@ uint32_t OcctKernel::importBrepBinary(const std::string& path) {
         }
         return store(shape);
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("importBrepBinary: ") + e.what());
+        throw std::runtime_error(failureMessage("importBrepBinary", e));
     }
 }
 
@@ -5399,7 +5399,7 @@ std::string OcctKernel::xcafExportGLTF(uint32_t docId, double linDeflection, dou
         }
         return tmpPath;
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("xcafExportGLTF: ") + e.what());
+        throw std::runtime_error(failureMessage("xcafExportGLTF", e));
     }
 }
 
@@ -5421,7 +5421,7 @@ EvolutionData OcctKernel::extrudeWithHistory(uint32_t shapeId, double dx, double
         batch.take();
         return evo;
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("extrudeWithHistory: ") + e.what());
+        throw std::runtime_error(failureMessage("extrudeWithHistory", e));
     }
 }
 
@@ -5442,7 +5442,7 @@ EvolutionData OcctKernel::revolveWithHistory(uint32_t shapeId, double px, double
         batch.take();
         return evo;
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("revolveWithHistory: ") + e.what());
+        throw std::runtime_error(failureMessage("revolveWithHistory", e));
     }
 }
 
@@ -5475,7 +5475,7 @@ EvolutionData OcctKernel::pipeWithHistory(uint32_t profileId, uint32_t spineId, 
         batch.take();
         return evo;
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("pipeWithHistory: ") + e.what());
+        throw std::runtime_error(failureMessage("pipeWithHistory", e));
     }
 }
 
@@ -5553,7 +5553,7 @@ EvolutionData OcctKernel::sweepWithHistory(uint32_t profileId, uint32_t spineId,
         batch.take();
         return evo;
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("sweepWithHistory: ") + e.what());
+        throw std::runtime_error(failureMessage("sweepWithHistory", e));
     }
 }
 
@@ -5589,7 +5589,7 @@ EvolutionData OcctKernel::loftWithHistory(std::vector<uint32_t> wireIds, bool is
         batch.take();
         return evo;
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("loftWithHistory: ") + e.what());
+        throw std::runtime_error(failureMessage("loftWithHistory", e));
     }
 }
 
@@ -5605,7 +5605,7 @@ EvolutionData OcctKernel::unifySameDomainWithHistory(uint32_t id, std::vector<in
         batch.take();
         return evo;
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("unifySameDomainWithHistory: ") + e.what());
+        throw std::runtime_error(failureMessage("unifySameDomainWithHistory", e));
     }
 }
 
@@ -5625,7 +5625,7 @@ EvolutionData OcctKernel::transformWithHistory(uint32_t id, std::vector<double> 
         batch.take();
         return evo;
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("transformWithHistory: ") + e.what());
+        throw std::runtime_error(failureMessage("transformWithHistory", e));
     }
 }
 
@@ -5638,7 +5638,7 @@ EvolutionData OcctKernel::translateWithHistory(uint32_t id, double dx, double dy
         uint32_t resultId = store(maker.Shape());
         return buildEvolution(maker, resultId, get(resultId), {shape}, inputFaceHashes, hashUpperBound);
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("translateWithHistory: ") + e.what());
+        throw std::runtime_error(failureMessage("translateWithHistory", e));
     }
 }
 
@@ -5657,7 +5657,7 @@ EvolutionData OcctKernel::fuseWithHistory(uint32_t a, uint32_t b, std::vector<in
                                            hashUpperBound);
         return evo;
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("fuseWithHistory: ") + e.what());
+        throw std::runtime_error(failureMessage("fuseWithHistory", e));
     }
 }
 
@@ -5676,7 +5676,7 @@ EvolutionData OcctKernel::cutWithHistory(uint32_t a, uint32_t b, std::vector<int
                                            hashUpperBound);
         return evo;
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("cutWithHistory: ") + e.what());
+        throw std::runtime_error(failureMessage("cutWithHistory", e));
     }
 }
 
@@ -5700,7 +5700,7 @@ EvolutionData OcctKernel::filletWithHistory(uint32_t solidId, std::vector<uint32
         result.take();
         return evo;
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("filletWithHistory: ") + e.what());
+        throw std::runtime_error(failureMessage("filletWithHistory", e));
     }
 }
 
@@ -5713,7 +5713,7 @@ EvolutionData OcctKernel::rotateWithHistory(uint32_t id, double px, double py, d
         uint32_t resultId = store(maker.Shape());
         return buildEvolution(maker, resultId, get(resultId), {shape}, inputFaceHashes, hashUpperBound);
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("rotateWithHistory: ") + e.what());
+        throw std::runtime_error(failureMessage("rotateWithHistory", e));
     }
 }
 
@@ -5726,7 +5726,7 @@ EvolutionData OcctKernel::mirrorWithHistory(uint32_t id, double px, double py, d
         uint32_t resultId = store(maker.Shape());
         return buildEvolution(maker, resultId, get(resultId), {shape}, inputFaceHashes, hashUpperBound);
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("mirrorWithHistory: ") + e.what());
+        throw std::runtime_error(failureMessage("mirrorWithHistory", e));
     }
 }
 
@@ -5739,7 +5739,7 @@ EvolutionData OcctKernel::scaleWithHistory(uint32_t id, double cx, double cy, do
         uint32_t resultId = store(maker.Shape());
         return buildEvolution(maker, resultId, get(resultId), {shape}, inputFaceHashes, hashUpperBound);
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("scaleWithHistory: ") + e.what());
+        throw std::runtime_error(failureMessage("scaleWithHistory", e));
     }
 }
 
@@ -5757,7 +5757,7 @@ EvolutionData OcctKernel::intersectWithHistory(uint32_t a, uint32_t b, std::vect
                                            hashUpperBound);
         return evo;
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("intersectWithHistory: ") + e.what());
+        throw std::runtime_error(failureMessage("intersectWithHistory", e));
     }
 }
 
@@ -5781,7 +5781,7 @@ EvolutionData OcctKernel::chamferWithHistory(uint32_t solidId, std::vector<uint3
         result.take();
         return evo;
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("chamferWithHistory: ") + e.what());
+        throw std::runtime_error(failureMessage("chamferWithHistory", e));
     }
 }
 
@@ -5811,7 +5811,7 @@ EvolutionData OcctKernel::filletRadiiWithHistory(uint32_t solidId, std::vector<u
         result.take();
         return evo;
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("filletRadiiWithHistory: ") + e.what());
+        throw std::runtime_error(failureMessage("filletRadiiWithHistory", e));
     }
 }
 
@@ -5837,7 +5837,7 @@ EvolutionData OcctKernel::chamferDistancesWithHistory(uint32_t solidId, std::vec
         result.take();
         return evo;
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("chamferDistancesWithHistory: ") + e.what());
+        throw std::runtime_error(failureMessage("chamferDistancesWithHistory", e));
     }
 }
 
@@ -5867,7 +5867,7 @@ EvolutionData OcctKernel::chamferDistAnglesWithHistory(uint32_t solidId, std::ve
         result.take();
         return evo;
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("chamferDistAnglesWithHistory: ") + e.what());
+        throw std::runtime_error(failureMessage("chamferDistAnglesWithHistory", e));
     }
 }
 
@@ -5919,7 +5919,7 @@ EvolutionData OcctKernel::draftFacesWithHistory(uint32_t shapeId, std::vector<ui
         result.take();
         return evo;
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("draftFacesWithHistory: ") + e.what());
+        throw std::runtime_error(failureMessage("draftFacesWithHistory", e));
     }
 }
 
@@ -5944,7 +5944,7 @@ EvolutionData OcctKernel::shellWithHistory(uint32_t solidId, std::vector<uint32_
         result.take();
         return evo;
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("shellWithHistory: ") + e.what());
+        throw std::runtime_error(failureMessage("shellWithHistory", e));
     }
 }
 
@@ -5964,7 +5964,7 @@ EvolutionData OcctKernel::offsetWithHistory(uint32_t solidId, double distance, d
         result.take();
         return evo;
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("offsetWithHistory: ") + e.what());
+        throw std::runtime_error(failureMessage("offsetWithHistory", e));
     }
 }
 
@@ -5991,7 +5991,7 @@ EvolutionData OcctKernel::shellWithHistoryAndJoin(uint32_t solidId, std::vector<
         result.take();
         return evo;
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("shellWithHistoryAndJoin: ") + e.what());
+        throw std::runtime_error(failureMessage("shellWithHistoryAndJoin", e));
     }
 }
 
@@ -6013,7 +6013,7 @@ EvolutionData OcctKernel::offsetWithHistoryAndJoin(uint32_t solidId, double dist
         result.take();
         return evo;
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("offsetWithHistoryAndJoin: ") + e.what());
+        throw std::runtime_error(failureMessage("offsetWithHistoryAndJoin", e));
     }
 }
 
@@ -6053,7 +6053,7 @@ EvolutionData OcctKernel::thickenWithHistory(uint32_t shapeId, double thickness,
         result.take();
         return evo;
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("thickenWithHistory: ") + e.what());
+        throw std::runtime_error(failureMessage("thickenWithHistory", e));
     }
 }
 
@@ -6063,7 +6063,7 @@ MeshData OcctKernel::tessellate(uint32_t id, double linearDeflection, double ang
     try {
         return buildMeshData(id, linearDeflection, angularDeflection, false);
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("tessellate: ") + e.what());
+        throw std::runtime_error(failureMessage("tessellate", e));
     }
 }
 
@@ -6071,7 +6071,7 @@ MeshData OcctKernel::tessellateRelative(uint32_t id, double linearDeflection, do
     try {
         return buildMeshData(id, linearDeflection, angularDeflection, true);
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("tessellateRelative: ") + e.what());
+        throw std::runtime_error(failureMessage("tessellateRelative", e));
     }
 }
 
@@ -6079,7 +6079,7 @@ MeshData OcctKernel::meshShape(uint32_t id, double linearDeflection, double angu
     try {
         return tessellate(id, linearDeflection, angularDeflection);
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("meshShape: ") + e.what());
+        throw std::runtime_error(failureMessage("meshShape", e));
     }
 }
 
@@ -6231,7 +6231,7 @@ MeshBatchData OcctKernel::meshBatch(std::vector<uint32_t> ids, double linearDefl
         
         return result;
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("meshBatch: ") + e.what());
+        throw std::runtime_error(failureMessage("meshBatch", e));
     }
 }
 
@@ -6351,7 +6351,7 @@ EdgeData OcctKernel::wireframe(uint32_t id, double deflection, int source) {
         
         return result;
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("wireframe: ") + e.what());
+        throw std::runtime_error(failureMessage("wireframe", e));
     }
 }
 
@@ -6394,7 +6394,7 @@ ProjectionData OcctKernel::projectEdges(uint32_t shapeId, double ox, double oy, 
         
         return result;
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("projectEdges: ") + e.what());
+        throw std::runtime_error(failureMessage("projectEdges", e));
     }
 }
 
@@ -6404,7 +6404,7 @@ void OcctKernel::release(uint32_t id) {
     try {
         arena_.erase(id);
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("release: ") + e.what());
+        throw std::runtime_error(failureMessage("release", e));
     }
 }
 
@@ -6413,7 +6413,7 @@ void OcctKernel::releaseAll() {
         arena_.clear();
         nextId_ = 1;
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("releaseAll: ") + e.what());
+        throw std::runtime_error(failureMessage("releaseAll", e));
     }
 }
 
@@ -6421,7 +6421,7 @@ uint32_t OcctKernel::checkpoint() {
     try {
         return nextId_;
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("checkpoint: ") + e.what());
+        throw std::runtime_error(failureMessage("checkpoint", e));
     }
 }
 
@@ -6435,7 +6435,7 @@ void OcctKernel::releaseSince(uint32_t mark) {
             }
         }
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("releaseSince: ") + e.what());
+        throw std::runtime_error(failureMessage("releaseSince", e));
     }
 }
 
@@ -6443,7 +6443,7 @@ uint32_t OcctKernel::getShapeCount() {
     try {
         return static_cast<uint32_t>(arena_.size());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("getShapeCount: ") + e.what());
+        throw std::runtime_error(failureMessage("getShapeCount", e));
     }
 }
 
@@ -6451,7 +6451,7 @@ uint32_t OcctKernel::makeNullShape() {
     try {
         return store(TopoDS_Shape());
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("makeNullShape: ") + e.what());
+        throw std::runtime_error(failureMessage("makeNullShape", e));
     }
 }
 
@@ -6467,7 +6467,7 @@ uint32_t OcctKernel::topologyIndexCount() {
         }
         return count;
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("topologyIndexCount: ") + e.what());
+        throw std::runtime_error(failureMessage("topologyIndexCount", e));
     }
 }
 
@@ -6482,7 +6482,7 @@ uint32_t OcctKernel::xcafNewDocument() {
         xcafDocs_[id] = XCAFDocRecord{doc, {}, {}, 1};
         return id;
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("xcafNewDocument: ") + e.what());
+        throw std::runtime_error(failureMessage("xcafNewDocument", e));
     }
 }
 
@@ -6500,7 +6500,7 @@ void OcctKernel::xcafClose(uint32_t docId) {
         }
         xcafDocs_.erase(it);
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("xcafClose: ") + e.what());
+        throw std::runtime_error(failureMessage("xcafClose", e));
     }
 }
 
@@ -6524,7 +6524,7 @@ int OcctKernel::xcafAddShape(uint32_t docId, uint32_t shapeId) {
         int facadeId = registerLabel(it->second, label);
         return facadeId;
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("xcafAddShape: ") + e.what());
+        throw std::runtime_error(failureMessage("xcafAddShape", e));
     }
 }
 
@@ -6547,7 +6547,7 @@ int OcctKernel::xcafAddAssembly(uint32_t docId, uint32_t shapeId) {
         int facadeId = registerLabel(it->second, label);
         return facadeId;
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("xcafAddAssembly: ") + e.what());
+        throw std::runtime_error(failureMessage("xcafAddAssembly", e));
     }
 }
 
@@ -6605,7 +6605,7 @@ int OcctKernel::xcafAddComponent(uint32_t docId, int parentLabelId, uint32_t sha
         int facadeId = registerLabel(it->second, compLabel);
         return facadeId;
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("xcafAddComponent: ") + e.what());
+        throw std::runtime_error(failureMessage("xcafAddComponent", e));
     }
 }
 
@@ -6645,7 +6645,7 @@ int OcctKernel::xcafAddReference(uint32_t docId, int parentLabelId, int prototyp
         xcafMarkStale(it->second.staleAssemblies, parentLabel);
         return registerLabel(it->second, component);
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("xcafAddReference: ") + e.what());
+        throw std::runtime_error(failureMessage("xcafAddReference", e));
     }
 }
 
@@ -6658,7 +6658,7 @@ void OcctKernel::xcafSetLengthUnit(uint32_t docId, const std::string& unit) {
         XCAFDoc_DocumentTool::SetLengthUnit(it->second.doc, 1.0, lengthUnit);
         it->second.lengthUnit = lengthUnit;
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("xcafSetLengthUnit: ") + e.what());
+        throw std::runtime_error(failureMessage("xcafSetLengthUnit", e));
     }
 }
 
@@ -6677,7 +6677,7 @@ void OcctKernel::xcafSetColor(uint32_t docId, int labelId, double r, double g, d
         Quantity_Color color(r, g, b, Quantity_TOC_sRGB);
         colorTool->SetColor(label, color, XCAFDoc_ColorGen);
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("xcafSetColor: ") + e.what());
+        throw std::runtime_error(failureMessage("xcafSetColor", e));
     }
 }
 
@@ -6692,7 +6692,7 @@ void OcctKernel::xcafSetName(uint32_t docId, int labelId, const std::string& nam
         // would become its own character.
         TDataStd_Name::Set(label, TCollection_ExtendedString(name.c_str(), true));
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("xcafSetName: ") + e.what());
+        throw std::runtime_error(failureMessage("xcafSetName", e));
     }
 }
 
@@ -6746,7 +6746,7 @@ XCAFLabelInfo OcctKernel::xcafGetLabelInfo(uint32_t docId, int labelId) {
         
         return info;
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("xcafGetLabelInfo: ") + e.what());
+        throw std::runtime_error(failureMessage("xcafGetLabelInfo", e));
     }
 }
 
@@ -6770,7 +6770,7 @@ std::vector<int> OcctKernel::xcafGetChildLabels(uint32_t docId, int parentLabelI
         }
         return ids;
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("xcafGetChildLabels: ") + e.what());
+        throw std::runtime_error(failureMessage("xcafGetChildLabels", e));
     }
 }
 
@@ -6793,7 +6793,7 @@ std::vector<int> OcctKernel::xcafGetRootLabels(uint32_t docId) {
         }
         return ids;
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("xcafGetRootLabels: ") + e.what());
+        throw std::runtime_error(failureMessage("xcafGetRootLabels", e));
     }
 }
 
@@ -6812,7 +6812,7 @@ int OcctKernel::xcafGetReferredLabel(uint32_t docId, int labelId) {
         int facadeId = registerLabel(it->second, referred);
         return facadeId;
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("xcafGetReferredLabel: ") + e.what());
+        throw std::runtime_error(failureMessage("xcafGetReferredLabel", e));
     }
 }
 
@@ -6833,7 +6833,7 @@ std::vector<double> OcctKernel::xcafGetLabelLocation(uint32_t docId, int labelId
         }
         return matrix;
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("xcafGetLabelLocation: ") + e.what());
+        throw std::runtime_error(failureMessage("xcafGetLabelLocation", e));
     }
 }
 
@@ -6855,7 +6855,7 @@ std::vector<int> OcctKernel::xcafGetSubShapeLabels(uint32_t docId, int labelId) 
         }
         return ids;
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("xcafGetSubShapeLabels: ") + e.what());
+        throw std::runtime_error(failureMessage("xcafGetSubShapeLabels", e));
     }
 }
 
@@ -6879,7 +6879,7 @@ int OcctKernel::xcafAddSubShape(uint32_t docId, int labelId, uint32_t shapeId) {
         int facadeId = registerLabel(it->second, subLabel);
         return facadeId;
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("xcafAddSubShape: ") + e.what());
+        throw std::runtime_error(failureMessage("xcafAddSubShape", e));
     }
 }
 
@@ -6893,7 +6893,7 @@ std::string OcctKernel::xcafExportSTEP(uint32_t docId) {
         options.unit = it->second.lengthUnit;
         return writeStep(it->second.doc, options, "xcafExportSTEP");
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("xcafExportSTEP: ") + e.what());
+        throw std::runtime_error(failureMessage("xcafExportSTEP", e));
     }
 }
 
@@ -6907,7 +6907,7 @@ std::string OcctKernel::xcafExportSTEPWithUnit(uint32_t docId, const std::string
         options.unit = stepLengthUnit(unit, "xcafExportSTEPWithUnit");
         return writeStep(it->second.doc, options, "xcafExportSTEPWithUnit");
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("xcafExportSTEPWithUnit: ") + e.what());
+        throw std::runtime_error(failureMessage("xcafExportSTEPWithUnit", e));
     }
 }
 
@@ -6922,7 +6922,7 @@ std::string OcctKernel::xcafExportSTEPWithOptions(uint32_t docId, const std::str
             options.unit = it->second.lengthUnit;
         return writeStep(it->second.doc, options, "xcafExportSTEPWithOptions");
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("xcafExportSTEPWithOptions: ") + e.what());
+        throw std::runtime_error(failureMessage("xcafExportSTEPWithOptions", e));
     }
 }
 
@@ -6952,7 +6952,7 @@ uint32_t OcctKernel::xcafImportSTEP(const std::string& stepData) {
         xcafDocs_[id] = XCAFDocRecord{doc, {}, {}, 1};
         return id;
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("xcafImportSTEP: ") + e.what());
+        throw std::runtime_error(failureMessage("xcafImportSTEP", e));
     }
 }
 
@@ -6965,7 +6965,7 @@ std::string OcctKernel::xcafExportGLB(uint32_t docId, double linDeflection, doub
         return writeGlb(it->second.doc, linDeflection, angDeflection, GltfWriteOptions{},
                         "xcafExportGLB");
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("xcafExportGLB: ") + e.what());
+        throw std::runtime_error(failureMessage("xcafExportGLB", e));
     }
 }
 
@@ -6980,7 +6980,7 @@ std::string OcctKernel::xcafExportGLBWithOptions(uint32_t docId, double linDefle
         return writeGlb(it->second.doc, linDeflection, angDeflection, options,
                         "xcafExportGLBWithOptions");
     } catch (const Standard_Failure& e) {
-        throw std::runtime_error(std::string("xcafExportGLBWithOptions: ") + e.what());
+        throw std::runtime_error(failureMessage("xcafExportGLBWithOptions", e));
     }
 }
 

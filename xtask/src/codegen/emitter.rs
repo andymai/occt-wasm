@@ -59,7 +59,7 @@ fn emit_simple_shape(buf: &mut String, spec: &MethodSpec) {
     let _ = writeln!(buf, "    }} catch (const Standard_Failure& e) {{");
     let _ = writeln!(
         buf,
-        "        throw std::runtime_error(std::string(\"{name}: \") + e.what());"
+        "        throw std::runtime_error(failureMessage(\"{name}\", e));"
     );
     let _ = writeln!(buf, "    }}");
     let _ = writeln!(buf, "}}");
@@ -95,7 +95,7 @@ fn emit_boolean_op(buf: &mut String, spec: &MethodSpec) {
     let _ = writeln!(buf, "    }} catch (const Standard_Failure& e) {{");
     let _ = writeln!(
         buf,
-        "        throw std::runtime_error(std::string(\"{name}: \") + e.what());"
+        "        throw std::runtime_error(failureMessage(\"{name}\", e));"
     );
     let _ = writeln!(buf, "    }}");
     let _ = writeln!(buf, "}}");
@@ -177,7 +177,7 @@ fn emit_fillet_like(buf: &mut String, spec: &MethodSpec) {
     let _ = writeln!(buf, "    }} catch (const Standard_Failure& e) {{");
     let _ = writeln!(
         buf,
-        "        throw std::runtime_error(std::string(\"{name}: \") + e.what());"
+        "        throw std::runtime_error(failureMessage(\"{name}\", e));"
     );
     let _ = writeln!(buf, "    }}");
     let _ = writeln!(buf, "}}");
@@ -211,7 +211,7 @@ fn emit_setup_shape(buf: &mut String, spec: &MethodSpec) {
     let _ = writeln!(buf, "    }} catch (const Standard_Failure& e) {{");
     let _ = writeln!(
         buf,
-        "        throw std::runtime_error(std::string(\"{name}: \") + e.what());"
+        "        throw std::runtime_error(failureMessage(\"{name}\", e));"
     );
     let _ = writeln!(buf, "    }}");
     let _ = writeln!(buf, "}}");
@@ -261,7 +261,7 @@ fn emit_custom_body(buf: &mut String, spec: &MethodSpec) {
     let _ = writeln!(buf, "    }} catch (const Standard_Failure& e) {{");
     let _ = writeln!(
         buf,
-        "        throw std::runtime_error(std::string(\"{name}: \") + e.what());"
+        "        throw std::runtime_error(failureMessage(\"{name}\", e));"
     );
     let _ = writeln!(buf, "    }}");
     let _ = writeln!(buf, "}}");
