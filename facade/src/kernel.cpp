@@ -2238,10 +2238,10 @@ std::string writeStep(const Handle(TDocStd_Document) & doc, const StepWriteOptio
     return oss.str();
 }
 
+// --- glTF export ---
+
 namespace {
 
-// The names are RWMesh_NameFormat's without its prefix, so the TS spelling
-// "productAndInstance" matches case-insensitively.
 RWMesh_NameFormat gltfNameFormat(const std::string& name, const char* op) {
     const std::string key = lowercase(name);
     static const std::pair<const char*, RWMesh_NameFormat> kFormats[] = {

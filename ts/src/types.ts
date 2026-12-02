@@ -316,8 +316,8 @@ export interface GLTFExportOptions {
      * Unit the GLB's lengths are written in (default `"m"`, the unit glTF
      * specifies). The geometry is scaled from the unit the document declares,
      * so a 25.4 mm edge reads as 1 with `"inch"`; a document that declares no
-     * unit is written unscaled. Any other unit than meters departs from the
-     * glTF specification, for consumers that expect the model's own unit.
+     * unit is written unscaled. Any unit but meters departs from the glTF
+     * specification.
      */
     unit?: LengthUnit | undefined;
     /** How nodes are named (default `"instanceOrProduct"`). */

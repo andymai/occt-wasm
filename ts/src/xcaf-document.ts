@@ -396,10 +396,6 @@ export class XCAFDocument {
     /**
      * Export as glTF binary (.glb). Returns raw bytes as Uint8Array.
      *
-     * @param options - the mesh deflections, plus the writer's `unit` (default
-     *     meters, see {@link setLengthUnit}), `nodeNameFormat`,
-     *     `meshNameFormat` and `forceUVExport`; see {@link GLTFExportOptions}.
-     *
      * An `fs` in the options is ignored; the export no longer goes through
      * the Emscripten FS.
      */
@@ -415,10 +411,7 @@ export class XCAFDocument {
         const options = legacy ? maybeOptions : (fsOrOptions as GLTFExportOptions | undefined);
         const linDefl = options?.linearDeflection ?? 0.1;
         const angDefl = options?.angularDeflection ?? 0.5;
-        const unit = options?.unit;
-        const nodeNameFormat = options?.nodeNameFormat;
-        const meshNameFormat = options?.meshNameFormat;
-        const forceUVExport = options?.forceUVExport;
+        const { unit, nodeNameFormat, meshNameFormat, forceUVExport } = options ?? {};
         if (
             unit === undefined &&
             nodeNameFormat === undefined &&
