@@ -541,6 +541,15 @@ export interface OcctRawKernel {
     /** @deprecated Writes /tmp/xcaf_export.glb and returns its path; use `xcafExportGLB`. */
     xcafExportGLTF(docId: number, linDefl: number, angDefl: number): string;
     xcafExportGLB(docId: number, linDefl: number, angDefl: number): Uint8Array;
+    xcafExportGLBWithOptions(
+        docId: number,
+        linDefl: number,
+        angDefl: number,
+        unit: string,
+        nodeNameFormat: string,
+        meshNameFormat: string,
+        forceUVExport: boolean,
+    ): Uint8Array;
 
     // Bulk array marshalling — move large arrays in one HEAP copy instead of
     // N per-element push_back() boundary crossings.

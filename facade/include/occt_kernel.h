@@ -5,6 +5,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -15,6 +16,7 @@
 #include <DESTEP_Parameters.hxx>
 #include <NCollection_IndexedMap.hxx>
 #include <NCollection_List.hxx>
+#include <RWMesh_NameFormat.hxx>
 #include <TCollection_AsciiString.hxx>
 #include <TDF_Label.hxx>
 #include <TDocStd_Application.hxx>
@@ -211,6 +213,28 @@ StepWriteOptions stepWriteOptions(const std::string& unit, const std::string& sc
 std::string writeStep(const TopoDS_Shape& shape, const StepWriteOptions& options, const char* op);
 std::string writeStep(const Handle(TDocStd_Document) & doc, const StepWriteOptions& options,
                       const char* op);
+
+// How an XCAF document is written as glTF. An option left empty keeps what
+// RWGltf_CafWriter does by default, which is what xcafExportGLB writes.
+struct GltfWriteOptions {
+    // The unit the GLB's lengths are written in; the writer's default is meters.
+    std::optional<UnitsMethods_LengthUnit> unit;
+    std::optional<RWMesh_NameFormat> nodeNameFormat;
+    std::optional<RWMesh_NameFormat> meshNameFormat;
+    bool forceUVExport = false;
+};
+
+// A length unit name (as for STEP) and node and mesh name format names
+// ("product", "productAndInstance", ...) for glTF export, case-insensitive;
+// an empty name keeps the writer's default.
+GltfWriteOptions gltfWriteOptions(const std::string& unit, const std::string& nodeNameFormat,
+                                  const std::string& meshNameFormat, bool forceUVExport,
+                                  const char* op);
+
+// GLB bytes for an XCAF document: tessellates its free shapes, then writes the
+// document as `options` asks.
+std::string writeGlb(const Handle(TDocStd_Document) & doc, double linDeflection,
+                     double angDeflection, const GltfWriteOptions& options, const char* op);
 
 // For OCCT writers that only take a file name: runs `write` on a "mem://" URL
 // ending in `extension`, which OCCT's file system keeps in memory, and returns
@@ -864,6 +888,9 @@ class OcctKernel {
     uint32_t xcafImportSTEP(const std::string& stepData);
     std::string xcafExportGLTF(uint32_t docId, double linDeflection, double angDeflection);
     std::string xcafExportGLB(uint32_t docId, double linDeflection, double angDeflection);
+    std::string xcafExportGLBWithOptions(uint32_t docId, double linDeflection, double angDeflection,
+                                         const std::string& unit, const std::string& nodeNameFormat,
+                                         const std::string& meshNameFormat, bool forceUVExport);
 
     // --- Surface-based edge/face ---
     uint32_t makeFaceOnSurface(uint32_t faceId, uint32_t wireId);

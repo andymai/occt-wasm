@@ -41,6 +41,7 @@ export {
     type FillSurfaceOptions,
     type FilletRadius,
     type GLTFExportOptions,
+    type GLTFNameFormat,
     type IndexedAncestors,
     type InitOptions,
     type LabelInfo,

@@ -725,6 +725,41 @@ fn xcaf_export_glb() {
 }
 
 #[test]
+fn xcaf_export_glb_with_options() {
+    let Some(mut kernel) = try_kernel() else {
+        return;
+    };
+    let (doc, _, _) = housing_with_gear(&mut kernel);
+    kernel.xcaf_set_length_unit(doc, "mm").unwrap();
+    let contains = |glb: &[u8], text: &[u8]| glb.windows(text.len()).any(|w| w == text);
+    let plain = kernel.xcaf_export_glb(doc, 0.5, 0.5).unwrap();
+    assert!(contains(&plain, b"gear-1"));
+    assert!(!contains(&plain, b"TEXCOORD_0"));
+
+    let mut export = |unit: &str, node: &str, mesh: &str, uvs: bool| {
+        kernel.xcaf_export_glb_with_options(doc, 0.5, 0.5, unit, node, mesh, uvs)
+    };
+    assert_eq!(export("", "", "", false).unwrap(), plain);
+
+    // The document is in millimeters, so the default GLB is in meters.
+    assert_ne!(export("mm", "", "", false).unwrap(), plain);
+
+    let unnamed = export("", "empty", "empty", false).unwrap();
+    assert!(!contains(&unnamed, b"gear-1"));
+
+    let uvs = export("", "", "", true).unwrap();
+    assert!(contains(&uvs, b"TEXCOORD_0"));
+
+    for (unit, node, mesh) in [("furlong", "", ""), ("", "bogus", ""), ("", "", "bogus")] {
+        assert!(
+            export(unit, node, mesh, false).is_err(),
+            "accepted unit {unit:?}, node {node:?}, mesh {mesh:?}"
+        );
+    }
+    kernel.xcaf_close(doc).unwrap();
+}
+
+#[test]
 fn xcaf_step_roundtrip() {
     let Some(mut kernel) = try_kernel() else {
         return;

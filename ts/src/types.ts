@@ -290,12 +290,45 @@ export interface LabelInfo {
     shapeHandle: ShapeHandle | null;
 }
 
+/**
+ * How glTF export names nodes and meshes, after the XCAF labels they come
+ * from: the product (the part or assembly a label defines), the instance (the
+ * component that places it), a fallback between the two, or both, as
+ * `"Product [Instance]"`. `"productAndInstanceAndOcaf"` appends the label's
+ * OCAF entry, and `"empty"` writes no name.
+ */
+export type GLTFNameFormat =
+    | "empty"
+    | "product"
+    | "instance"
+    | "instanceOrProduct"
+    | "productOrInstance"
+    | "productAndInstance"
+    | "productAndInstanceAndOcaf";
+
 /** Options for glTF export via XCAF. */
 export interface GLTFExportOptions {
-    /** Maximum chord deviation for mesh generation. */
+    /** Maximum chord deviation for mesh generation, in the document's unit. */
     linearDeflection?: number | undefined;
     /** Maximum angular deviation in radians for mesh generation. */
     angularDeflection?: number | undefined;
+    /**
+     * Unit the GLB's lengths are written in (default `"m"`, the unit glTF
+     * specifies). The geometry is scaled from the unit the document declares,
+     * so a 25.4 mm edge reads as 1 with `"inch"`; a document that declares no
+     * unit is written unscaled. Any unit but meters departs from the glTF
+     * specification.
+     */
+    unit?: LengthUnit | undefined;
+    /** How nodes are named (default `"instanceOrProduct"`). */
+    nodeNameFormat?: GLTFNameFormat | undefined;
+    /** How meshes are named (default `"product"`). */
+    meshNameFormat?: GLTFNameFormat | undefined;
+    /**
+     * Write texture coordinates (`TEXCOORD_0`) for every primitive, also for
+     * parts without a texture (default `false`).
+     */
+    forceUVExport?: boolean | undefined;
 }
 
 /**
@@ -978,7 +1011,7 @@ function parseFaultyEdges(message: string): ShapeHandle[] | undefined {
 /** Operation categories used to infer error codes from context. */
 const BOOLEAN_OPS = new Set(["fuse", "cut", "common", "intersect", "section", "sectionPlane", "fuseAll", "cutAll", "split", "booleanPipeline", "fuseWithHistory", "cutWithHistory", "intersectWithHistory"]);
 const TESSELLATION_OPS = new Set(["tessellate", "wireframe", "meshShape", "meshBatch"]);
-const IO_OPS = new Set(["importStep", "exportStep", "importStl", "exportStl", "toBREP", "fromBREP", "toBREPBinary", "fromBREPBinary", "xcafExportSTEP", "xcafImportSTEP", "xcafExportGLTF", "xcafExportGLB"]);
+const IO_OPS = new Set(["importStep", "exportStep", "importStl", "exportStl", "toBREP", "fromBREP", "toBREPBinary", "fromBREPBinary", "xcafExportSTEP", "xcafImportSTEP", "xcafExportGLTF", "xcafExportGLB", "xcafExportGLBWithOptions"]);
 const HEALING_OPS = new Set(["fixShape", "unifySameDomain", "unifySameDomainWithHistory", "healSolid", "healFace", "healWire", "fixFaceOrientations", "removeDegenerateEdges", "fixWireOnFace", "buildCurves3d"]);
 
 /**

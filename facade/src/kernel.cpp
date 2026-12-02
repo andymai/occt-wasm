@@ -66,6 +66,7 @@
 #include <NCollection_Array2.hxx>
 #include <NCollection_IndexedDataMap.hxx>
 #include <NCollection_List.hxx>
+#include <NCollection_Sequence.hxx>
 #include <NCollection_Vec3.hxx>
 #include <OSD.hxx>
 #include <OSD_FileSystem.hxx>
@@ -73,6 +74,7 @@
 #include <Poly_Triangulation.hxx>
 #include <Precision.hxx>
 #include <Quantity_Color.hxx>
+#include <RWGltf_CafWriter.hxx>
 #include <RWStl_Reader.hxx>
 #include <STEPCAFControl_Writer.hxx>
 #include <STEPControl_StepModelType.hxx>
@@ -96,6 +98,7 @@
 #include <TopoDS_Iterator.hxx>
 #include <TopoDS_Vertex.hxx>
 #include <TopoDS_Wire.hxx>
+#include <UnitsMethods.hxx>
 #include <XCAFDoc_ColorTool.hxx>
 #include <XCAFDoc_ColorType.hxx>
 #include <XCAFDoc_DocumentTool.hxx>
@@ -2233,6 +2236,86 @@ std::string writeStep(const Handle(TDocStd_Document) & doc, const StepWriteOptio
         throw std::runtime_error(std::string(op) + ": write failed");
     }
     return oss.str();
+}
+
+// --- glTF export ---
+
+namespace {
+
+RWMesh_NameFormat gltfNameFormat(const std::string& name, const char* op) {
+    const std::string key = lowercase(name);
+    static const std::pair<const char*, RWMesh_NameFormat> kFormats[] = {
+        {"empty", RWMesh_NameFormat_Empty},
+        {"product", RWMesh_NameFormat_Product},
+        {"instance", RWMesh_NameFormat_Instance},
+        {"instanceorproduct", RWMesh_NameFormat_InstanceOrProduct},
+        {"productorinstance", RWMesh_NameFormat_ProductOrInstance},
+        {"productandinstance", RWMesh_NameFormat_ProductAndInstance},
+        {"productandinstanceandocaf", RWMesh_NameFormat_ProductAndInstanceAndOcaf},
+    };
+    for (const auto& format : kFormats) {
+        if (key == format.first) {
+            return format.second;
+        }
+    }
+    throw std::runtime_error(std::string(op) + ": unknown glTF name format '" + name +
+                             "' (expected empty, product, instance, instanceOrProduct, "
+                             "productOrInstance, productAndInstance or productAndInstanceAndOcaf)");
+}
+
+} // namespace
+
+GltfWriteOptions gltfWriteOptions(const std::string& unit, const std::string& nodeNameFormat,
+                                  const std::string& meshNameFormat, bool forceUVExport,
+                                  const char* op) {
+    GltfWriteOptions options;
+    if (!unit.empty()) {
+        options.unit = stepLengthUnit(unit, op);
+    }
+    if (!nodeNameFormat.empty()) {
+        options.nodeNameFormat = gltfNameFormat(nodeNameFormat, op);
+    }
+    if (!meshNameFormat.empty()) {
+        options.meshNameFormat = gltfNameFormat(meshNameFormat, op);
+    }
+    options.forceUVExport = forceUVExport;
+    return options;
+}
+
+std::string writeGlb(const Handle(TDocStd_Document) & doc, double linDeflection,
+                     double angDeflection, const GltfWriteOptions& options, const char* op) {
+    Handle(XCAFDoc_ShapeTool) shapeTool = XCAFDoc_DocumentTool::ShapeTool(doc->Main());
+    NCollection_Sequence<TDF_Label> labels;
+    shapeTool->GetFreeShapes(labels);
+    for (int i = 1; i <= labels.Length(); ++i) {
+        TopoDS_Shape shape;
+        if (shapeTool->GetShape(labels.Value(i), shape)) {
+            BRepMesh_IncrementalMesh mesh(shape, linDeflection, Standard_False, angDeflection,
+                                          Standard_True);
+        }
+    }
+
+    NCollection_IndexedDataMap<TCollection_AsciiString, TCollection_AsciiString> fileInfo;
+    return writeToMemory(".glb", [&](const TCollection_AsciiString& url) {
+        Handle(RWGltf_CafWriter) writer = new RWGltf_CafWriter(url, Standard_True);
+        writer->SetTransformationFormat(RWGltf_WriterTrsfFormat_Compact);
+        if (options.unit) {
+            // Perform converts from the unit the document declares into this one, which
+            // the converter takes as its size in meters.
+            writer->ChangeCoordinateSystemConverter().SetOutputLengthUnit(
+                UnitsMethods::GetLengthUnitScale(*options.unit, UnitsMethods_LengthUnit_Meter));
+        }
+        if (options.nodeNameFormat) {
+            writer->SetNodeNameFormat(*options.nodeNameFormat);
+        }
+        if (options.meshNameFormat) {
+            writer->SetMeshNameFormat(*options.meshNameFormat);
+        }
+        writer->SetForcedUVExport(options.forceUVExport);
+        if (!writer->Perform(doc, fileInfo, Message_ProgressRange())) {
+            throw std::runtime_error(std::string(op) + ": write failed");
+        }
+    });
 }
 
 int OcctKernel::registerLabel(XCAFDocRecord& record, const TDF_Label& label) {

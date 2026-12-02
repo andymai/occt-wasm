@@ -399,6 +399,8 @@ pub(crate) struct GeneratedFuncs {
     fn_xcaf_export_step_with_options: TypedFunc<(u32, i32, i32, i32, i32), i32>,
     fn_xcaf_import_step: TypedFunc<(i32, i32), u32>,
     fn_xcaf_export_glb: TypedFunc<(u32, f64, f64), i32>,
+    fn_xcaf_export_glb_with_options:
+        TypedFunc<(u32, f64, f64, i32, i32, i32, i32, i32, i32, i32), i32>,
 }
 
 impl GeneratedFuncs {
@@ -717,6 +719,8 @@ impl GeneratedFuncs {
                 .get_typed_func(&mut store, "occt_xcaf_export_step_with_options")?,
             fn_xcaf_import_step: instance.get_typed_func(&mut store, "occt_xcaf_import_step")?,
             fn_xcaf_export_glb: instance.get_typed_func(&mut store, "occt_xcaf_export_glb")?,
+            fn_xcaf_export_glb_with_options: instance
+                .get_typed_func(&mut store, "occt_xcaf_export_glb_with_options")?,
         })
     }
 }
@@ -6188,6 +6192,60 @@ impl crate::kernel::OcctKernel {
             .call(&mut self.store, (doc_id.0, lin_deflection, ang_deflection))?;
         if len < 0 {
             return Err(self.read_last_error("xcaf_export_glb"));
+        }
+        self.read_bytes_result()
+    }
+
+    pub fn xcaf_export_glb_with_options(
+        &mut self,
+        doc_id: DocumentHandle,
+        lin_deflection: f64,
+        ang_deflection: f64,
+        unit: &str,
+        node_name_format: &str,
+        mesh_name_format: &str,
+        force_uv_export: bool,
+    ) -> OcctResult<Vec<u8>> {
+        let unit_ptr = self.write_bytes(unit.as_bytes())?;
+        let unit_len = unit.len() as u32;
+        let node_name_format_ptr = match self.write_bytes(node_name_format.as_bytes()) {
+            Ok(ptr) => ptr,
+            Err(e) => {
+                let _ = self.free_bytes(unit_ptr);
+                return Err(e);
+            }
+        };
+        let node_name_format_len = node_name_format.len() as u32;
+        let mesh_name_format_ptr = match self.write_bytes(mesh_name_format.as_bytes()) {
+            Ok(ptr) => ptr,
+            Err(e) => {
+                let _ = self.free_bytes(unit_ptr);
+                let _ = self.free_bytes(node_name_format_ptr);
+                return Err(e);
+            }
+        };
+        let mesh_name_format_len = mesh_name_format.len() as u32;
+        let len = self.generated.fn_xcaf_export_glb_with_options.call(
+            &mut self.store,
+            (
+                doc_id.0,
+                lin_deflection,
+                ang_deflection,
+                unit_ptr as i32,
+                unit_len as i32,
+                node_name_format_ptr as i32,
+                node_name_format_len as i32,
+                mesh_name_format_ptr as i32,
+                mesh_name_format_len as i32,
+                i32::from(force_uv_export),
+            ),
+        );
+        self.free_bytes(unit_ptr)?;
+        self.free_bytes(node_name_format_ptr)?;
+        self.free_bytes(mesh_name_format_ptr)?;
+        let len = len?;
+        if len < 0 {
+            return Err(self.read_last_error("xcaf_export_glb_with_options"));
         }
         self.read_bytes_result()
     }
