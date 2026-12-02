@@ -1,0 +1,26 @@
+test/gltf-export-options.test.ts
+  s_adfa5711487af8::t_23cc1e8c188e47 14
+  s_adfa5711487af8::t_06d45c000358e5 127-128
+  s_adfa5711487af8::t_e98872708cbe3b 98-115,135-157,159-183,185-192
+  s_adfa5711487af8::t_fd24da772b240a 213
+  s_adfa5711487af8::t_51ade38a827166 7,35,37,73-78
+  s_adfa5711487af8::t_95a8387de86ffe 25
+  s_adfa5711487af8::t_0e3f61af013550 117-118,121,125-126,131
+  s_adfa5711487af8::t_fd02e19fd17c5e 116,119-120,122-124,129-130,132-134
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a77c311c276eb4a63b10838bc3bfb1eece4417cb",
+  "prompts": {},
+  "sessions": {
+    "s_adfa5711487af8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0054ddd3-2b7f-4c27-ac9c-e3ad27edf891",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
