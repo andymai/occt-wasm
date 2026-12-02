@@ -140,6 +140,52 @@ describe("an inward shell or offset that reaches past the middle of a solid is a
         expect(kernel.getVolume(id)).toBeCloseTo(0.02 * 10.02 * 20.02, 4);
     });
 
+    // Next to the solid the cavity is small, but the walls moved the whole depth.
+    it.each([
+        [10, 4.99, 0.02 * 0.02 * 5.01],
+        [1000, 499, 2 * 2 * 501],
+    ])("a shell of a cube of %s with walls of %s still leaves its small cavity", (side, depth, cavity) => {
+        const solid = kernel.makeBox(side, side, side);
+        const top = kernel.getSubShapes(solid, "face").filter((f: number) => {
+            const bounds = kernel.getBoundingBox(f);
+            return Math.abs(bounds.zmin - side) < 1e-6 && Math.abs(bounds.zmax - side) < 1e-6;
+        });
+        const result = kernel.shell(solid, top, depth, 1e-6);
+
+        expect(kernel.isValid(result)).toBe(true);
+        expect(side ** 3 - kernel.getVolume(result)).toBeCloseTo(cavity, 3);
+    });
+
+    it("offsets a solid with freeform faces by a small distance", () => {
+        const ring = Array.from({ length: 120 }, (_, i) => {
+            const t = (2 * Math.PI * i) / 120;
+            const r = 20 + 2 * Math.cos(12 * t);
+            return { x: r * Math.cos(t), y: r * Math.sin(t), z: 0 };
+        });
+        const prism = kernel.extrude(
+            kernel.makeFace(kernel.makeWire([kernel.interpolatePoints(ring, true)])),
+            0,
+            0,
+            10,
+        );
+        const area = kernel.getVolume(prism) / 10;
+
+        for (const distance of [-0.001, -0.1, -0.5]) {
+            const inner = kernel.offset(prism, distance, 1e-6);
+
+            expect(kernel.isValid(inner)).toBe(true);
+            expect(kernel.getVolume(inner)).toBeGreaterThan(0.5 * area * 10);
+            expect(kernel.getVolume(inner)).toBeLessThan(area * 10);
+        }
+    });
+
+    it("leaves an inside-out solid to the caller, as an offset that grows it", () => {
+        const inside = kernel.reverseShape(slab());
+
+        expect(kernel.isValid(kernel.offset(inside, -1, 1e-6))).toBe(true);
+        expect(kernel.isValid(kernel.thicken(inside, -1, 1e-6))).toBe(true);
+    });
+
     it.each([
         ["thicken", (shape: number) => kernel.thicken(shape, -5, 1e-6)],
         ["thickenWithHistory", (shape: number) => kernel.thickenWithHistory(shape, -5, 1e-6, [], 1000)],

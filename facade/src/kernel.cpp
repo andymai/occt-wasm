@@ -545,22 +545,25 @@ const TopoDS_Shape& requireInwardResult(const TopoDS_Shape& result, const TopoDS
     if (!(depth > 0.0) || input.IsNull() || input.ShapeType() != TopAbs_SOLID) {
         return result;
     }
-    const std::string failure = std::string(op) + ": operation failed, ";
-    if (!BRepCheck_Analyzer(result).IsValid()) {
-        throw std::runtime_error(failure + "the result is not a valid solid");
-    }
     GProp_GProps before;
+    volumeProperties(input, before);
+    // OCCT grows an inside-out solid where it shrinks a right-way-out one, so the sizes below
+    // tell nothing about it.
+    if (!(before.Mass() > 0.0)) {
+        return result;
+    }
+    const std::string failure = std::string(op) + ": operation failed, ";
     GProp_GProps after;
-    GProp_GProps area;
-    BRepGProp::VolumeProperties(input, before);
-    BRepGProp::VolumeProperties(result, after);
-    BRepGProp::SurfaceProperties(input, area);
+    volumeProperties(result, after);
     if (!(after.Mass() > 0.0)) {
         throw std::runtime_error(failure + "nothing is left of the solid");
     }
-    // Inward by `depth`, the walls give up about depth times the area of the solid.
-    if (!(before.Mass() - after.Mass() > 1e-6 * depth * area.Mass())) {
+    // A result that is the input as it was holds the same volume, to the last digits.
+    if (!(before.Mass() - after.Mass() > 1e-9 * before.Mass())) {
         throw std::runtime_error(failure + "the solid is too thin for this depth");
+    }
+    if (!BRepCheck_Analyzer(result).IsValid() && BRepCheck_Analyzer(input).IsValid()) {
+        throw std::runtime_error(failure + "the result is not a valid solid");
     }
     return result;
 }

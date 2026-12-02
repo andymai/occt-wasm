@@ -635,8 +635,8 @@ export class OcctKernel {
 
     /**
      * Hollow a solid by removing the listed faces and offsetting remaining
-     * faces inward by `thickness`. Throws if the walls are as thick as half
-     * the solid or thicker, where no cavity is left.
+     * faces inward by `thickness`. Throws if the walls leave no cavity, or a
+     * result that is not a valid solid.
      *
      * @param tolerance - OCCT precision for the thick-solid reconstruction.
      *     Use `1e-6` for precise shells (matches brepjs default); `1e-3` is a
@@ -661,7 +661,7 @@ export class OcctKernel {
      * Offset all faces of a solid by `distance`. A compound around one shape,
      * as a boolean result can be, offsets as that shape. Throws if the offset
      * leaves no shape, or if an inward offset leaves a solid with no volume or
-     * one that is not valid.
+     * a result that is not a valid solid.
      *
      * @param tolerance - OCCT precision for the offset reconstruction. Use
      *     `1e-6` for precise offsets (matches brepjs default); `1e-3` is a

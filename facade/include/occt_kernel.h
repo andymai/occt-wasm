@@ -111,8 +111,8 @@ TopoDS_Shape soleMember(const TopoDS_Shape& shape);
 // OCCT's offset builders can report success and hold no shape, or an empty one.
 const TopoDS_Shape& requireShape(const TopoDS_Shape& shape, const char* op);
 // An inward shell, offset or thicken of a solid that reaches past the middle of a thin part can
-// leave a solid that is not valid, one with no volume, or the input as it was. `depth` is how far
-// the walls move inward, so a call that moves them outward (not above 0) passes as it is.
+// leave a solid with no volume, the input as it was, or a solid that is not valid. `depth` is how
+// far the walls move inward, so a call that moves them outward (not above 0) passes as it is.
 const TopoDS_Shape& requireInwardResult(const TopoDS_Shape& result, const TopoDS_Shape& input,
                                         double depth, const char* op);
 
