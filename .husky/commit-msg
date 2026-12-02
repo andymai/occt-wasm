@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 
-npx --no -- commitlint --edit "$1" 2>/dev/null || {
+if ! npx --no -- commitlint --version >/dev/null 2>&1; then
   echo "commitlint not available, skipping commit message check."
   echo "Run 'npm install' to enable conventional commit enforcement."
-}
+  exit 0
+fi
+
+npx --no -- commitlint --edit "$1"
