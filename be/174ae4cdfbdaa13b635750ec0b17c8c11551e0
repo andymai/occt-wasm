@@ -1,0 +1,35 @@
+facade/src/kernel.cpp
+  s_adfa5711487af8::t_cd67bc8d8e8cf6 543-565
+  s_adfa5711487af8::t_4d4c0f60f4ceab 17
+  s_adfa5711487af8::t_68e6df9675c3eb 566-567
+xtask/src/codegen/config.rs
+  s_adfa5711487af8::t_7408358026a6c0 875-876,898,933-934,962,6139-6140,6167,6205-6206,6239
+  s_adfa5711487af8::t_96fb3a423ddcdd 1089-1090,6289-6290
+ts/src/index.ts
+  s_adfa5711487af8::t_0009ad836fee33 638-639,663-664,2495-2498
+facade/include/occt_kernel.h
+  s_adfa5711487af8::t_cd67bc8d8e8cf6 113-117
+test/offset-results.test.ts
+  s_adfa5711487af8::t_344ba6c15d195d 71-74,76,78-81,83,87-90
+  s_adfa5711487af8::t_540bbd1159dbe5 62-70,75,77,82,84-86,91-100,103-105,107-150
+  s_adfa5711487af8::t_a6cc0634f79f0c 151-168
+  s_adfa5711487af8::t_f28fefd7c1dee1 101-102,106
+facade/generated/kernel.cpp
+  s_adfa5711487af8::t_c036a49dfd1408 2151-2152,2166,2186-2187,2203,2292-2293,5941-5942,5961,5988-5989,6010,6049-6050
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "be174ae4cdfbdaa13b635750ec0b17c8c11551e0",
+  "prompts": {},
+  "sessions": {
+    "s_adfa5711487af8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0054ddd3-2b7f-4c27-ac9c-e3ad27edf891",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
