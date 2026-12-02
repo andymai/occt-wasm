@@ -27,5 +27,7 @@ Licenses
 
     OCCT:           LGPL-2.1-only WITH OCCT-exception-1.0
                     (LICENSE_LGPL_21.txt, OCCT_LGPL_EXCEPTION.txt)
+    RapidJSON:      MIT
+                    (LICENSE_RAPIDJSON.txt)
     occt-wasm code: MIT OR Apache-2.0
                     (LICENSE-MIT, LICENSE-APACHE)
