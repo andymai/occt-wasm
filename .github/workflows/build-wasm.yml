@@ -7,6 +7,10 @@ on:
         description: Build in release mode (LTO + wasm-opt)
         type: boolean
         default: false
+      ref:
+        description: Git ref to build. Empty builds the ref that started the workflow.
+        type: string
+        default: ""
     outputs:
       artifact-name:
         description: Name of the uploaded dist artifact
@@ -21,7 +25,21 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           submodules: recursive
+
+      # The image bakes the OCCT sources its libs came from. Compare the inputs of
+      # the library build only: the baked tree also holds build directories.
+      - name: Check the builder image's OCCT sources
+        run: |
+          status=0
+          for input in src adm CMakeLists.txt; do
+            diff -rq "/workspace/occt/$input" "occt/$input" || status=1
+          done
+          if [ "$status" -ne 0 ]; then
+            echo "::error::The builder image holds different OCCT sources than the occt submodule. Rebuild and push the image with scripts/builder-image.sh, then rerun."
+            exit 1
+          fi
 
       - name: Link pre-built OCCT libs
         run: |

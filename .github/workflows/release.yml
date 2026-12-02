@@ -49,6 +49,9 @@ jobs:
     uses: ./.github/workflows/build-wasm.yml
     with:
       release: true
+      # The publish job ships this build under the tag, so build the tag. A
+      # manual dispatch runs on main unless it names another ref.
+      ref: ${{ needs.release-please.outputs.tag_name || inputs.tag }}
 
   publish:
     name: Publish to npm
