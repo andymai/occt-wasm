@@ -4,13 +4,14 @@
  * is what the writer's defaults produce.
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { describe, it, expect, beforeAll, afterEach, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, beforeEach, afterEach, afterAll } from "vitest";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
 let kernel: any;
+let OcctErrorCode: any;
 
 beforeAll(async () => {
     const jsPath = resolve(__dirname, "../dist/occt-wasm.js");
@@ -21,6 +22,7 @@ beforeAll(async () => {
     });
     const mod = await import(resolve(__dirname, "../ts/src/index.ts"));
     kernel = new (mod.OcctKernel as any)(Module);
+    OcctErrorCode = mod.OcctErrorCode;
 }, 30_000);
 
 afterEach(() => kernel.releaseAll());
@@ -30,9 +32,9 @@ afterAll(() => kernel[Symbol.dispose]());
  * A housing with one gear placed in it. The gear's product is "gear" and its
  * instance, the component that places it, "gear-1".
  */
-function gearAssembly(unit?: string) {
+function gearAssembly() {
     const doc = kernel.createXCAFDocument();
-    if (unit !== undefined) doc.setLengthUnit(unit);
+    doc.setLengthUnit("mm");
     const root = doc.addShape(kernel.makeBox(1000, 1000, 1000), { name: "housing" });
     const component = doc.addChild(root, kernel.makeCylinder(100, 200), {
         name: "gear-1",
@@ -68,8 +70,13 @@ const hasUVs = (bytes: Uint8Array): boolean =>
     );
 
 describe("XCAFDocument.exportGLTF options", () => {
+    let doc: any;
+    beforeEach(() => {
+        doc = gearAssembly();
+    });
+    afterEach(() => doc.close());
+
     it("writes the same GLB as before when the options name the writer's defaults", () => {
-        const doc = gearAssembly("mm");
         const plain = doc.exportGLTF();
         const explicit = doc.exportGLTF({
             unit: "m",
@@ -78,7 +85,6 @@ describe("XCAFDocument.exportGLTF options", () => {
             forceUVExport: false,
         });
         expect(explicit).toEqual(plain);
-        doc.close();
     });
 
     it.each([
@@ -86,31 +92,109 @@ describe("XCAFDocument.exportGLTF options", () => {
         ["m", 2],
         ["inch", 2000 / 25.4],
     ])("writes the GLB in %s", (unit, reach) => {
-        const doc = gearAssembly("mm");
         expect(glbReach(doc.exportGLTF({ unit: unit as any }))).toBeCloseTo(reach, 3);
-        doc.close();
     });
 
-    it("names nodes and meshes in the formats asked for", () => {
-        const doc = gearAssembly("mm");
+    it("names nodes after their instance and meshes after their product by default", () => {
         const plain = doc.exportGLTF();
-        expect(nodeNames(plain)).toContain("gear-1");
-        expect(nodeNames(plain)).not.toContain("gear [gear-1]");
-        expect(meshNames(plain)).toContain("gear");
+        expect(nodeNames(plain)).toEqual(["housing", "housing", "gear-1"]);
+        expect(meshNames(plain)).toEqual(["housing", "gear"]);
+    });
 
-        const named = doc.exportGLTF({ nodeNameFormat: "productAndInstance", meshNameFormat: "empty" });
-        expect(nodeNames(named)).toContain("gear [gear-1]");
-        expect(meshNames(named)).toHaveLength(meshNames(plain).length);
-        expect(meshNames(named).length).toBeGreaterThan(0);
-        expect(meshNames(named).every((name) => !name)).toBe(true);
-        doc.close();
+    it.each([
+        ["product", ["housing", "housing", "gear"], ["housing", "gear"]],
+        ["instance", ["housing", "housing", "gear-1"], ["housing", "gear-1"]],
+        ["instanceOrProduct", ["housing", "housing", "gear-1"], ["housing", "gear-1"]],
+        ["productOrInstance", ["housing", "housing", "gear"], ["housing", "gear"]],
+        ["productAndInstance", ["housing", "housing", "gear [gear-1]"], ["housing", "gear [gear-1]"]],
+    ])("names nodes and meshes as %s", (format, nodes, meshes) => {
+        const glb = doc.exportGLTF({ nodeNameFormat: format as any, meshNameFormat: format as any });
+        expect(nodeNames(glb)).toEqual(nodes);
+        expect(meshNames(glb)).toEqual(meshes);
+    });
+
+    it.each([
+        ["product", ["", "washer"]],
+        ["instance", ["bolt-1", ""]],
+        ["instanceOrProduct", ["bolt-1", "washer"]],
+        ["productOrInstance", ["bolt-1", "washer"]],
+    ])("falls back between an empty instance and product name as %s does", (format, names) => {
+        const parts = kernel.createXCAFDocument();
+        parts.setLengthUnit("mm");
+        const root = parts.addShape(kernel.makeBox(1000, 1000, 1000), { name: "housing" });
+        const bolt = parts.addChild(root, kernel.makeBox(10, 10, 10), { name: "bolt-1" });
+        parts.setName(parts.getReferredLabel(bolt), "");
+        const washer = parts.addChild(root, kernel.makeBox(20, 20, 2));
+        parts.setName(washer, "");
+        parts.setName(parts.getReferredLabel(washer), "washer");
+        const glb = parts.exportGLTF({ nodeNameFormat: format as any });
+        expect(nodeNames(glb).slice(2).map((name) => name ?? "")).toEqual(names);
+        parts.close();
+    });
+
+    it("writes no names with empty", () => {
+        const glb = doc.exportGLTF({ nodeNameFormat: "empty", meshNameFormat: "empty" });
+        expect(nodeNames(glb)).toHaveLength(3);
+        expect(meshNames(glb)).toHaveLength(2);
+        expect([...nodeNames(glb), ...meshNames(glb)].every((name) => !name)).toBe(true);
+    });
+
+    it("adds the OCAF entry of the label with productAndInstanceAndOcaf", () => {
+        const glb = doc.exportGLTF({ nodeNameFormat: "productAndInstanceAndOcaf" });
+        expect(nodeNames(glb)).toEqual([
+            expect.stringMatching(/^housing \[[\d:]+\]$/),
+            expect.stringMatching(/^housing \[[\d:]+\]$/),
+            expect.stringMatching(/^gear \[gear-1\] \[[\d:]+\]$/),
+        ]);
+    });
+
+    it("matches option names in any case", () => {
+        const glb = doc.exportGLTF({ unit: "MM", nodeNameFormat: "PRODUCTANDINSTANCE" } as any);
+        expect(nodeNames(glb)).toContain("gear [gear-1]");
+        expect(glbReach(glb)).toBeCloseTo(2000, 3);
+    });
+
+    it("leaves the options that are not set at their defaults", () => {
+        const plain = doc.exportGLTF();
+        const others = (glb: Uint8Array) => ({
+            nodes: nodeNames(glb),
+            meshes: meshNames(glb),
+            reach: glbReach(glb),
+            uvs: hasUVs(glb),
+        });
+        const expected = others(plain);
+        expect(others(doc.exportGLTF({ forceUVExport: true }))).toEqual({ ...expected, uvs: true });
+        expect(others(doc.exportGLTF({ unit: "mm" }))).toEqual({ ...expected, reach: 2000 });
+        expect(others(doc.exportGLTF({ meshNameFormat: "instance" }))).toEqual({
+            ...expected,
+            meshes: ["housing", "gear-1"],
+        });
+    });
+
+    it("leaves later exports without options unchanged", () => {
+        const before = doc.exportGLTF();
+        doc.exportGLTF({ unit: "mm", nodeNameFormat: "empty", meshNameFormat: "empty", forceUVExport: true });
+        expect(doc.exportGLTF()).toEqual(before);
+    });
+
+    it("takes the options after the legacy fs argument", () => {
+        const fs = { readFile: () => undefined, unlink: () => undefined } as any;
+        expect(doc.exportGLTF(fs, { unit: "mm" })).toEqual(doc.exportGLTF({ unit: "mm" }));
+    });
+
+    it("writes a document that declares no unit as it is, whatever unit is asked for", () => {
+        const bare = kernel.createXCAFDocument();
+        bare.addShape(kernel.makeBox(1000, 1000, 1000), { name: "housing" });
+        const plain = bare.exportGLTF();
+        expect(glbReach(plain)).toBeCloseTo(1000, 3);
+        expect(bare.exportGLTF({ unit: "inch" })).toEqual(plain);
+        expect(bare.exportGLTF({ unit: "mm" })).toEqual(plain);
+        bare.close();
     });
 
     it("writes texture coordinates for untextured parts only when asked to", () => {
-        const doc = gearAssembly("mm");
         expect(hasUVs(doc.exportGLTF())).toBe(false);
         expect(hasUVs(doc.exportGLTF({ forceUVExport: true }))).toBe(true);
-        doc.close();
     });
 
     it.each([
@@ -118,7 +202,6 @@ describe("XCAFDocument.exportGLTF options", () => {
         [{ meshNameFormat: "part" }, /unknown glTF name format 'part'/],
         [{ unit: "furlong" }, /unknown length unit 'furlong'/],
     ])("rejects an unknown option value: %o", (options, message) => {
-        const doc = gearAssembly("mm");
         let error: any;
         try {
             doc.exportGLTF(options as any);
@@ -127,7 +210,7 @@ describe("XCAFDocument.exportGLTF options", () => {
         }
         expect(error?.message).toMatch(message);
         expect(error?.operation).toBe("xcafExportGLBWithOptions");
+        expect(error?.code).toBe(OcctErrorCode.ImportExportFailed);
         expect(error?.message).not.toMatch(/xcafExportGLBWithOptions: xcafExportGLBWithOptions/);
-        doc.close();
     });
 });
