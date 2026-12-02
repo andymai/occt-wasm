@@ -28,8 +28,18 @@ jobs:
           ref: ${{ inputs.ref }}
           submodules: recursive
 
+      # The image bakes the OCCT sources its libs came from. Compare the inputs of
+      # the library build only: the baked tree also holds build directories.
       - name: Check the builder image's OCCT sources
-        run: scripts/check-builder-image.sh
+        run: |
+          status=0
+          for input in src adm CMakeLists.txt; do
+            diff -rq "/workspace/occt/$input" "occt/$input" || status=1
+          done
+          if [ "$status" -ne 0 ]; then
+            echo "::error::The builder image holds different OCCT sources than the occt submodule. Rebuild and push the image with scripts/builder-image.sh, then rerun."
+            exit 1
+          fi
 
       - name: Link pre-built OCCT libs
         run: |
