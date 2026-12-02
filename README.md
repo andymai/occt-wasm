@@ -315,7 +315,8 @@ const step = doc.exportSTEP(); // preserves colors/names
 const stepInches = doc.exportSTEP({ unit: "inch" }); // same geometry, written in inches
 const stepAp242 = doc.exportSTEP({ schema: "AP242" }); // AP203, AP214 (default) or AP242
 const glb = doc.exportGLTF(); // binary glTF (.glb) bytes
-const glbMm = doc.exportGLTF({ unit: "mm", nodeNameFormat: "productAndInstance" }); // nodes named "Product [Instance]"
+// lengths in mm (glTF itself specifies meters) and nodes named "Product [Instance]"
+const glbMm = doc.exportGLTF({ unit: "mm", nodeNameFormat: "productAndInstance" });
 doc.close();
 
 // Import with preserved metadata

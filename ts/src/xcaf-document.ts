@@ -419,21 +419,24 @@ export class XCAFDocument {
         const nodeNameFormat = options?.nodeNameFormat;
         const meshNameFormat = options?.meshNameFormat;
         const forceUVExport = options?.forceUVExport;
-        return wrap("xcafExportGLB", () =>
+        if (
             unit === undefined &&
             nodeNameFormat === undefined &&
             meshNameFormat === undefined &&
             forceUVExport === undefined
-                ? this.#raw.xcafExportGLB(this.#docId, linDefl, angDefl)
-                : this.#raw.xcafExportGLBWithOptions(
-                      this.#docId,
-                      linDefl,
-                      angDefl,
-                      unit ?? "",
-                      nodeNameFormat ?? "",
-                      meshNameFormat ?? "",
-                      forceUVExport ?? false,
-                  ),
+        ) {
+            return wrap("xcafExportGLB", () => this.#raw.xcafExportGLB(this.#docId, linDefl, angDefl));
+        }
+        return wrap("xcafExportGLBWithOptions", () =>
+            this.#raw.xcafExportGLBWithOptions(
+                this.#docId,
+                linDefl,
+                angDefl,
+                unit ?? "",
+                nodeNameFormat ?? "",
+                meshNameFormat ?? "",
+                forceUVExport ?? false,
+            ),
         );
     }
 

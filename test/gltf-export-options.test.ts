@@ -96,6 +96,8 @@ describe("XCAFDocument.exportGLTF options", () => {
 
         const named = doc.exportGLTF({ nodeNameFormat: "productAndInstance", meshNameFormat: "empty" });
         expect(nodeNames(named)).toContain("gear [gear-1]");
+        expect(meshNames(named)).toHaveLength(meshNames(plain).length);
+        expect(meshNames(named).length).toBeGreaterThan(0);
         expect(meshNames(named).every((name) => !name)).toBe(true);
         doc.close();
     });
@@ -107,11 +109,21 @@ describe("XCAFDocument.exportGLTF options", () => {
         doc.close();
     });
 
-    it("rejects an unknown name format", () => {
+    it.each([
+        [{ nodeNameFormat: "productAndOcaf" }, /unknown glTF name format 'productAndOcaf'/],
+        [{ meshNameFormat: "part" }, /unknown glTF name format 'part'/],
+        [{ unit: "furlong" }, /unknown length unit 'furlong'/],
+    ])("rejects an unknown option value: %o", (options, message) => {
         const doc = gearAssembly("mm");
-        expect(() => doc.exportGLTF({ nodeNameFormat: "productAndOcaf" as any })).toThrow(
-            /unknown glTF name format 'productAndOcaf'/,
-        );
+        let error: any;
+        try {
+            doc.exportGLTF(options as any);
+        } catch (e) {
+            error = e;
+        }
+        expect(error?.message).toMatch(message);
+        expect(error?.operation).toBe("xcafExportGLBWithOptions");
+        expect(error?.message).not.toMatch(/xcafExportGLBWithOptions: xcafExportGLBWithOptions/);
         doc.close();
     });
 });

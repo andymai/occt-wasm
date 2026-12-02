@@ -730,21 +730,38 @@ fn xcaf_export_glb_with_options() {
         return;
     };
     let (doc, _, _) = housing_with_gear(&mut kernel);
-    let has_uvs = |glb: &[u8]| glb.windows(10).any(|w| w == b"TEXCOORD_0");
+    kernel.xcaf_set_length_unit(doc, "mm").unwrap();
+    let contains = |glb: &[u8], text: &[u8]| glb.windows(text.len()).any(|w| w == text);
     let plain = kernel.xcaf_export_glb(doc, 0.5, 0.5).unwrap();
     let defaults = kernel
         .xcaf_export_glb_with_options(doc, 0.5, 0.5, "", "", "", false)
         .unwrap();
     assert_eq!(defaults, plain);
-    assert!(!has_uvs(&plain));
-    let chosen = kernel
-        .xcaf_export_glb_with_options(doc, 0.5, 0.5, "mm", "productAndInstance", "product", true)
+    assert!(contains(&plain, b"gear-1"));
+    assert!(!contains(&plain, b"TEXCOORD_0"));
+
+    // The document is in millimeters, so the default GLB is in meters.
+    let millimeters = kernel
+        .xcaf_export_glb_with_options(doc, 0.5, 0.5, "mm", "", "", false)
         .unwrap();
-    assert!(has_uvs(&chosen));
-    let unknown = kernel
-        .xcaf_export_glb_with_options(doc, 0.5, 0.5, "", "bogus", "", false)
-        .is_err();
-    assert!(unknown);
+    assert_ne!(millimeters, plain);
+
+    let unnamed = kernel
+        .xcaf_export_glb_with_options(doc, 0.5, 0.5, "", "empty", "empty", false)
+        .unwrap();
+    assert!(!contains(&unnamed, b"gear-1"));
+
+    let uvs = kernel
+        .xcaf_export_glb_with_options(doc, 0.5, 0.5, "", "", "", true)
+        .unwrap();
+    assert!(contains(&uvs, b"TEXCOORD_0"));
+
+    for (unit, node, mesh) in [("furlong", "", ""), ("", "bogus", ""), ("", "", "bogus")] {
+        let rejected = kernel
+            .xcaf_export_glb_with_options(doc, 0.5, 0.5, unit, node, mesh, false)
+            .is_err();
+        assert!(rejected, "accepted unit {unit:?}, node {node:?}, mesh {mesh:?}");
+    }
     kernel.xcaf_close(doc).unwrap();
 }
 
