@@ -1,0 +1,25 @@
+ts/src/types.ts
+  s_adfa5711487af8::t_9ab6a7e6bdface 319-320
+ts/src/xcaf-document.ts
+  s_adfa5711487af8::t_b4485b48c17e66 414
+crate/tests/integration.rs
+  s_adfa5711487af8::t_d21c8bdd8d6e77 739-743,745,747,750,755
+facade/src/kernel.cpp
+  s_adfa5711487af8::t_09ed3e32750855 2241-2242
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1178fa195573e9464d9585d726ee343a5ce28bb8",
+  "prompts": {},
+  "sessions": {
+    "s_adfa5711487af8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0054ddd3-2b7f-4c27-ac9c-e3ad27edf891",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
