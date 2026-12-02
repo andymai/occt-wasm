@@ -9,6 +9,7 @@
 #include <BRepBndLib.hxx>
 #include <BRepBuilderAPI_Copy.hxx>
 #include <BRepBuilderAPI_MakeEdge.hxx>
+#include <BRepBuilderAPI_MakeFace.hxx>
 #include <BRepBuilderAPI_MakeShapeOnMesh.hxx>
 #include <BRepBuilderAPI_MakeWire.hxx>
 #include <BRepBuilderAPI_ModifyShape.hxx>
@@ -24,8 +25,11 @@
 #include <BRepLProp_CLProps.hxx>
 #include <BRepLib_ToolTriangulatedShape.hxx>
 #include <BRepMesh_IncrementalMesh.hxx>
+#include <BRepOffsetAPI_MakeOffsetShape.hxx>
 #include <BRepOffsetAPI_MakePipeShell.hxx>
+#include <BRepOffsetAPI_MakeThickSolid.hxx>
 #include <BRepOffsetAPI_ThruSections.hxx>
+#include <BRepOffset_Mode.hxx>
 #include <BRepPrimAPI_MakeBox.hxx>
 #include <BRepPrimAPI_MakeCylinder.hxx>
 #include <BRepPrimAPI_MakePrism.hxx>
@@ -50,6 +54,7 @@
 #include <Geom2d_Line.hxx>
 #include <Geom2d_TrimmedCurve.hxx>
 #include <GeomAbs_CurveType.hxx>
+#include <GeomAbs_JoinType.hxx>
 #include <GeomAbs_SurfaceType.hxx>
 #include <GeomConvert_BSplineSurfaceToBezierSurface.hxx>
 #include <Geom_BSplineCurve.hxx>
@@ -116,6 +121,7 @@
 #include <gp_Pnt.hxx>
 #include <gp_Pnt2d.hxx>
 #include <gp_Trsf.hxx>
+#include <gp_Vec.hxx>
 #include <gp_XYZ.hxx>
 #include <istream>
 #include <limits>
@@ -551,7 +557,7 @@ std::string failureMessage(const char* op, const Standard_Failure& failure) {
 
 const TopoDS_Shape& requireInwardResult(const TopoDS_Shape& result, const TopoDS_Shape& input,
                                         double depth, const char* op) {
-    if (!(depth > 0.0) || input.IsNull() || input.ShapeType() != TopAbs_SOLID) {
+    if (input.IsNull() || input.ShapeType() != TopAbs_SOLID) {
         return result;
     }
     GProp_GProps before;
@@ -562,21 +568,181 @@ const TopoDS_Shape& requireInwardResult(const TopoDS_Shape& result, const TopoDS
         return result;
     }
     const std::string failure = std::string(op) + ": operation failed, ";
-    GProp_GProps after;
-    volumeProperties(result, after);
-    // The caller turns a result that is inside out the right way round afterwards.
-    const double left = std::abs(after.Mass());
-    if (!(left > 0.0)) {
-        throw std::runtime_error(failure + "nothing is left of the solid");
-    }
-    // A result that is the input as it was holds the same volume, to the last digits.
-    if (!(before.Mass() - left > 1e-9 * before.Mass())) {
-        throw std::runtime_error(failure + "the solid is too thin for this depth");
+    if (depth > 0.0) {
+        GProp_GProps after;
+        volumeProperties(result, after);
+        // The caller turns a result that is inside out the right way round afterwards.
+        const double left = std::abs(after.Mass());
+        if (!(left > 0.0)) {
+            throw std::runtime_error(failure + "nothing is left of the solid");
+        }
+        // A result that is the input as it was holds the same volume, to the last digits.
+        if (!(before.Mass() - left > 1e-9 * before.Mass())) {
+            throw std::runtime_error(failure + "the solid is too thin for this depth");
+        }
     }
     if (!BRepCheck_Analyzer(result).IsValid() && BRepCheck_Analyzer(input).IsValid()) {
         throw std::runtime_error(failure + "the result is not a valid solid");
     }
     return result;
+}
+
+namespace {
+
+bool shellsAt(const TopoDS_Shape& solid, const NCollection_List<TopoDS_Shape>& openFaces,
+              double thickness, double tolerance, GeomAbs_JoinType join) {
+    try {
+        BRepOffsetAPI_MakeThickSolid probe;
+        probe.MakeThickSolidByJoin(solid, openFaces, -thickness, tolerance, BRepOffset_Skin,
+                                   Standard_False, Standard_False, join);
+        probe.Build();
+        return probe.IsDone() && !probe.Shape().IsNull();
+    } catch (const Standard_Failure&) {
+        return false;
+    }
+}
+
+double volumeOf(const TopoDS_Shape& shape) {
+    GProp_GProps props;
+    volumeProperties(shape, props);
+    return std::abs(props.Mass());
+}
+
+// Where the walls of a shell grow outward, OCCT's thick-solid builder gives up at a concave edge:
+// it reports success with the solid as it was, or one that is not valid. The shell is also the
+// offset of the solid, less the solid, less all that lies past the plane of each open face. That
+// holds when every open face is flat and no part of the solid reaches past its plane. Returns a
+// null shape when it does not.
+TopoDS_Shape outwardShellByCut(const TopoDS_Shape& solid,
+                               const NCollection_List<TopoDS_Shape>& openFaces, double distance,
+                               double tolerance, GeomAbs_JoinType join) {
+    if (openFaces.IsEmpty()) {
+        return TopoDS_Shape();
+    }
+    Bnd_Box bounds;
+    BRepBndLib::Add(solid, bounds);
+    if (bounds.IsVoid()) {
+        return TopoDS_Shape();
+    }
+    const gp_Pnt lower = bounds.CornerMin();
+    const gp_Pnt upper = bounds.CornerMax();
+    const gp_Pnt middle((lower.X() + upper.X()) / 2, (lower.Y() + upper.Y()) / 2,
+                        (lower.Z() + upper.Z()) / 2);
+    const double reach = lower.Distance(upper) + distance + 1.0;
+    const double size = volumeOf(solid);
+
+    BRepOffsetAPI_MakeOffsetShape offset;
+    offset.PerformByJoin(solid, distance, tolerance, BRepOffset_Skin, Standard_False,
+                         Standard_False, join);
+    offset.Build();
+    if (!offset.IsDone() || offset.Shape().IsNull()) {
+        return TopoDS_Shape();
+    }
+    BRepAlgoAPI_Cut skin(offset.Shape(), solid);
+    if (!skin.IsDone() || skin.HasErrors()) {
+        return TopoDS_Shape();
+    }
+    TopoDS_Shape shell = skin.Shape();
+
+    for (const TopoDS_Shape& open : openFaces) {
+        const BRepAdaptor_Surface surface(TopoDS::Face(open));
+        if (surface.GetType() != GeomAbs_Plane) {
+            return TopoDS_Shape();
+        }
+        const gp_Pln plane = surface.Plane();
+        const gp_Dir normal = plane.Axis().Direction();
+        const gp_Vec toMiddle(plane.Location(), middle);
+        const gp_Pnt center = middle.Translated(gp_Vec(normal) * -toMiddle.Dot(gp_Vec(normal)));
+        const TopoDS_Face base =
+            BRepBuilderAPI_MakeFace(gp_Pln(center, normal), -reach, reach, -reach, reach).Face();
+        // The open face has the solid behind it. The side the solid does not reach is the one to
+        // cut away, and it shares only the face with the solid.
+        TopoDS_Shape beyond;
+        for (const double sense : {1.0, -1.0}) {
+            BRepPrimAPI_MakePrism prism(base, gp_Vec(normal) * (sense * reach));
+            prism.Build();
+            if (!prism.IsDone()) {
+                return TopoDS_Shape();
+            }
+            BRepAlgoAPI_Common reaches(solid, prism.Shape());
+            if (!reaches.IsDone() || reaches.HasErrors()) {
+                return TopoDS_Shape();
+            }
+            if (reaches.Shape().IsNull() || !(volumeOf(reaches.Shape()) > 1e-9 * size)) {
+                beyond = prism.Shape();
+                break;
+            }
+        }
+        if (beyond.IsNull()) {
+            return TopoDS_Shape();
+        }
+        BRepAlgoAPI_Cut trimmed(shell, beyond);
+        if (!trimmed.IsDone() || trimmed.HasErrors()) {
+            return TopoDS_Shape();
+        }
+        shell = trimmed.Shape();
+    }
+    shell = soleMember(shell);
+    if (shell.IsNull() || !BRepCheck_Analyzer(shell).IsValid() || !(volumeOf(shell) > 0.0)) {
+        return TopoDS_Shape();
+    }
+    return shell;
+}
+
+} // namespace
+
+void buildThickSolid(BRepOffsetAPI_MakeThickSolid& maker, const TopoDS_Shape& solid,
+                     const NCollection_List<TopoDS_Shape>& openFaces, double thickness,
+                     double tolerance, GeomAbs_JoinType join, const char* op) {
+    std::string cause;
+    try {
+        maker.MakeThickSolidByJoin(solid, openFaces, -thickness, tolerance, BRepOffset_Skin,
+                                   Standard_False, Standard_False, join);
+        maker.Build();
+        if (maker.IsDone()) {
+            return;
+        }
+    } catch (const Standard_Failure& e) {
+        cause = failureMessage(op, e);
+    }
+    // A solid that shells at a hundredth of the depth does not shell at the full depth because
+    // the walls would meet.
+    if (thickness > 0.0 && shellsAt(solid, openFaces, thickness * 0.01, tolerance, join)) {
+        throw std::runtime_error(std::string(op) +
+                                 ": operation failed, the solid is too thin for this depth");
+    }
+    throw std::runtime_error(cause.empty() ? std::string(op) + ": operation failed" : cause);
+}
+
+TopoDS_Shape thickSolid(const TopoDS_Shape& solid, const NCollection_List<TopoDS_Shape>& openFaces,
+                        double thickness, double tolerance, GeomAbs_JoinType join, const char* op) {
+    const bool outward = thickness < 0.0 && !solid.IsNull() && solid.ShapeType() == TopAbs_SOLID &&
+                         BRepCheck_Analyzer(solid).IsValid();
+    BRepOffsetAPI_MakeThickSolid maker;
+    try {
+        buildThickSolid(maker, solid, openFaces, thickness, tolerance, join, op);
+    } catch (const std::runtime_error&) {
+        const TopoDS_Shape cut =
+            outward ? outwardShellByCut(solid, openFaces, -thickness, tolerance, join)
+                    : TopoDS_Shape();
+        if (cut.IsNull()) {
+            throw;
+        }
+        return cut;
+    }
+    TopoDS_Shape result = requireShape(maker.Shape(), op);
+    if (outward) {
+        const double size = volumeOf(solid);
+        const bool unchanged = std::abs(volumeOf(result) - size) <= 1e-9 * size;
+        if (unchanged || !BRepCheck_Analyzer(result).IsValid()) {
+            const TopoDS_Shape cut =
+                outwardShellByCut(solid, openFaces, -thickness, tolerance, join);
+            if (!cut.IsNull()) {
+                return cut;
+            }
+        }
+    }
+    return requireInwardResult(result, solid, thickness, op);
 }
 
 // --- Concave fillet ---

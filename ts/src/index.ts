@@ -636,9 +636,16 @@ export class OcctKernel {
 
     /**
      * Hollow a solid by removing the listed faces and offsetting remaining
-     * faces inward by `thickness`. Throws if nothing is left of the solid, if
-     * the result is the input as it was, or if the result is not a valid solid
-     * while the input is valid.
+     * faces inward by `thickness`. A negative `thickness` grows the walls
+     * outward. Throws if nothing is left of the solid, if the solid is too
+     * thin for the depth, if the result is the input as it was, or if the
+     * result is not a valid solid while the input is valid.
+     *
+     * OCCT cannot grow the walls outward around a concave edge. There the
+     * shell is the offset of the solid, less the solid, less all that lies past
+     * the plane of each open face. That needs open faces that are flat and a
+     * solid that does not reach past their planes. {@link OcctKernel.shellWithHistory}
+     * has no such fallback and throws.
      *
      * @param tolerance - OCCT precision for the thick-solid reconstruction.
      *     Use `1e-6` for precise shells (matches brepjs default); `1e-3` is a
@@ -2837,7 +2844,10 @@ export class OcctKernel {
         });
     }
 
-    /** {@link OcctKernel.shell} with face history. `joinType` behaves as it does there. */
+    /**
+     * {@link OcctKernel.shell} with face history. `joinType` behaves as it does there.
+     * An outward shell that OCCT cannot build throws, because the fallback has no history.
+     */
     shellWithHistory(solid: ShapeHandle, faces: ShapeHandle[], thickness: number, tolerance: number, inputFaceHashes: number[], hashUpperBound: number,
                      joinType: JoinType.Arc | JoinType.Intersection = JoinType.Arc): EvolutionData {
         return wrap("shellWithHistory", () =>
