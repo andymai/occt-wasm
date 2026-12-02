@@ -2142,14 +2142,8 @@ uint32_t OcctKernel::shell(uint32_t solidId, std::vector<uint32_t> faceIds, doub
         for (uint32_t fid : faceIds) {
             facesToRemove.Append(get(fid));
         }
-        BRepOffsetAPI_MakeThickSolid maker;
-        maker.MakeThickSolidByJoin(soleMember(get(solidId)), facesToRemove, -thickness, tolerance);
-        maker.Build();
-        if (!maker.IsDone()) {
-            throw std::runtime_error("shell: operation failed");
-        }
-        return store(normalizeSolidOrientation(requireInwardResult(requireShape(maker.Shape(), "shell"),
-                                                                  soleMember(get(solidId)), thickness, "shell")));
+        return store(normalizeSolidOrientation(thickSolid(soleMember(get(solidId)), facesToRemove, thickness,
+                                                          tolerance, GeomAbs_Arc, "shell")));
     } catch (const Standard_Failure& e) {
         throw std::runtime_error(failureMessage("shell", e));
     }
@@ -2176,15 +2170,8 @@ uint32_t OcctKernel::shellWithJoin(uint32_t solidId, std::vector<uint32_t> faceI
         for (uint32_t fid : faceIds) {
             facesToRemove.Append(get(fid));
         }
-        BRepOffsetAPI_MakeThickSolid maker;
-        maker.MakeThickSolidByJoin(soleMember(get(solidId)), facesToRemove, -thickness, tolerance,
-                                   BRepOffset_Skin, Standard_False, Standard_False, jt);
-        maker.Build();
-        if (!maker.IsDone()) {
-            throw std::runtime_error("shellWithJoin: operation failed");
-        }
-        return store(normalizeSolidOrientation(requireInwardResult(requireShape(maker.Shape(), "shellWithJoin"),
-                                                                  soleMember(get(solidId)), thickness, "shellWithJoin")));
+        return store(normalizeSolidOrientation(thickSolid(soleMember(get(solidId)), facesToRemove, thickness,
+                                                          tolerance, jt, "shellWithJoin")));
     } catch (const Standard_Failure& e) {
         throw std::runtime_error(failureMessage("shellWithJoin", e));
     }
@@ -5931,11 +5918,8 @@ EvolutionData OcctKernel::shellWithHistory(uint32_t solidId, std::vector<uint32_
             facesToRemove.Append(get(fid));
         }
         BRepOffsetAPI_MakeThickSolid maker;
-        maker.MakeThickSolidByJoin(soleMember(solid), facesToRemove, -thickness, tolerance);
-        maker.Build();
-        if (!maker.IsDone()) {
-            throw std::runtime_error("shellWithHistory: operation failed");
-        }
+        buildThickSolid(maker, soleMember(solid), facesToRemove, thickness, tolerance, GeomAbs_Arc,
+                        "shellWithHistory");
         BatchScope result(*this, 1);
         uint32_t resultId =
             result.add(normalizeSolidOrientation(requireInwardResult(
@@ -5977,12 +5961,8 @@ EvolutionData OcctKernel::shellWithHistoryAndJoin(uint32_t solidId, std::vector<
             facesToRemove.Append(get(fid));
         }
         BRepOffsetAPI_MakeThickSolid maker;
-        maker.MakeThickSolidByJoin(soleMember(solid), facesToRemove, -thickness, tolerance, BRepOffset_Skin,
-                                   Standard_False, Standard_False, jt);
-        maker.Build();
-        if (!maker.IsDone()) {
-            throw std::runtime_error("shellWithHistoryAndJoin: operation failed");
-        }
+        buildThickSolid(maker, soleMember(solid), facesToRemove, thickness, tolerance, jt,
+                        "shellWithHistoryAndJoin");
         BatchScope result(*this, 1);
         uint32_t resultId =
             result.add(normalizeSolidOrientation(requireInwardResult(

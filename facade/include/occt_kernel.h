@@ -14,6 +14,7 @@
 #include <BRepBuilderAPI_MakeShape.hxx>
 #include <BRepTools_Modifier.hxx>
 #include <DESTEP_Parameters.hxx>
+#include <GeomAbs_JoinType.hxx>
 #include <NCollection_IndexedMap.hxx>
 #include <NCollection_List.hxx>
 #include <RWMesh_NameFormat.hxx>
@@ -27,6 +28,7 @@
 #include <UnitsMethods_LengthUnit.hxx>
 #include <gp_Trsf.hxx>
 
+class BRepOffsetAPI_MakeThickSolid;
 class BRepOffsetAPI_ThruSections;
 class Bnd_Box;
 class Standard_Failure;
@@ -118,9 +120,22 @@ const TopoDS_Shape& requireShape(const TopoDS_Shape& shape, const char* op);
 std::string failureMessage(const char* op, const Standard_Failure& failure);
 // An inward shell, offset or thicken of a solid that reaches past the middle of a thin part can
 // leave a solid with no volume, the input as it was, or a solid that is not valid. `depth` is how
-// far the walls move inward, so a call that moves them outward (not above 0) passes as it is.
+// far the walls move inward. A move outward (not above 0) can only fail by a result that is not
+// valid.
 const TopoDS_Shape& requireInwardResult(const TopoDS_Shape& result, const TopoDS_Shape& input,
                                         double depth, const char* op);
+// Builds the shell of `solid` less `openFaces` into `maker`, `thickness` inward (outward when
+// negative), or throws an error that names `op`. An inward shell that fails where the same shell
+// at a hundredth of the depth builds says that the depth is too large for the solid.
+void buildThickSolid(BRepOffsetAPI_MakeThickSolid& maker, const TopoDS_Shape& solid,
+                     const NCollection_List<TopoDS_Shape>& openFaces, double thickness,
+                     double tolerance, GeomAbs_JoinType join, const char* op);
+// The shell of `solid` less `openFaces`, as `buildThickSolid` builds it. OCCT cannot build an
+// outward shell around a concave edge, so there the shell is cut from the offset of the solid
+// when every open face is a flat face of the solid, no part of the solid reaches past its plane,
+// and no other face lies on it. Throws for a result that is not valid.
+TopoDS_Shape thickSolid(const TopoDS_Shape& solid, const NCollection_List<TopoDS_Shape>& openFaces,
+                        double thickness, double tolerance, GeomAbs_JoinType join, const char* op);
 
 // Cuts a round channel along each edge: the solid less everything within `radius` of the
 // edges, as a circle swept along them would cut it. Edges that meet in pairs are swept as one

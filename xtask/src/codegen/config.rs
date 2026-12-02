@@ -866,14 +866,8 @@ NCollection_List<TopoDS_Shape> facesToRemove;
 for (uint32_t fid : faceIds) {
     facesToRemove.Append(get(fid));
 }
-BRepOffsetAPI_MakeThickSolid maker;
-maker.MakeThickSolidByJoin(soleMember(get(solidId)), facesToRemove, -thickness, tolerance);
-maker.Build();
-if (!maker.IsDone()) {
-    throw std::runtime_error(\"shell: operation failed\");
-}
-return store(normalizeSolidOrientation(requireInwardResult(requireShape(maker.Shape(), \"shell\"),
-                                                          soleMember(get(solidId)), thickness, \"shell\")));",
+return store(normalizeSolidOrientation(thickSolid(soleMember(get(solidId)), facesToRemove, thickness,
+                                                  tolerance, GeomAbs_Arc, \"shell\")));",
         includes: &["BRepOffsetAPI_MakeThickSolid.hxx", "NCollection_List.hxx"],
         category: "modeling",
         return_type: ReturnType::ShapeId,
@@ -923,15 +917,8 @@ NCollection_List<TopoDS_Shape> facesToRemove;
 for (uint32_t fid : faceIds) {
     facesToRemove.Append(get(fid));
 }
-BRepOffsetAPI_MakeThickSolid maker;
-maker.MakeThickSolidByJoin(soleMember(get(solidId)), facesToRemove, -thickness, tolerance,
-                           BRepOffset_Skin, Standard_False, Standard_False, jt);
-maker.Build();
-if (!maker.IsDone()) {
-    throw std::runtime_error(\"shellWithJoin: operation failed\");
-}
-return store(normalizeSolidOrientation(requireInwardResult(requireShape(maker.Shape(), \"shellWithJoin\"),
-                                                          soleMember(get(solidId)), thickness, \"shellWithJoin\")));",
+return store(normalizeSolidOrientation(thickSolid(soleMember(get(solidId)), facesToRemove, thickness,
+                                                  tolerance, jt, \"shellWithJoin\")));",
         includes: &[
             "BRepOffsetAPI_MakeThickSolid.hxx", "NCollection_List.hxx", "GeomAbs_JoinType.hxx",
             "BRepOffset_Mode.hxx",
@@ -6129,11 +6116,8 @@ for (uint32_t fid : faceIds) {
     facesToRemove.Append(get(fid));
 }
 BRepOffsetAPI_MakeThickSolid maker;
-maker.MakeThickSolidByJoin(soleMember(solid), facesToRemove, -thickness, tolerance);
-maker.Build();
-if (!maker.IsDone()) {
-    throw std::runtime_error(\"shellWithHistory: operation failed\");
-}
+buildThickSolid(maker, soleMember(solid), facesToRemove, thickness, tolerance, GeomAbs_Arc,
+                \"shellWithHistory\");
 BatchScope result(*this, 1);
 uint32_t resultId =
     result.add(normalizeSolidOrientation(requireInwardResult(
@@ -6194,12 +6178,8 @@ for (uint32_t fid : faceIds) {
     facesToRemove.Append(get(fid));
 }
 BRepOffsetAPI_MakeThickSolid maker;
-maker.MakeThickSolidByJoin(soleMember(solid), facesToRemove, -thickness, tolerance, BRepOffset_Skin,
-                           Standard_False, Standard_False, jt);
-maker.Build();
-if (!maker.IsDone()) {
-    throw std::runtime_error(\"shellWithHistoryAndJoin: operation failed\");
-}
+buildThickSolid(maker, soleMember(solid), facesToRemove, thickness, tolerance, jt,
+                \"shellWithHistoryAndJoin\");
 BatchScope result(*this, 1);
 uint32_t resultId =
     result.add(normalizeSolidOrientation(requireInwardResult(
