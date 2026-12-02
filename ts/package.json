@@ -21,6 +21,7 @@
     "LICENSE-APACHE",
     "LICENSE_LGPL_21.txt",
     "OCCT_LGPL_EXCEPTION.txt",
+    "LICENSE_RAPIDJSON.txt",
     "SOURCE.txt"
   ],
   "scripts": {

@@ -158,6 +158,6 @@ For higher-level CAD in TypeScript, see [brepjs](https://github.com/andymai/brep
 - **Crate / wrapper code**: MIT OR Apache-2.0
 - **Embedded WASM binary** (the OCCT build): LGPL-2.1-only WITH OCCT-exception-1.0, inherited from [OCCT](https://dev.opencascade.org/resources/download). It uses facilities of the Open CASCADE Technology software.
 
-The crate carries the license texts (`LICENSE-MIT`, `LICENSE-APACHE`, `LICENSE_LGPL_21.txt`, `OCCT_LGPL_EXCEPTION.txt`). Its `SOURCE.txt` names the release tag and the OCCT commit that built the WASM.
+The crate carries the license texts (`LICENSE-MIT`, `LICENSE-APACHE`, `LICENSE_LGPL_21.txt`, `OCCT_LGPL_EXCEPTION.txt`, `LICENSE_RAPIDJSON.txt`). Its `SOURCE.txt` names the release tag and the OCCT commit that built the WASM.
 
 The LGPL requires that end users can replace the LGPL component. Because this crate ships a pre-built WASM, replacement is possible by forking and rebuilding from the [`occt-wasm` repo](https://github.com/andymai/occt-wasm). If you ship a closed-source product, read the [GNU licenses FAQ](https://www.gnu.org/licenses/gpl-faq.html), which covers the LGPL.

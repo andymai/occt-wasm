@@ -17,7 +17,8 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 const OWN_TEXTS = ["LICENSE-MIT", "LICENSE-APACHE"];
 const OCCT_TEXTS = ["LICENSE_LGPL_21.txt", "OCCT_LGPL_EXCEPTION.txt"];
-const SHIPPED = [...OWN_TEXTS, ...OCCT_TEXTS, "SOURCE.txt"];
+const THIRD_PARTY_TEXTS = ["LICENSE_RAPIDJSON.txt"];
+const SHIPPED = [...OWN_TEXTS, ...OCCT_TEXTS, ...THIRD_PARTY_TEXTS, "SOURCE.txt"];
 
 const read = (...path) => readFileSync(join(root, ...path), "utf8");
 // A fetch that stops to ask for credentials must fail, not hang the job.
@@ -70,6 +71,8 @@ Licenses
 
     OCCT:           LGPL-2.1-only WITH OCCT-exception-1.0
                     (LICENSE_LGPL_21.txt, OCCT_LGPL_EXCEPTION.txt)
+    RapidJSON:      MIT
+                    (LICENSE_RAPIDJSON.txt)
     occt-wasm code: MIT OR Apache-2.0
                     (LICENSE-MIT, LICENSE-APACHE)
 `;
@@ -88,7 +91,9 @@ function crateSourceNote() {
 }
 
 function writeNpm() {
-    for (const name of OWN_TEXTS) copyFileSync(join(root, name), join(root, "ts", name));
+    for (const name of [...OWN_TEXTS, ...THIRD_PARTY_TEXTS]) {
+        copyFileSync(join(root, name), join(root, "ts", name));
+    }
     for (const name of OCCT_TEXTS) copyFileSync(join(root, "crate", name), join(root, "ts", name));
     writeFileSync(join(root, "ts", "SOURCE.txt"), npmSourceNote());
 }
@@ -113,7 +118,7 @@ function withPinnedOcct(use) {
 
 function expectedCrateFiles(readOcct) {
     return new Map([
-        ...OWN_TEXTS.map((name) => [name, read(name)]),
+        ...[...OWN_TEXTS, ...THIRD_PARTY_TEXTS].map((name) => [name, read(name)]),
         ...OCCT_TEXTS.map((name) => [name, readOcct(name)]),
         ["SOURCE.txt", crateSourceNote()],
     ]);

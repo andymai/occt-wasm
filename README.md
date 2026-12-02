@@ -526,6 +526,6 @@ This project is open source. Bug reports and feature requests are welcome in Git
 
 **Compiled WASM output**: LGPL-2.1-only WITH OCCT-exception-1.0 (inherits from [OCCT](https://dev.opencascade.org/resources/download)). It uses facilities of the Open CASCADE Technology software.
 
-The npm package carries the license texts: `LICENSE-MIT`, `LICENSE-APACHE`, `LICENSE_LGPL_21.txt` and `OCCT_LGPL_EXCEPTION.txt`. Its `SOURCE.txt` names the release tag and the OCCT commit that built the WASM. If your app serves `occt-wasm.wasm`, pass the LGPL texts and that source location on to your users.
+The npm package carries the license texts: `LICENSE-MIT`, `LICENSE-APACHE`, `LICENSE_LGPL_21.txt`, `OCCT_LGPL_EXCEPTION.txt` and `LICENSE_RAPIDJSON.txt`. Its `SOURCE.txt` names the release tag and the OCCT commit that built the WASM. If your app serves `occt-wasm.wasm`, pass the LGPL texts, `LICENSE_RAPIDJSON.txt` and that source location on to your users.
 
 The LGPL requires that end users can replace the LGPL component. A web application meets this requirement when it loads the `.wasm` file from a URL. Users can override that URL with `OcctKernel.init({ wasm: '...' })`. If you ship a desktop app with the WASM embedded, read the [GNU licenses FAQ](https://www.gnu.org/licenses/gpl-faq.html), which covers the LGPL.
