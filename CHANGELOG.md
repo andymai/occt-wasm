@@ -1,5 +1,13 @@
 # Changelog
 
+## [5.24.1](https://github.com/andymai/occt-wasm/compare/v5.24.0...v5.24.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* **facade:** build outward shells at concave edges, explain shell errors ([#586](https://github.com/andymai/occt-wasm/issues/586)) ([e012946](https://github.com/andymai/occt-wasm/commit/e012946c390d2214047fc565cff1e6c62cbd67cf))
+* **facade:** name the exception when OCCT fails with no text ([#583](https://github.com/andymai/occt-wasm/issues/583)) ([64e84b2](https://github.com/andymai/occt-wasm/commit/64e84b2ecac12d6dd65afcb5429b78bbd35256c2))
+
 ## [5.24.0](https://github.com/andymai/occt-wasm/compare/v5.23.1...v5.24.0) (2026-12-02)
 
 
