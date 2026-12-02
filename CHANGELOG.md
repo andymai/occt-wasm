@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.24.0](https://github.com/andymai/occt-wasm/compare/v5.23.1...v5.24.0) (2026-12-02)
+
+
+### Features
+
+* **facade:** configure glTF export unit, name formats and UV export ([#578](https://github.com/andymai/occt-wasm/issues/578)) ([20d08de](https://github.com/andymai/occt-wasm/commit/20d08de0249659672ec209c30fbc50b6ecfa6d40)), closes [#579](https://github.com/andymai/occt-wasm/issues/579)
+
 ## [5.23.1](https://github.com/andymai/occt-wasm/compare/v5.23.0...v5.23.1) (2026-12-02)
 
 
