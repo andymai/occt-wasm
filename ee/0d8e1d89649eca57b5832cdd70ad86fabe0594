@@ -1,0 +1,33 @@
+crate/LICENSE_RAPIDJSON.txt
+  s_adfa5711487af8::t_dbd58cbf58ce98 1-14
+ts/.gitignore
+  s_adfa5711487af8::t_dbd58cbf58ce98 8
+README.md
+  s_adfa5711487af8::t_dbd58cbf58ce98 529
+ts/package.json
+  s_adfa5711487af8::t_85a6ef8ae2cea8 24
+LICENSE_RAPIDJSON.txt
+  s_adfa5711487af8::t_85a6ef8ae2cea8 1-14
+scripts/package-licenses.mjs
+  s_adfa5711487af8::t_85a6ef8ae2cea8 20-21,74-75,94-96,121
+crate/README.md
+  s_adfa5711487af8::t_dbd58cbf58ce98 161
+crate/SOURCE.txt
+  s_adfa5711487af8::t_dbd58cbf58ce98 30-31
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ee0d8e1d89649eca57b5832cdd70ad86fabe0594",
+  "prompts": {},
+  "sessions": {
+    "s_adfa5711487af8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0054ddd3-2b7f-4c27-ac9c-e3ad27edf891",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
