@@ -635,7 +635,9 @@ export class OcctKernel {
 
     /**
      * Hollow a solid by removing the listed faces and offsetting remaining
-     * faces inward by `thickness`.
+     * faces inward by `thickness`. Throws if nothing is left of the solid, if
+     * the result is the input as it was, or if the result is not a valid solid
+     * while the input is valid.
      *
      * @param tolerance - OCCT precision for the thick-solid reconstruction.
      *     Use `1e-6` for precise shells (matches brepjs default); `1e-3` is a
@@ -659,7 +661,9 @@ export class OcctKernel {
     /**
      * Offset all faces of a solid by `distance`. A compound around one shape,
      * as a boolean result can be, offsets as that shape. Throws if the offset
-     * leaves no shape.
+     * leaves no shape. An inward offset also throws if nothing is left of the
+     * solid, if the result is the input as it was, or if the result is not a
+     * valid solid while the input is valid.
      *
      * @param tolerance - OCCT precision for the offset reconstruction. Use
      *     `1e-6` for precise offsets (matches brepjs default); `1e-3` is a
@@ -2454,7 +2458,8 @@ export class OcctKernel {
     /**
      * Thicken a face/shell into a solid, or grow a solid uniformly (a negative
      * thickness shrinks it). A compound around one shape thickens as that
-     * shape. Throws if the result holds no shape.
+     * shape. Throws if the result holds no shape. A negative thickness on a
+     * solid throws under the same conditions as an inward {@link OcctKernel.offset}.
      *
      * @param tolerance - OCCT precision for the offset reconstruction. Use
      *     `1e-6` for precise thickening (matches brepjs default); `1e-3` is a
@@ -2490,7 +2495,10 @@ export class OcctKernel {
         return wrap("filletVariable", () => handle(this.#raw.filletVariable(solid, edge, startRadius, endRadius)));
     }
 
-    /** Offset a 2D wire. */
+    /**
+     * Offset a 2D wire. An inward offset that is larger than the contour can
+     * hold gives an empty compound, with no wire in it.
+     */
     offsetWire2D(wire: ShapeHandle, offset: number, joinType: JoinType = JoinType.Arc): ShapeHandle {
         return wrap("offsetWire2D", () => handle(this.#raw.offsetWire2D(wire, offset, RAW_JOIN_CODE[joinType])));
     }

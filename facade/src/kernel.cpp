@@ -14,6 +14,7 @@
 #include <BRepBuilderAPI_ModifyShape.hxx>
 #include <BRepBuilderAPI_NurbsConvert.hxx>
 #include <BRepBuilderAPI_TransitionMode.hxx>
+#include <BRepCheck_Analyzer.hxx>
 #include <BRepGProp.hxx>
 #include <BRepGProp_Domain.hxx>
 #include <BRepGProp_Face.hxx>
@@ -537,6 +538,36 @@ const TopoDS_Shape& requireShape(const TopoDS_Shape& shape, const char* op) {
         throw std::runtime_error(std::string(op) + ": operation failed, with no result");
     }
     return shape;
+}
+
+const TopoDS_Shape& requireInwardResult(const TopoDS_Shape& result, const TopoDS_Shape& input,
+                                        double depth, const char* op) {
+    if (!(depth > 0.0) || input.IsNull() || input.ShapeType() != TopAbs_SOLID) {
+        return result;
+    }
+    GProp_GProps before;
+    volumeProperties(input, before);
+    // OCCT grows an inside-out solid where it shrinks a right-way-out one, so the sizes below
+    // tell nothing about it.
+    if (!(before.Mass() > 0.0)) {
+        return result;
+    }
+    const std::string failure = std::string(op) + ": operation failed, ";
+    GProp_GProps after;
+    volumeProperties(result, after);
+    // The caller turns a result that is inside out the right way round afterwards.
+    const double left = std::abs(after.Mass());
+    if (!(left > 0.0)) {
+        throw std::runtime_error(failure + "nothing is left of the solid");
+    }
+    // A result that is the input as it was holds the same volume, to the last digits.
+    if (!(before.Mass() - left > 1e-9 * before.Mass())) {
+        throw std::runtime_error(failure + "the solid is too thin for this depth");
+    }
+    if (!BRepCheck_Analyzer(result).IsValid() && BRepCheck_Analyzer(input).IsValid()) {
+        throw std::runtime_error(failure + "the result is not a valid solid");
+    }
+    return result;
 }
 
 // --- Concave fillet ---
