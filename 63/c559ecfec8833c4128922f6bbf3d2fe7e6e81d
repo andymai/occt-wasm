@@ -1,0 +1,25 @@
+ts/src/index.ts
+  s_adfa5711487af8::t_ccaaa8e5909bcb 638-639,664
+facade/src/kernel.cpp
+  s_adfa5711487af8::t_ccaaa8e5909bcb 549-555,557,561-562,565-567
+facade/include/occt_kernel.h
+  s_adfa5711487af8::t_ccaaa8e5909bcb 114-115
+test/offset-results.test.ts
+  s_adfa5711487af8::t_8b82173286ba93 143-188
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "63c559ecfec8833c4128922f6bbf3d2fe7e6e81d",
+  "prompts": {},
+  "sessions": {
+    "s_adfa5711487af8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0054ddd3-2b7f-4c27-ac9c-e3ad27edf891",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
