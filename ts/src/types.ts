@@ -655,6 +655,23 @@ export interface UVBounds {
     vMax: number;
 }
 
+/** A ray for {@link OcctKernel.castRays}: from `origin` to `origin + direction`. */
+export interface Ray {
+    origin: Vec3;
+    /** The ray's direction, its length the ray's. */
+    direction: Vec3;
+}
+
+/** Where a ray first crosses a shape's faces. */
+export interface RayHit {
+    /** The distance from the ray's origin. */
+    distance: number;
+    /** The crossing. */
+    point: Vec3;
+    /** The position of the face among the shape's faces, as `subShapesIndexed` counts them. */
+    face: number;
+}
+
 /** Principal curvatures at a UV point on a face surface. */
 export interface CurvatureData {
     /** Minimum principal curvature. */

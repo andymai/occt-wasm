@@ -230,6 +230,7 @@ pub(crate) struct GeneratedFuncs {
     fn_get_center_of_mass: TypedFunc<(u32,), i32>,
     fn_get_inertia: TypedFunc<(u32,), i32>,
     fn_contains_point: TypedFunc<(u32, f64, f64, f64, f64), i32>,
+    fn_cast_rays: TypedFunc<(u32, i32, i32, f64), i32>,
     fn_get_surface_center_of_mass: TypedFunc<(u32,), i32>,
     fn_vertex_position: TypedFunc<(u32,), i32>,
     fn_surface_type: TypedFunc<(u32,), i32>,
@@ -541,6 +542,7 @@ impl GeneratedFuncs {
                 .get_typed_func(&mut store, "occt_get_center_of_mass")?,
             fn_get_inertia: instance.get_typed_func(&mut store, "occt_get_inertia")?,
             fn_contains_point: instance.get_typed_func(&mut store, "occt_contains_point")?,
+            fn_cast_rays: instance.get_typed_func(&mut store, "occt_cast_rays")?,
             fn_get_surface_center_of_mass: instance
                 .get_typed_func(&mut store, "occt_get_surface_center_of_mass")?,
             fn_vertex_position: instance.get_typed_func(&mut store, "occt_vertex_position")?,
@@ -3467,6 +3469,27 @@ impl crate::kernel::OcctKernel {
             return Err(self.read_last_error("contains_point"));
         }
         Ok(result != 0)
+    }
+
+    pub fn cast_rays(
+        &mut self,
+        id: ShapeHandle,
+        rays: &[f64],
+        tolerance: f64,
+    ) -> OcctResult<Vec<f64>> {
+        let rays_bytes: Vec<u8> = rays.iter().flat_map(|v| v.to_le_bytes()).collect();
+        let rays_ptr = self.write_bytes(&rays_bytes)?;
+        let rays_len = rays.len() as u32;
+        let len = self.generated.fn_cast_rays.call(
+            &mut self.store,
+            (id.0, rays_ptr as i32, rays_len as i32, tolerance),
+        );
+        self.free_bytes(rays_ptr)?;
+        let len = len?;
+        if len < 0 {
+            return Err(self.read_last_error("cast_rays"));
+        }
+        self.read_vec_f64_result()
     }
 
     pub fn get_surface_center_of_mass(&mut self, face_id: ShapeHandle) -> OcctResult<Vec<f64>> {

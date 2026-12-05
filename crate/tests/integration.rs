@@ -1761,3 +1761,50 @@ fn thread_groove_is_a_valid_solid_of_the_exact_volume() {
         "volume {volume}, exact {exact}"
     );
 }
+
+#[test]
+fn cast_rays_finds_the_nearest_face_of_each_ray() {
+    let Some(mut kernel) = try_kernel() else {
+        return;
+    };
+    let block = kernel.make_box(10.0, 20.0, 30.0).unwrap();
+    let cylinder = kernel.make_cylinder(2.0, 30.0).unwrap();
+    let bore = kernel.translate(cylinder, 5.0, 10.0, 0.0).unwrap();
+    let plate = kernel.cut(block, bore).unwrap();
+    // from the bore's axis to its wall, from outside to the face at x = 0, and
+    // along the bore, which crosses nothing
+    let rays = [
+        5.0, 10.0, 15.0, 10.0, 0.0, 0.0, //
+        -5.0, 5.0, 5.0, 10.0, 0.0, 0.0, //
+        5.0, 10.0, 15.0, 0.0, 0.0, 10.0,
+    ];
+    let hits = kernel.cast_rays(plate, &rays, 1e-7).unwrap();
+    assert_eq!(hits.len(), 15);
+    assert!((hits[0] - 2.0).abs() < 1e-6, "bore wall at {}", hits[0]);
+    assert!((hits[1] - 7.0).abs() < 1e-6, "bore wall at x = {}", hits[1]);
+    let faces = kernel.get_sub_shapes(plate, "face").unwrap();
+    // the face's position comes back as a double, which f64::from(u32) meets
+    // exactly
+    let position = (0_u32..)
+        .take(faces.len())
+        .position(|i| (f64::from(i) - hits[4]).abs() < 0.5)
+        .unwrap();
+    let bore_face = faces[position];
+    assert_eq!(kernel.surface_type(bore_face).unwrap(), "cylinder");
+    assert!((hits[5] - 5.0).abs() < 1e-6, "face at {}", hits[5]);
+    assert!(
+        hits[10] < 0.0,
+        "the ray along the bore met a face at {}",
+        hits[10]
+    );
+    assert!(
+        hits[14] < 0.0,
+        "the ray along the bore met face {}",
+        hits[14]
+    );
+    let bad = kernel.cast_rays(plate, &[1.0, 2.0], 1e-7);
+    assert!(
+        bad.is_err(),
+        "a ray of fewer than six values must be rejected"
+    );
+}

@@ -104,6 +104,7 @@
 #include <HLRBRep_Algo.hxx>
 #include <HLRBRep_HLRToShape.hxx>
 #include <IFSelect_ReturnStatus.hxx>
+#include <IntCurvesFace_ShapeIntersector.hxx>
 #include <Law_Linear.hxx>
 #include <Law_S.hxx>
 #include <Message_ProgressRange.hxx>
@@ -4000,6 +4001,44 @@ bool OcctKernel::containsPoint(uint32_t id, double x, double y, double z, double
         return state == TopAbs_IN || state == TopAbs_ON;
     } catch (const Standard_Failure& e) {
         throw std::runtime_error(failureMessage("containsPoint", e));
+    }
+}
+
+std::vector<double> OcctKernel::castRays(uint32_t id, std::vector<double> rays, double tolerance) {
+    try {
+        if (rays.size() % 6 != 0) {
+            throw std::runtime_error("castRays: rays must hold six values each");
+        }
+        TopologyIndex& index = keptTopology(id);
+        IntCurvesFace_ShapeIntersector intersector;
+        intersector.Load(get(id), tolerance);
+        std::vector<double> hits;
+        hits.reserve(rays.size() / 6 * 5);
+        for (size_t i = 0; i < rays.size(); i += 6) {
+            const gp_Vec direction(rays[i + 3], rays[i + 4], rays[i + 5]);
+            const double length = direction.Magnitude();
+            if (length > gp::Resolution()) {
+                const gp_Lin line(gp_Pnt(rays[i], rays[i + 1], rays[i + 2]), gp_Dir(direction));
+                intersector.PerformNearest(line, 0.0, length);
+                if (intersector.IsDone() && intersector.NbPnt() > 0) {
+                    const gp_Pnt& p = intersector.Pnt(1);
+                    hits.push_back(intersector.WParameter(1));
+                    hits.push_back(p.X());
+                    hits.push_back(p.Y());
+                    hits.push_back(p.Z());
+                    hits.push_back(static_cast<double>(index.positionOf(intersector.Face(1))));
+                    continue;
+                }
+            }
+            hits.push_back(-1.0);
+            hits.push_back(0.0);
+            hits.push_back(0.0);
+            hits.push_back(0.0);
+            hits.push_back(-1.0);
+        }
+        return hits;
+    } catch (const Standard_Failure& e) {
+        throw std::runtime_error(failureMessage("castRays", e));
     }
 }
 
