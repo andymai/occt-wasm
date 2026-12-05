@@ -59,6 +59,8 @@ export {
     type ShapeQueryResult,
     type PointClassification,
     type ProjectionData,
+    type Ray,
+    type RayHit,
     type ShapeHandle,
     type ShapeOrientation,
     type ShapeType,
@@ -132,6 +134,8 @@ import type {
     NurbsSurfaceInput,
     PointClassification,
     ProjectionData,
+    Ray,
+    RayHit,
     ShapeHandle,
     ShapeQueryResult,
     ShapeOrientation,
@@ -1972,6 +1976,26 @@ export class OcctKernel {
         return wrap("containsPoint", () =>
             this.#raw.containsPoint(shape, point.x, point.y, point.z, tolerance),
         );
+    }
+
+    /**
+     * Where each ray first crosses a shape's faces, within `tolerance`, or
+     * `null` where it crosses none. One face intersector is loaded for all the
+     * rays, so many rays cost one set-up rather than one section of the shape
+     * by a line edge each. A hit names its face by position among the shape's
+     * faces, as {@link subShapesIndexed} counts them.
+     */
+    castRays(shape: ShapeHandle, rays: readonly Ray[], tolerance = 1e-7): (RayHit | null)[] {
+        return wrap("castRays", () => {
+            const flat = rays.flatMap((r) => [r.origin.x, r.origin.y, r.origin.z, r.direction.x, r.direction.y, r.direction.z]);
+            const values = this.#withF64(flat, (vec) => this.#drainVector(this.#raw.castRays(shape, vec, tolerance), Float64Array));
+            const hits: (RayHit | null)[] = [];
+            for (let i = 0; i + 4 < values.length; i += 5) {
+                const [distance = -1, x = 0, y = 0, z = 0, face = -1] = values.slice(i, i + 5);
+                hits.push(face < 0 ? null : { distance, point: { x, y, z }, face });
+            }
+            return hits;
+        });
     }
 
     /**

@@ -288,6 +288,7 @@ EMSCRIPTEN_BINDINGS(occt_wasm) {
         .function("getCenterOfMass", &OcctKernel::getCenterOfMass)
         .function("getInertia", &OcctKernel::getInertia)
         .function("containsPoint", &OcctKernel::containsPoint)
+        .function("castRays", &OcctKernel::castRays)
         .function("getSurfaceCenterOfMass", &OcctKernel::getSurfaceCenterOfMass)
         .function("vertexPosition", &OcctKernel::vertexPosition)
         .function("surfaceType", &OcctKernel::surfaceType)

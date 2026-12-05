@@ -3300,6 +3300,65 @@ return state == TopAbs_IN || state == TopAbs_ON;",
         category: "query",
         return_type: ReturnType::Bool,
     },
+    // Casts many rays at one shape with one intersector, loaded once. Each ray is
+    // six values, an origin and a direction whose length is the ray's: a segment
+    // from the origin. Each hit is five values: the distance to the nearest
+    // crossing of the shape's faces along the ray, its point, and the position
+    // of its face among the shape's faces, as subShapesIndexed counts them; -1
+    // for the distance and the face where the ray meets nothing.
+    MethodSpec {
+        name: "castRays",
+        kind: MethodKind::CustomBody,
+        params: &[
+            FacadeParam::ShapeId("id"),
+            FacadeParam::VectorDouble("rays"),
+            FacadeParam::Double("tolerance"),
+        ],
+        occt_class: "",
+        ctor_args: "",
+        setup_code: "\
+if (rays.size() % 6 != 0) {
+    throw std::runtime_error(\"castRays: rays must hold six values each\");
+}
+TopologyIndex& index = keptTopology(id);
+IntCurvesFace_ShapeIntersector intersector;
+intersector.Load(get(id), tolerance);
+std::vector<double> hits;
+hits.reserve(rays.size() / 6 * 5);
+for (size_t i = 0; i < rays.size(); i += 6) {
+    const gp_Vec direction(rays[i + 3], rays[i + 4], rays[i + 5]);
+    const double length = direction.Magnitude();
+    if (length > gp::Resolution()) {
+        const gp_Lin line(gp_Pnt(rays[i], rays[i + 1], rays[i + 2]), gp_Dir(direction));
+        intersector.PerformNearest(line, 0.0, length);
+        if (intersector.IsDone() && intersector.NbPnt() > 0) {
+            const gp_Pnt& p = intersector.Pnt(1);
+            hits.push_back(intersector.WParameter(1));
+            hits.push_back(p.X());
+            hits.push_back(p.Y());
+            hits.push_back(p.Z());
+            hits.push_back(static_cast<double>(index.positionOf(intersector.Face(1))));
+            continue;
+        }
+    }
+    hits.push_back(-1.0);
+    hits.push_back(0.0);
+    hits.push_back(0.0);
+    hits.push_back(0.0);
+    hits.push_back(-1.0);
+}
+return hits;",
+        includes: &[
+            "IntCurvesFace_ShapeIntersector.hxx",
+            "gp.hxx",
+            "gp_Dir.hxx",
+            "gp_Lin.hxx",
+            "gp_Pnt.hxx",
+            "gp_Vec.hxx",
+        ],
+        category: "query",
+        return_type: ReturnType::VectorDouble,
+    },
     MethodSpec {
         name: "getSurfaceCenterOfMass",
         kind: MethodKind::CustomBody,
