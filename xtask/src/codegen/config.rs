@@ -3331,6 +3331,12 @@ for (size_t i = 0; i < rays.size(); i += 6) {
     if (length > gp::Resolution()) {
         const gp_Lin line(gp_Pnt(rays[i], rays[i + 1], rays[i + 2]), gp_Dir(direction));
         intersector.PerformNearest(line, 0.0, length);
+        // A hit at the ray's start makes PerformNearest skip the faces after it, yet its result
+        // reads those faces too, which hold no result or an earlier ray's points.
+        if (!intersector.IsDone() ||
+            (intersector.NbPnt() > 0 && intersector.WParameter(1) <= 0.0)) {
+            intersector.Perform(line, 0.0, length);
+        }
         if (intersector.IsDone() && intersector.NbPnt() > 0) {
             const gp_Pnt& p = intersector.Pnt(1);
             hits.push_back(intersector.WParameter(1));
