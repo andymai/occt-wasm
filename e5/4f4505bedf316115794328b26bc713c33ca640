@@ -1,0 +1,19 @@
+CLAUDE.md
+  s_5ff5d974adbac1::t_ccc804575fe60a 60
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e54f4505bedf316115794328b26bc713c33ca640",
+  "prompts": {},
+  "sessions": {
+    "s_5ff5d974adbac1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2245b66c-d558-4ca4-af11-96000cdf2319",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
