@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.25.1](https://github.com/andymai/occt-wasm/compare/v5.25.0...v5.25.1) (2026-12-06)
+
+
+### Bug Fixes
+
+* **facade:** find the face that a ray starts on in castRays ([#593](https://github.com/andymai/occt-wasm/issues/593)) ([73ec669](https://github.com/andymai/occt-wasm/commit/73ec669ed491e3da3801ec717e86722cc603f761))
+
 ## [5.25.0](https://github.com/andymai/occt-wasm/compare/v5.24.1...v5.25.0) (2026-12-06)
 
 
