@@ -1,5 +1,13 @@
 # Changelog
 
+## [8.4.1](https://github.com/andymai/occt-wasm/compare/crate-v8.4.0...crate-v8.4.1) (2026-12-06)
+
+
+### Bug Fixes
+
+* **crate:** require wasmtime 48.0.11 ([#597](https://github.com/andymai/occt-wasm/issues/597)) ([a91f8b5](https://github.com/andymai/occt-wasm/commit/a91f8b5f3feed131787d933aa00b14f2991cc387))
+* **facade:** find the face that a ray starts on in castRays ([#593](https://github.com/andymai/occt-wasm/issues/593)) ([73ec669](https://github.com/andymai/occt-wasm/commit/73ec669ed491e3da3801ec717e86722cc603f761))
+
 ## [8.4.0](https://github.com/andymai/occt-wasm/compare/crate-v8.3.1...crate-v8.4.0) (2026-12-06)
 
 
