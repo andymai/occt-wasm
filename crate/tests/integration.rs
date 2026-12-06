@@ -1808,3 +1808,48 @@ fn cast_rays_finds_the_nearest_face_of_each_ray() {
         "a ray of fewer than six values must be rejected"
     );
 }
+
+#[test]
+fn cast_rays_finds_the_face_that_a_ray_starts_on() {
+    let Some(mut kernel) = try_kernel() else {
+        return;
+    };
+    let block = kernel.make_box(10.0, 20.0, 30.0).unwrap();
+    let faces = kernel.get_sub_shapes(block, "face").unwrap();
+    // an origin on each face and a direction into the box; the axis names the
+    // coordinate that the face holds constant
+    let starts: [([f64; 6], usize); 6] = [
+        ([0.0, 10.0, 15.0, 4.0, 0.0, 0.0], 0),
+        ([10.0, 10.0, 15.0, -4.0, 0.0, 0.0], 0),
+        ([5.0, 0.0, 15.0, 0.0, 4.0, 0.0], 1),
+        ([5.0, 20.0, 15.0, 0.0, -4.0, 0.0], 1),
+        ([5.0, 10.0, 0.0, 0.0, 0.0, 4.0], 2),
+        ([5.0, 10.0, 30.0, 0.0, 0.0, -4.0], 2),
+    ];
+    for (ray, axis) in starts {
+        // one call for each ray, so that it is the first ray of its intersector
+        let hit = kernel.cast_rays(block, &ray, 1e-7).unwrap();
+        assert!(hit[4] >= 0.0, "the ray from {:?} met no face", &ray[..3]);
+        assert!(
+            hit[0].abs() < 1e-9,
+            "the ray from {:?} met a face at {}",
+            &ray[..3],
+            hit[0]
+        );
+        let position = (0_u32..)
+            .take(faces.len())
+            .position(|i| (f64::from(i) - hit[4]).abs() < 0.5)
+            .unwrap();
+        let bounds = kernel.get_bounding_box(faces[position], false).unwrap();
+        let (low, high) = match axis {
+            0 => (bounds.min.x, bounds.max.x),
+            1 => (bounds.min.y, bounds.max.y),
+            _ => (bounds.min.z, bounds.max.z),
+        };
+        assert!(
+            (low - ray[axis]).abs() < 1e-6 && (high - ray[axis]).abs() < 1e-6,
+            "the ray from {:?} met the face from {low} to {high}",
+            &ray[..3]
+        );
+    }
+}

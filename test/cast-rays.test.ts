@@ -54,6 +54,43 @@ describe("castRays", () => {
         expect(kernel.surfaceType(faces[hits[1].face])).toBe("plane");
     });
 
+    it("finds the face that a ray starts on, at distance 0", () => {
+        const box = kernel.makeBox(10, 20, 30);
+        const faces = kernel.getSubShapes(box, "face");
+        const starts = [
+            { axis: "x", origin: { x: 0, y: 10, z: 15 }, direction: { x: 4, y: 0, z: 0 } },
+            { axis: "x", origin: { x: 10, y: 10, z: 15 }, direction: { x: -4, y: 0, z: 0 } },
+            { axis: "y", origin: { x: 5, y: 0, z: 15 }, direction: { x: 0, y: 4, z: 0 } },
+            { axis: "y", origin: { x: 5, y: 20, z: 15 }, direction: { x: 0, y: -4, z: 0 } },
+            { axis: "z", origin: { x: 5, y: 10, z: 0 }, direction: { x: 0, y: 0, z: 4 } },
+            { axis: "z", origin: { x: 5, y: 10, z: 30 }, direction: { x: 0, y: 0, z: -4 } },
+        ] as const;
+        for (const { axis, origin, direction } of starts) {
+            // one call for each ray, so that it is the first ray of its intersector
+            const [hit] = kernel.castRays(box, [{ origin, direction }]);
+            expect(hit, `the ray from ${JSON.stringify(origin)}`).not.toBeNull();
+            expect(hit.distance).toBeCloseTo(0, 9);
+            const bounds = kernel.getBoundingBox(faces[hit.face]);
+            expect(bounds[`${axis}min`]).toBeCloseTo(origin[axis], 6);
+            expect(bounds[`${axis}max`]).toBeCloseTo(origin[axis], 6);
+        }
+    });
+
+    it("finds faces that rays start on among other rays of one call", () => {
+        const hits = kernel.castRays(kernel.makeBox(10, 20, 30), [
+            { origin: { x: 5, y: 10, z: 0 }, direction: { x: 0, y: 0, z: 4 } },
+            { origin: { x: -5, y: 10, z: 15 }, direction: { x: 10, y: 0, z: 0 } },
+            { origin: { x: 10, y: 10, z: 15 }, direction: { x: -4, y: 0, z: 0 } },
+            { origin: { x: 5, y: -5, z: 15 }, direction: { x: 0, y: 10, z: 0 } },
+        ]);
+        expect(hits.map((h: { distance: number } | null) => h?.distance)).toEqual([
+            expect.closeTo(0, 9),
+            expect.closeTo(5, 9),
+            expect.closeTo(0, 9),
+            expect.closeTo(5, 9),
+        ]);
+    });
+
     it("is null where a ray crosses nothing within its length", () => {
         const shape = plate();
         const hits = kernel.castRays(shape, [
