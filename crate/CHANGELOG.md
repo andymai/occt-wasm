@@ -1,5 +1,12 @@
 # Changelog
 
+## [8.4.0](https://github.com/andymai/occt-wasm/compare/crate-v8.3.1...crate-v8.4.0) (2026-12-06)
+
+
+### Features
+
+* **facade:** add castRays to cast many rays with one face intersector ([#590](https://github.com/andymai/occt-wasm/issues/590)) ([cdddedb](https://github.com/andymai/occt-wasm/commit/cdddedb4f517dfac20c8c02576f59ac173e68786))
+
 ## [8.3.1](https://github.com/andymai/occt-wasm/compare/crate-v8.3.0...crate-v8.3.1) (2026-12-02)
 
 
