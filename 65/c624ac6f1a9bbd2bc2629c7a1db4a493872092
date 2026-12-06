@@ -1,0 +1,27 @@
+test/cast-rays.test.ts
+  s_5ff5d974adbac1::t_b44be058e1b48d 57-93
+xtask/src/codegen/config.rs
+  s_5ff5d974adbac1::t_a862797c2d6f45 3334-3335
+  s_5ff5d974adbac1::t_0411a4b394a04b 3336-3339
+crate/tests/integration.rs
+  s_5ff5d974adbac1::t_0ad8a2bfbc731b 1833-1838
+  s_5ff5d974adbac1::t_489cdc9b089748 1811-1832,1839-1855
+facade/generated/kernel.cpp
+  s_5ff5d974adbac1::t_b0e8a579e3e4df 4023-4028
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "65c624ac6f1a9bbd2bc2629c7a1db4a493872092",
+  "prompts": {},
+  "sessions": {
+    "s_5ff5d974adbac1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2245b66c-d558-4ca4-af11-96000cdf2319",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
