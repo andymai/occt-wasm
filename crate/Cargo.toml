@@ -15,7 +15,7 @@ categories = ["graphics", "science", "wasm"]
 [dependencies]
 # Every default feature except `cache`, which pulls in zstd. A consumer that
 # wants wasmtime's compilation cache enables it on its own wasmtime dependency.
-wasmtime = { version = "48.0.6", default-features = false, features = [
+wasmtime = { version = "48.0.11", default-features = false, features = [
     "anyhow",
     "async",
     "backtrace",
