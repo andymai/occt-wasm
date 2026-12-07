@@ -1167,14 +1167,28 @@ class StretchSurvey {
         return tolerance_;
     }
 
-    // The heights of the vertices below `top`, highest first, with heights closer than the
-    // tolerance counted once.
-    [[gnu::noinline]] std::vector<double> levelsBelow(double top) const {
+    // The heights below `top` where the shape can stop being a prism, highest first, with
+    // heights closer than the tolerance counted once: the vertices, and the ends of the exact
+    // range of each edge and face. A curved edge or face can reach past its vertices, as a hole
+    // does when its seam is not at its extreme.
+    [[gnu::noinline]] std::vector<double> levelsBelow(double top) {
         std::vector<double> levels;
-        for (double height : heights_) {
+        auto add = [&](double height) {
             if (height < top - tolerance_)
                 levels.push_back(height);
-        }
+        };
+        auto addRange = [&](const Range& range) {
+            if (!range.empty) {
+                add(range.low);
+                add(range.high);
+            }
+        };
+        for (double height : heights_)
+            add(height);
+        for (int i = 1; i <= edges_.Extent(); ++i)
+            addRange(exact(edges_, edgeRanges_, i));
+        for (int i = 1; i <= faces_.Extent(); ++i)
+            addRange(exact(faces_, faceRanges_, i));
         std::sort(levels.begin(), levels.end(), std::greater<double>());
         std::vector<double> distinct;
         for (double level : levels) {
@@ -1277,6 +1291,7 @@ class StretchSurvey {
         double low = 0.0;
         double high = 0.0;
         bool exact = false;
+        bool empty = true;
     };
 
     std::vector<Range> looseRanges(const ShapeSet& shapes) const {
@@ -1295,6 +1310,7 @@ class StretchSurvey {
             return range;
         double x0 = 0, y0 = 0, x1 = 0, y1 = 0;
         box.Get(x0, y0, range.low, x1, y1, range.high);
+        range.empty = false;
         return range;
     }
 

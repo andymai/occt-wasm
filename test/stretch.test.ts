@@ -271,6 +271,28 @@ describe("stretchFace", () => {
         expect(hole(long)).toBe(35);
     });
 
+    it("finds the section between a hole and the face when the hole's seam is not at its extreme", () => {
+        // The hole's seam is at +Y, so no vertex marks where the hole ends at X = 39.
+        const tool = kernel.translate(
+            kernel.rotate(kernel.makeCylinder(2, 12), { point: { x: 0, y: 0, z: 0 }, direction: { x: 0, y: 0, z: 1 } }, Math.PI / 2),
+            37,
+            5,
+            -1,
+        );
+        const bar = kernel.cut(kernel.makeBox(40, 10, 10), tool);
+        const hole = (shape: number): number =>
+            +kernel
+                .getSubShapes(shape, "face")
+                .map((face: number) => kernel.surfaceData(face))
+                .find((data: { kind: string }) => data.kind === "cylinder")
+                .location.x.toFixed(6);
+        for (const distance of [1, -0.5]) {
+            const result = kernel.stretchFace(bar, planeAt(bar, "x", 40), distance);
+            expectStretched(bar, result, distance * 100);
+            expect(hole(result)).toBe(37);
+        }
+    });
+
     it("refuses a face that is not planar", () => {
         const solid = roundedBox();
         const round = kernel.getSubShapes(solid, "face").find((face: number) => kernel.surfaceType(face) === "cylinder");
