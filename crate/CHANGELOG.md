@@ -1,5 +1,12 @@
 # Changelog
 
+## [8.5.0](https://github.com/andymai/occt-wasm/compare/crate-v8.4.1...crate-v8.5.0) (2026-12-07)
+
+
+### Features
+
+* **facade:** offset selected faces of a solid (offsetFaces) ([#601](https://github.com/andymai/occt-wasm/issues/601)) ([56deb37](https://github.com/andymai/occt-wasm/commit/56deb3781319e1b10222a5731d878a481cd415fe))
+
 ## [8.4.1](https://github.com/andymai/occt-wasm/compare/crate-v8.4.0...crate-v8.4.1) (2026-12-06)
 
 
