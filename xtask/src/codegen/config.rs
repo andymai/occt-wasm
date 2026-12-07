@@ -953,6 +953,31 @@ return store(requireInwardResult(requireShape(maker.Shape(), \"offsetWithJoin\")
         category: "modeling",
         return_type: ReturnType::ShapeId,
     },
+    // Moves selected faces of a solid; `FaceOffset` in facade/src/kernel.cpp does the work.
+    // `distances` has one entry per face, and `others` is the distance of every other face.
+    MethodSpec {
+        name: "offsetFaces",
+        kind: MethodKind::CustomBody,
+        params: &[
+            FacadeParam::ShapeId("solidId"), FacadeParam::VectorShapeIds("faceIds"),
+            FacadeParam::VectorDouble("distances"), FacadeParam::Double("others"),
+            FacadeParam::Double("tolerance"),
+        ],
+        occt_class: "",
+        ctor_args: "",
+        setup_code: "\
+std::vector<TopoDS_Shape> faces;
+faces.reserve(faceIds.size());
+for (uint32_t fid : faceIds) {
+    faces.push_back(get(fid));
+}
+FaceOffset maker(soleMember(get(solidId)), faceIds, faces, distances, others, tolerance,
+                 \"offsetFaces\");
+return store(maker.Shape());",
+        includes: &[],
+        category: "modeling",
+        return_type: ReturnType::ShapeId,
+    },
     MethodSpec {
         name: "draft",
         kind: MethodKind::CustomBody,
@@ -6290,6 +6315,35 @@ return evo;",
             "BRepOffsetAPI_MakeOffsetShape.hxx", "BRepOffset_Mode.hxx", "TopExp_Explorer.hxx",
             "TopTools_ShapeMapHasher.hxx",
         ],
+        category: "evolution",
+        return_type: ReturnType::EvolutionData,
+    },
+    MethodSpec {
+        name: "offsetFacesWithHistory",
+        kind: MethodKind::CustomBody,
+        params: &[
+            FacadeParam::ShapeId("solidId"), FacadeParam::VectorShapeIds("faceIds"),
+            FacadeParam::VectorDouble("distances"), FacadeParam::Double("others"),
+            FacadeParam::Double("tolerance"),
+            FacadeParam::VectorInt("inputFaceHashes"), FacadeParam::Int("hashUpperBound"),
+        ],
+        occt_class: "",
+        ctor_args: "",
+        setup_code: "\
+std::vector<TopoDS_Shape> faces;
+faces.reserve(faceIds.size());
+for (uint32_t fid : faceIds) {
+    faces.push_back(get(fid));
+}
+FaceOffset maker(soleMember(get(solidId)), faceIds, faces, distances, others, tolerance,
+                 \"offsetFacesWithHistory\");
+BatchScope result(*this, 1);
+uint32_t resultId = result.add(maker.Shape());
+EvolutionData evo = buildEvolution(maker, resultId, get(resultId), {get(solidId)}, inputFaceHashes,
+                                   hashUpperBound);
+result.take();
+return evo;",
+        includes: &["TopExp_Explorer.hxx", "TopTools_ShapeMapHasher.hxx"],
         category: "evolution",
         return_type: ReturnType::EvolutionData,
     },

@@ -59,6 +59,7 @@ pub(crate) struct GeneratedFuncs {
     fn_offset: TypedFunc<(u32, f64, f64), u32>,
     fn_shell_with_join: TypedFunc<(u32, i32, i32, f64, f64, i32), u32>,
     fn_offset_with_join: TypedFunc<(u32, f64, f64, i32), u32>,
+    fn_offset_faces: TypedFunc<(u32, i32, i32, i32, i32, f64, f64), u32>,
     fn_draft: TypedFunc<(u32, u32, f64, f64, f64, f64), u32>,
     fn_draft_faces: TypedFunc<
         (
@@ -347,6 +348,8 @@ pub(crate) struct GeneratedFuncs {
     fn_offset_with_history: TypedFunc<(u32, f64, f64, i32, i32, i32), i32>,
     fn_shell_with_history_and_join: TypedFunc<(u32, i32, i32, f64, f64, i32, i32, i32, i32), i32>,
     fn_offset_with_history_and_join: TypedFunc<(u32, f64, f64, i32, i32, i32, i32), i32>,
+    fn_offset_faces_with_history:
+        TypedFunc<(u32, i32, i32, i32, i32, f64, f64, i32, i32, i32), i32>,
     fn_thicken_with_history: TypedFunc<(u32, f64, f64, i32, i32, i32), i32>,
     fn_tessellate: TypedFunc<(u32, f64, f64), i32>,
     fn_tessellate_relative: TypedFunc<(u32, f64, f64), i32>,
@@ -450,6 +453,7 @@ impl GeneratedFuncs {
             fn_offset: instance.get_typed_func(&mut store, "occt_offset")?,
             fn_shell_with_join: instance.get_typed_func(&mut store, "occt_shell_with_join")?,
             fn_offset_with_join: instance.get_typed_func(&mut store, "occt_offset_with_join")?,
+            fn_offset_faces: instance.get_typed_func(&mut store, "occt_offset_faces")?,
             fn_draft: instance.get_typed_func(&mut store, "occt_draft")?,
             fn_draft_faces: instance.get_typed_func(&mut store, "occt_draft_faces")?,
             fn_thicken: instance.get_typed_func(&mut store, "occt_thicken")?,
@@ -673,6 +677,8 @@ impl GeneratedFuncs {
                 .get_typed_func(&mut store, "occt_shell_with_history_and_join")?,
             fn_offset_with_history_and_join: instance
                 .get_typed_func(&mut store, "occt_offset_with_history_and_join")?,
+            fn_offset_faces_with_history: instance
+                .get_typed_func(&mut store, "occt_offset_faces_with_history")?,
             fn_thicken_with_history: instance
                 .get_typed_func(&mut store, "occt_thicken_with_history")?,
             fn_tessellate: instance.get_typed_func(&mut store, "occt_tessellate")?,
@@ -1530,6 +1536,48 @@ impl crate::kernel::OcctKernel {
         self.check_error("offset_with_join")?;
         if result == 0 {
             return Err(self.read_last_error("offset_with_join"));
+        }
+        Ok(ShapeHandle(result))
+    }
+
+    pub fn offset_faces(
+        &mut self,
+        solid_id: ShapeHandle,
+        face_ids: &[ShapeHandle],
+        distances: &[f64],
+        others: f64,
+        tolerance: f64,
+    ) -> OcctResult<ShapeHandle> {
+        let face_ids_bytes: Vec<u8> = face_ids.iter().flat_map(|h| h.0.to_le_bytes()).collect();
+        let face_ids_ptr = self.write_bytes(&face_ids_bytes)?;
+        let face_ids_len = face_ids.len() as u32;
+        let distances_bytes: Vec<u8> = distances.iter().flat_map(|v| v.to_le_bytes()).collect();
+        let distances_ptr = match self.write_bytes(&distances_bytes) {
+            Ok(ptr) => ptr,
+            Err(e) => {
+                let _ = self.free_bytes(face_ids_ptr);
+                return Err(e);
+            }
+        };
+        let distances_len = distances.len() as u32;
+        let result = self.generated.fn_offset_faces.call(
+            &mut self.store,
+            (
+                solid_id.0,
+                face_ids_ptr as i32,
+                face_ids_len as i32,
+                distances_ptr as i32,
+                distances_len as i32,
+                others,
+                tolerance,
+            ),
+        );
+        self.free_bytes(face_ids_ptr)?;
+        self.free_bytes(distances_ptr)?;
+        let result = result?;
+        self.check_error("offset_faces")?;
+        if result == 0 {
+            return Err(self.read_last_error("offset_faces"));
         }
         Ok(ShapeHandle(result))
     }
@@ -5639,6 +5687,66 @@ impl crate::kernel::OcctKernel {
         let status = status?;
         if status < 0 {
             return Err(self.read_last_error("offset_with_history_and_join"));
+        }
+        self.read_evolution_result()
+    }
+
+    pub fn offset_faces_with_history(
+        &mut self,
+        solid_id: ShapeHandle,
+        face_ids: &[ShapeHandle],
+        distances: &[f64],
+        others: f64,
+        tolerance: f64,
+        input_face_hashes: &[i32],
+        hash_upper_bound: i32,
+    ) -> OcctResult<EvolutionData> {
+        let face_ids_bytes: Vec<u8> = face_ids.iter().flat_map(|h| h.0.to_le_bytes()).collect();
+        let face_ids_ptr = self.write_bytes(&face_ids_bytes)?;
+        let face_ids_len = face_ids.len() as u32;
+        let distances_bytes: Vec<u8> = distances.iter().flat_map(|v| v.to_le_bytes()).collect();
+        let distances_ptr = match self.write_bytes(&distances_bytes) {
+            Ok(ptr) => ptr,
+            Err(e) => {
+                let _ = self.free_bytes(face_ids_ptr);
+                return Err(e);
+            }
+        };
+        let distances_len = distances.len() as u32;
+        let input_face_hashes_bytes: Vec<u8> = input_face_hashes
+            .iter()
+            .flat_map(|v| v.to_le_bytes())
+            .collect();
+        let input_face_hashes_ptr = match self.write_bytes(&input_face_hashes_bytes) {
+            Ok(ptr) => ptr,
+            Err(e) => {
+                let _ = self.free_bytes(face_ids_ptr);
+                let _ = self.free_bytes(distances_ptr);
+                return Err(e);
+            }
+        };
+        let input_face_hashes_len = input_face_hashes.len() as u32;
+        let status = self.generated.fn_offset_faces_with_history.call(
+            &mut self.store,
+            (
+                solid_id.0,
+                face_ids_ptr as i32,
+                face_ids_len as i32,
+                distances_ptr as i32,
+                distances_len as i32,
+                others,
+                tolerance,
+                input_face_hashes_ptr as i32,
+                input_face_hashes_len as i32,
+                hash_upper_bound,
+            ),
+        );
+        self.free_bytes(face_ids_ptr)?;
+        self.free_bytes(distances_ptr)?;
+        self.free_bytes(input_face_hashes_ptr)?;
+        let status = status?;
+        if status < 0 {
+            return Err(self.read_last_error("offset_faces_with_history"));
         }
         self.read_evolution_result()
     }

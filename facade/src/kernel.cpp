@@ -29,6 +29,9 @@
 #include <BRepOffsetAPI_MakePipeShell.hxx>
 #include <BRepOffsetAPI_MakeThickSolid.hxx>
 #include <BRepOffsetAPI_ThruSections.hxx>
+#include <BRepOffset_Analyse.hxx>
+#include <BRepOffset_Error.hxx>
+#include <BRepOffset_MakeOffset.hxx>
 #include <BRepOffset_Mode.hxx>
 #include <BRepPrimAPI_MakeBox.hxx>
 #include <BRepPrimAPI_MakeCylinder.hxx>
@@ -43,6 +46,7 @@
 #include <BRep_Builder.hxx>
 #include <BRep_Tool.hxx>
 #include <Bnd_Box.hxx>
+#include <ChFiDS_TypeOfConcavity.hxx>
 #include <Convert_ParameterisationType.hxx>
 #include <DESTEP_Parameters.hxx>
 #include <ElCLib.hxx>
@@ -71,6 +75,7 @@
 #include <NCollection_Array2.hxx>
 #include <NCollection_IndexedDataMap.hxx>
 #include <NCollection_List.hxx>
+#include <NCollection_Map.hxx>
 #include <NCollection_Sequence.hxx>
 #include <NCollection_Vec3.hxx>
 #include <OSD.hxx>
@@ -786,6 +791,169 @@ TopoDS_Shape thickSolid(const TopoDS_Shape& solid, const NCollection_List<TopoDS
                                  ": operation failed, the result is not a valid solid");
     }
     return cut;
+}
+
+// --- Face offset ---
+
+namespace {
+
+const char* offsetErrorText(BRepOffset_Error error) {
+    switch (error) {
+    case BRepOffset_BadNormalsOnGeometry:
+        return ", a face has no defined normal";
+    case BRepOffset_C0Geometry:
+        return ", a face is not smooth (C0 geometry)";
+    case BRepOffset_NotConnectedShell:
+        return ", the faces are not one connected shell";
+    case BRepOffset_CannotTrimEdges:
+        return ", the edges cannot be trimmed";
+    case BRepOffset_CannotFuseVertices:
+        return ", the vertices cannot be fused";
+    case BRepOffset_CannotExtentEdge:
+        return ", an edge cannot be extended";
+    case BRepOffset_MixedConnectivity:
+        return ", an edge is partly smooth and partly sharp";
+    default:
+        return "";
+    }
+}
+
+// The angle below which BRepOffset_MakeOffset::MakeOffsetShape treats two faces as tangent.
+//
+// This and requireOneDistancePerChain stay out of line. Inlined into the FaceOffset constructor,
+// this code got its legacy wasm EH try boundary on either side of the angle math from one compile
+// to the next, so the WASI build was not byte-for-byte repeatable.
+[[gnu::noinline]] double tangentAngle(const TopoDS_Shape& solid, double others, double tolerance) {
+    double tol = tolerance;
+    for (TopExp_Explorer it(solid, TopAbs_VERTEX); it.More(); it.Next()) {
+        tol = std::max(tol, BRep_Tool::Tolerance(TopoDS::Vertex(it.Current())));
+    }
+    const double coefficient =
+        std::min(tol / (std::abs(others * 0.5) + Precision::Confusion()), 1.0);
+    return 4.0 * std::asin(coefficient);
+}
+
+// OCCT gives all faces of a tangent chain the distance of one of them, and which one depends on
+// the order of a hash map. Two faces of one chain with different distances are therefore an
+// error. The chains come from the analysis that BRepOffset_MakeOffset::MakeOffsetShape does,
+// with its angle; OCCT declares MakeOffset's GetAnalyse but does not define it.
+[[gnu::noinline]] void requireOneDistancePerChain(const TopoDS_Shape& solid,
+                                                  const std::vector<uint32_t>& faceIds,
+                                                  const std::vector<TopoDS_Shape>& faces,
+                                                  const std::vector<double>& distances,
+                                                  double others, double tolerance, const char* op) {
+    const BRepOffset_Analyse analyse(solid, tangentAngle(solid, others, tolerance));
+    for (size_t i = 0; i < faces.size(); ++i) {
+        TopoDS_Compound chain;
+        BRep_Builder().MakeCompound(chain);
+        NCollection_Map<TopoDS_Shape, TopTools_ShapeMapHasher> members;
+        members.Add(faces[i]);
+        analyse.AddFaces(TopoDS::Face(faces[i]), chain, members, ChFiDS_Tangential);
+        for (size_t j = i + 1; j < faces.size(); ++j) {
+            if (distances[j] == distances[i] || !members.Contains(faces[j])) {
+                continue;
+            }
+            const std::string first = std::to_string(faceIds[i]);
+            if (faces[j].IsSame(faces[i])) {
+                throw std::runtime_error(std::string(op) + ": face " + first +
+                                         " is given twice with different distances");
+            }
+            throw std::runtime_error(std::string(op) + ": faces " + first + " and " +
+                                     std::to_string(faceIds[j]) +
+                                     " are in one tangent chain and need the same distance");
+        }
+    }
+}
+
+} // namespace
+
+FaceOffset::FaceOffset(const TopoDS_Shape& solid, const std::vector<uint32_t>& faceIds,
+                       const std::vector<TopoDS_Shape>& faces, const std::vector<double>& distances,
+                       double others, double tolerance, const char* op) {
+    const std::string prefix = std::string(op) + ": ";
+    if (solid.IsNull() || solid.ShapeType() != TopAbs_SOLID) {
+        throw std::runtime_error(prefix + "the shape is not a solid");
+    }
+    if (faces.empty()) {
+        throw std::runtime_error(prefix + "no faces given");
+    }
+    if (faceIds.size() != faces.size() || distances.size() != faces.size()) {
+        throw std::runtime_error(prefix + "distances need one entry per face");
+    }
+    if (!std::isfinite(others)) {
+        throw std::runtime_error(prefix + "the distance of the other faces is not finite");
+    }
+    if (!std::isfinite(tolerance) || !(tolerance > 0.0)) {
+        throw std::runtime_error(prefix + "the tolerance must be a positive number");
+    }
+    NCollection_IndexedMap<TopoDS_Shape, TopTools_ShapeMapHasher> solidFaces;
+    TopExp::MapShapes(solid, TopAbs_FACE, solidFaces);
+    double lowest = others;
+    double highest = others;
+    for (size_t i = 0; i < faces.size(); ++i) {
+        const TopoDS_Shape& face = faces[i];
+        // BRepOffset_MakeOffset ignores a face that is not on the shape, with no error.
+        if (face.IsNull() || face.ShapeType() != TopAbs_FACE || !solidFaces.Contains(face)) {
+            throw std::runtime_error(prefix + "face " + std::to_string(faceIds[i]) +
+                                     " is not a face of the solid");
+        }
+        if (!std::isfinite(distances[i])) {
+            throw std::runtime_error(prefix + "the distance of face " + std::to_string(faceIds[i]) +
+                                     " is not finite");
+        }
+        lowest = std::min(lowest, distances[i]);
+        highest = std::max(highest, distances[i]);
+    }
+    if (lowest == 0.0 && highest == 0.0) {
+        myShape = solid;
+        Done();
+        return;
+    }
+    requireOneDistancePerChain(solid, faceIds, faces, distances, others, tolerance, op);
+    offset_ = std::make_unique<BRepOffset_MakeOffset>();
+    offset_->Initialize(solid, others, tolerance, BRepOffset_Skin, false, false,
+                        GeomAbs_Intersection);
+    for (size_t i = 0; i < faces.size(); ++i) {
+        offset_->SetOffsetOnFace(TopoDS::Face(faces[i]), distances[i]);
+    }
+    offset_->MakeOffsetShape();
+    if (!offset_->IsDone()) {
+        throw std::runtime_error(prefix + "operation failed" + offsetErrorText(offset_->Error()));
+    }
+    // OCCT builds nothing when an inward move goes past the faces across the solid.
+    const TopoDS_Shape& built = offset_->Shape();
+    if (highest <= 0.0 && (built.IsNull() || (built.ShapeType() == TopAbs_COMPOUND &&
+                                              !TopoDS_Iterator(built).More()))) {
+        throw std::runtime_error(prefix + "operation failed, nothing is left of the solid");
+    }
+    const TopoDS_Shape result = soleMember(requireShape(built, op));
+    if (result.ShapeType() != TopAbs_SOLID) {
+        throw std::runtime_error(prefix + "operation failed, the result is not a closed solid");
+    }
+    myShape = requireInwardResult(result, solid, highest <= 0.0 ? -lowest : 0.0, op);
+    Done();
+}
+
+FaceOffset::~FaceOffset() = default;
+
+const NCollection_List<TopoDS_Shape>& FaceOffset::Generated(const TopoDS_Shape& shape) {
+    if (offset_ != nullptr) {
+        return offset_->Generated(shape);
+    }
+    myGenerated.Clear();
+    return myGenerated;
+}
+
+const NCollection_List<TopoDS_Shape>& FaceOffset::Modified(const TopoDS_Shape& shape) {
+    if (offset_ != nullptr) {
+        return offset_->Modified(shape);
+    }
+    myGenerated.Clear();
+    return myGenerated;
+}
+
+bool FaceOffset::IsDeleted(const TopoDS_Shape& shape) {
+    return offset_ != nullptr && offset_->IsDeleted(shape);
 }
 
 // --- Concave fillet ---

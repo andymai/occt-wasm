@@ -28,6 +28,7 @@
 #include <UnitsMethods_LengthUnit.hxx>
 #include <gp_Trsf.hxx>
 
+class BRepOffset_MakeOffset;
 class BRepOffsetAPI_MakeThickSolid;
 class BRepOffsetAPI_ThruSections;
 class Bnd_Box;
@@ -136,6 +137,29 @@ void buildThickSolid(BRepOffsetAPI_MakeThickSolid& maker, const TopoDS_Shape& so
 // and no other face lies on it. Throws for a result that is not valid.
 TopoDS_Shape thickSolid(const TopoDS_Shape& solid, const NCollection_List<TopoDS_Shape>& openFaces,
                         double thickness, double tolerance, GeomAbs_JoinType join, const char* op);
+
+// Moves `faces` of `solid` along their outward normals, each by its entry in `distances`, and
+// every other face by `others`. A negative distance moves a face into the material. The faces
+// around a moved face extend or trim to meet it, as BRepOffset_MakeOffset builds it with the
+// Intersection join. A face's distance spreads to the faces tangent to it, so faces of one
+// tangent chain must have the same distance. When no face moves, the result is `solid` with no
+// history. Errors name `op`, and name a face by its entry in `faceIds`.
+class FaceOffset final : public BRepBuilderAPI_MakeShape {
+  public:
+    FaceOffset(const TopoDS_Shape& solid, const std::vector<uint32_t>& faceIds,
+               const std::vector<TopoDS_Shape>& faces, const std::vector<double>& distances,
+               double others, double tolerance, const char* op);
+    ~FaceOffset() override;
+    FaceOffset(const FaceOffset&) = delete;
+    FaceOffset& operator=(const FaceOffset&) = delete;
+
+    const NCollection_List<TopoDS_Shape>& Generated(const TopoDS_Shape& shape) override;
+    const NCollection_List<TopoDS_Shape>& Modified(const TopoDS_Shape& shape) override;
+    bool IsDeleted(const TopoDS_Shape& shape) override;
+
+  private:
+    std::unique_ptr<BRepOffset_MakeOffset> offset_;
+};
 
 // Cuts a round channel along each edge: the solid less everything within `radius` of the
 // edges, as a circle swept along them would cut it. Edges that meet in pairs are swept as one
@@ -568,6 +592,8 @@ class OcctKernel {
     uint32_t shellWithJoin(uint32_t solidId, std::vector<uint32_t> faceIds, double thickness,
                            double tolerance, int joinType);
     uint32_t offsetWithJoin(uint32_t solidId, double distance, double tolerance, int joinType);
+    uint32_t offsetFaces(uint32_t solidId, std::vector<uint32_t> faceIds,
+                         std::vector<double> distances, double others, double tolerance);
     uint32_t draft(uint32_t shapeId, uint32_t faceId, double angleRad, double dx, double dy,
                    double dz);
     uint32_t draftFaces(uint32_t shapeId, std::vector<uint32_t> faceIds,
@@ -854,6 +880,10 @@ class OcctKernel {
     EvolutionData offsetWithHistoryAndJoin(uint32_t solidId, double distance, double tolerance,
                                            std::vector<int> inputFaceHashes, int hashUpperBound,
                                            int joinType);
+    EvolutionData offsetFacesWithHistory(uint32_t solidId, std::vector<uint32_t> faceIds,
+                                         std::vector<double> distances, double others,
+                                         double tolerance, std::vector<int> inputFaceHashes,
+                                         int hashUpperBound);
     EvolutionData thickenWithHistory(uint32_t shapeId, double thickness, double tolerance,
                                      std::vector<int> inputFaceHashes, int hashUpperBound);
 

@@ -2194,6 +2194,21 @@ uint32_t OcctKernel::offsetWithJoin(uint32_t solidId, double distance, double to
     }
 }
 
+uint32_t OcctKernel::offsetFaces(uint32_t solidId, std::vector<uint32_t> faceIds, std::vector<double> distances, double others, double tolerance) {
+    try {
+        std::vector<TopoDS_Shape> faces;
+        faces.reserve(faceIds.size());
+        for (uint32_t fid : faceIds) {
+            faces.push_back(get(fid));
+        }
+        FaceOffset maker(soleMember(get(solidId)), faceIds, faces, distances, others, tolerance,
+                         "offsetFaces");
+        return store(maker.Shape());
+    } catch (const Standard_Failure& e) {
+        throw std::runtime_error(failureMessage("offsetFaces", e));
+    }
+}
+
 uint32_t OcctKernel::draft(uint32_t shapeId, uint32_t faceId, double angleRad, double dx, double dy, double dz) {
     try {
         gp_Dir pullDir(dx, dy, dz);
@@ -6039,6 +6054,26 @@ EvolutionData OcctKernel::offsetWithHistoryAndJoin(uint32_t solidId, double dist
         return evo;
     } catch (const Standard_Failure& e) {
         throw std::runtime_error(failureMessage("offsetWithHistoryAndJoin", e));
+    }
+}
+
+EvolutionData OcctKernel::offsetFacesWithHistory(uint32_t solidId, std::vector<uint32_t> faceIds, std::vector<double> distances, double others, double tolerance, std::vector<int> inputFaceHashes, int hashUpperBound) {
+    try {
+        std::vector<TopoDS_Shape> faces;
+        faces.reserve(faceIds.size());
+        for (uint32_t fid : faceIds) {
+            faces.push_back(get(fid));
+        }
+        FaceOffset maker(soleMember(get(solidId)), faceIds, faces, distances, others, tolerance,
+                         "offsetFacesWithHistory");
+        BatchScope result(*this, 1);
+        uint32_t resultId = result.add(maker.Shape());
+        EvolutionData evo = buildEvolution(maker, resultId, get(resultId), {get(solidId)}, inputFaceHashes,
+                                           hashUpperBound);
+        result.take();
+        return evo;
+    } catch (const Standard_Failure& e) {
+        throw std::runtime_error(failureMessage("offsetFacesWithHistory", e));
     }
 }
 
