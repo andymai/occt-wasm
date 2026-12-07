@@ -195,6 +195,7 @@ EMSCRIPTEN_BINDINGS(occt_wasm) {
         .function("offset", &OcctKernel::offset)
         .function("shellWithJoin", &OcctKernel::shellWithJoin)
         .function("offsetWithJoin", &OcctKernel::offsetWithJoin)
+        .function("offsetFaces", &OcctKernel::offsetFaces)
         .function("draft", &OcctKernel::draft)
         .function("draftFaces", &OcctKernel::draftFaces)
         .function("thicken", &OcctKernel::thicken)
@@ -403,6 +404,7 @@ EMSCRIPTEN_BINDINGS(occt_wasm) {
         .function("offsetWithHistory", &OcctKernel::offsetWithHistory)
         .function("shellWithHistoryAndJoin", &OcctKernel::shellWithHistoryAndJoin)
         .function("offsetWithHistoryAndJoin", &OcctKernel::offsetWithHistoryAndJoin)
+        .function("offsetFacesWithHistory", &OcctKernel::offsetFacesWithHistory)
         .function("thickenWithHistory", &OcctKernel::thickenWithHistory)
 
         // tessellate

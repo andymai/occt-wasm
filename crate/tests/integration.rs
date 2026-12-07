@@ -1853,3 +1853,58 @@ fn cast_rays_finds_the_face_that_a_ray_starts_on() {
         );
     }
 }
+
+#[test]
+fn offset_faces_moves_selected_faces_only() {
+    let Some(mut kernel) = try_kernel() else {
+        return;
+    };
+    let block = kernel.make_box(20.0, 30.0, 10.0).unwrap();
+    let mut top = None;
+    for face in kernel.get_sub_shapes(block, "face").unwrap() {
+        let center = kernel.get_surface_center_of_mass(face).unwrap();
+        if (center[2] - 10.0).abs() < 1e-9 {
+            top = Some(face);
+        }
+    }
+    let top = top.unwrap();
+
+    let moved = kernel
+        .offset_faces(block, &[top], &[-1.0], 0.0, 1e-6)
+        .unwrap();
+    assert!(kernel.is_valid(moved).unwrap());
+    let volume = kernel.get_volume(moved).unwrap();
+    assert!((volume - 5400.0).abs() < 1e-6, "volume {volume}");
+
+    let grown = kernel
+        .offset_faces(block, &[top], &[0.0], 1.0, 1e-6)
+        .unwrap();
+    let bounds = kernel.get_bounding_box(grown, false).unwrap();
+    assert!((bounds.max.z - 10.0).abs() < 1e-6, "top {}", bounds.max.z);
+    assert!((bounds.min.z + 1.0).abs() < 1e-6, "bottom {}", bounds.min.z);
+
+    let hashes: Vec<i32> = kernel
+        .get_sub_shapes(block, "face")
+        .unwrap()
+        .into_iter()
+        .map(|f| kernel.hash_code(f, BOUND).unwrap())
+        .collect();
+    let evo = kernel
+        .offset_faces_with_history(block, &[top], &[-1.0], 0.0, 1e-6, &hashes, BOUND)
+        .unwrap();
+    let volume = kernel.get_volume(evo.result()).unwrap();
+    assert!((volume - 5400.0).abs() < 1e-6, "volume {volume}");
+    assert_eq!(evo.generated.len(), 18);
+
+    let err = kernel
+        .offset_faces(block, &[top, top], &[-1.0, -2.0], 0.0, 1e-6)
+        .unwrap_err();
+    assert!(format!("{err}").contains("given twice"), "got: {err}");
+    let err = kernel
+        .offset_faces(block, &[top], &[], 0.0, 1e-6)
+        .unwrap_err();
+    assert!(
+        format!("{err}").contains("one entry per face"),
+        "got: {err}"
+    );
+}

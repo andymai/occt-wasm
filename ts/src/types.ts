@@ -96,6 +96,16 @@ export interface NeutralPlane {
     normal: Vec3;
 }
 
+/** Options for `offsetFaces` and `offsetFacesWithHistory`. */
+export interface OffsetFacesOptions {
+    /**
+     * The distance of every face that is not selected and is not in the
+     * tangent chain of a selected face. Defaults to 0: those faces stay where
+     * they are.
+     */
+    others?: number;
+}
+
 /**
  * Length unit of a STEP file, or of an `XCAFDocument`. The kernel's own shapes
  * and its STEP imports are in millimeters.
