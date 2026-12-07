@@ -1,5 +1,17 @@
 # Changelog
 
+## [5.26.0](https://github.com/andymai/occt-wasm/compare/v5.25.1...v5.26.0) (2026-12-07)
+
+
+### Features
+
+* **facade:** offset selected faces of a solid (offsetFaces) ([#601](https://github.com/andymai/occt-wasm/issues/601)) ([56deb37](https://github.com/andymai/occt-wasm/commit/56deb3781319e1b10222a5731d878a481cd415fe))
+
+
+### Bug Fixes
+
+* **crate:** require wasmtime 48.0.11 ([#597](https://github.com/andymai/occt-wasm/issues/597)) ([a91f8b5](https://github.com/andymai/occt-wasm/commit/a91f8b5f3feed131787d933aa00b14f2991cc387))
+
 ## [5.25.1](https://github.com/andymai/occt-wasm/compare/v5.25.0...v5.25.1) (2026-12-06)
 
 
