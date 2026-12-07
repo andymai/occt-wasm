@@ -978,6 +978,42 @@ return store(maker.Shape());",
         category: "modeling",
         return_type: ReturnType::ShapeId,
     },
+    // Stretches a shape at a plane; `Stretch` in facade/src/kernel.cpp does the work.
+    MethodSpec {
+        name: "stretch",
+        kind: MethodKind::CustomBody,
+        params: &[
+            FacadeParam::ShapeId("shapeId"),
+            FacadeParam::Double("ox"), FacadeParam::Double("oy"), FacadeParam::Double("oz"),
+            FacadeParam::Double("nx"), FacadeParam::Double("ny"), FacadeParam::Double("nz"),
+            FacadeParam::Double("distance"),
+        ],
+        occt_class: "",
+        ctor_args: "",
+        setup_code: "\
+Stretch maker(get(shapeId), gp_Pnt(ox, oy, oz), gp_Vec(nx, ny, nz), distance, \"stretch\");
+return store(maker.Shape());",
+        includes: &[],
+        category: "modeling",
+        return_type: ReturnType::ShapeId,
+    },
+    // Moves a planar face of a shape along its normal, at the nearest prism section behind it.
+    MethodSpec {
+        name: "stretchFace",
+        kind: MethodKind::CustomBody,
+        params: &[
+            FacadeParam::ShapeId("shapeId"), FacadeParam::ShapeId("faceId"),
+            FacadeParam::Double("distance"),
+        ],
+        occt_class: "",
+        ctor_args: "",
+        setup_code: "\
+Stretch maker(get(shapeId), get(faceId), faceId, distance, \"stretchFace\");
+return store(maker.Shape());",
+        includes: &[],
+        category: "modeling",
+        return_type: ReturnType::ShapeId,
+    },
     MethodSpec {
         name: "draft",
         kind: MethodKind::CustomBody,
@@ -6340,6 +6376,53 @@ FaceOffset maker(soleMember(get(solidId)), faceIds, faces, distances, others, to
 BatchScope result(*this, 1);
 uint32_t resultId = result.add(maker.Shape());
 EvolutionData evo = buildEvolution(maker, resultId, get(resultId), {get(solidId)}, inputFaceHashes,
+                                   hashUpperBound);
+result.take();
+return evo;",
+        includes: &["TopExp_Explorer.hxx", "TopTools_ShapeMapHasher.hxx"],
+        category: "evolution",
+        return_type: ReturnType::EvolutionData,
+    },
+    MethodSpec {
+        name: "stretchWithHistory",
+        kind: MethodKind::CustomBody,
+        params: &[
+            FacadeParam::ShapeId("shapeId"),
+            FacadeParam::Double("ox"), FacadeParam::Double("oy"), FacadeParam::Double("oz"),
+            FacadeParam::Double("nx"), FacadeParam::Double("ny"), FacadeParam::Double("nz"),
+            FacadeParam::Double("distance"),
+            FacadeParam::VectorInt("inputFaceHashes"), FacadeParam::Int("hashUpperBound"),
+        ],
+        occt_class: "",
+        ctor_args: "",
+        setup_code: "\
+Stretch maker(get(shapeId), gp_Pnt(ox, oy, oz), gp_Vec(nx, ny, nz), distance,
+              \"stretchWithHistory\");
+BatchScope result(*this, 1);
+uint32_t resultId = result.add(maker.Shape());
+EvolutionData evo = buildEvolution(maker, resultId, get(resultId), {get(shapeId)}, inputFaceHashes,
+                                   hashUpperBound);
+result.take();
+return evo;",
+        includes: &["TopExp_Explorer.hxx", "TopTools_ShapeMapHasher.hxx"],
+        category: "evolution",
+        return_type: ReturnType::EvolutionData,
+    },
+    MethodSpec {
+        name: "stretchFaceWithHistory",
+        kind: MethodKind::CustomBody,
+        params: &[
+            FacadeParam::ShapeId("shapeId"), FacadeParam::ShapeId("faceId"),
+            FacadeParam::Double("distance"),
+            FacadeParam::VectorInt("inputFaceHashes"), FacadeParam::Int("hashUpperBound"),
+        ],
+        occt_class: "",
+        ctor_args: "",
+        setup_code: "\
+Stretch maker(get(shapeId), get(faceId), faceId, distance, \"stretchFaceWithHistory\");
+BatchScope result(*this, 1);
+uint32_t resultId = result.add(maker.Shape());
+EvolutionData evo = buildEvolution(maker, resultId, get(resultId), {get(shapeId)}, inputFaceHashes,
                                    hashUpperBound);
 result.take();
 return evo;",

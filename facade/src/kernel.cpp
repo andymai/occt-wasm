@@ -66,8 +66,12 @@
 #include <Geom_BezierCurve.hxx>
 #include <Geom_BezierSurface.hxx>
 #include <Geom_Curve.hxx>
+#include <Geom_CylindricalSurface.hxx>
 #include <Geom_Line.hxx>
+#include <Geom_Plane.hxx>
+#include <Geom_RectangularTrimmedSurface.hxx>
 #include <Geom_Surface.hxx>
+#include <Geom_SurfaceOfLinearExtrusion.hxx>
 #include <Geom_TrimmedCurve.hxx>
 #include <IFSelect_ReturnStatus.hxx>
 #include <Message_ProgressRange.hxx>
@@ -120,6 +124,7 @@
 #include <cstdlib>
 #include <gp_Ax1.hxx>
 #include <gp_Ax2.hxx>
+#include <gp_Ax3.hxx>
 #include <gp_Circ.hxx>
 #include <gp_Dir.hxx>
 #include <gp_Pln.hxx>
@@ -127,7 +132,9 @@
 #include <gp_Pnt2d.hxx>
 #include <gp_Trsf.hxx>
 #include <gp_Vec.hxx>
+#include <gp_Vec2d.hxx>
 #include <gp_XYZ.hxx>
+#include <iomanip>
 #include <istream>
 #include <limits>
 #include <memory>
@@ -954,6 +961,506 @@ const NCollection_List<TopoDS_Shape>& FaceOffset::Modified(const TopoDS_Shape& s
 
 bool FaceOffset::IsDeleted(const TopoDS_Shape& shape) {
     return offset_ != nullptr && offset_->IsDeleted(shape);
+}
+
+// --- Stretch ---
+
+namespace {
+
+// The largest angle, in radians, between the direction of a stretch and a face or edge that the
+// stretch makes longer or shorter.
+constexpr double kStretchAngle = 1e-6;
+
+Handle(Geom_Surface) basisSurface(Handle(Geom_Surface) surface) {
+    while (!surface.IsNull() && surface->IsKind(STANDARD_TYPE(Geom_RectangularTrimmedSurface)))
+        surface = occ::down_cast<Geom_RectangularTrimmedSurface>(surface)->BasisSurface();
+    return surface;
+}
+
+Handle(Geom_Curve) basisCurve(Handle(Geom_Curve) curve) {
+    while (!curve.IsNull() && curve->IsKind(STANDARD_TYPE(Geom_TrimmedCurve)))
+        curve = occ::down_cast<Geom_TrimmedCurve>(curve)->BasisCurve();
+    return curve;
+}
+
+Handle(Geom2d_Curve) basisCurve2d(Handle(Geom2d_Curve) curve) {
+    while (!curve.IsNull() && curve->IsKind(STANDARD_TYPE(Geom2d_TrimmedCurve)))
+        curve = occ::down_cast<Geom2d_TrimmedCurve>(curve)->BasisCurve();
+    return curve;
+}
+
+// The (u, v) step that moves a point of `surface` by `step`, both in the surface's own frame.
+// False when that move does not take the surface onto itself.
+bool slideStep(const Handle(Geom_Surface) & surface, const gp_Vec& step, double angular,
+               gp_Vec2d& uv) {
+    const gp_Dir along(step);
+    if (const auto plane = occ::down_cast<Geom_Plane>(surface)) {
+        const gp_Ax3& frame = plane->Position();
+        if (!frame.Direction().IsNormal(along, angular))
+            return false;
+        uv.SetCoord(step.Dot(gp_Vec(frame.XDirection())), step.Dot(gp_Vec(frame.YDirection())));
+        return true;
+    }
+    if (const auto cylinder = occ::down_cast<Geom_CylindricalSurface>(surface)) {
+        const gp_Dir& axis = cylinder->Position().Direction();
+        if (!axis.IsParallel(along, angular))
+            return false;
+        uv.SetCoord(0.0, step.Dot(gp_Vec(axis)));
+        return true;
+    }
+    if (const auto extrusion = occ::down_cast<Geom_SurfaceOfLinearExtrusion>(surface)) {
+        const gp_Dir& direction = extrusion->Direction();
+        if (!direction.IsParallel(along, angular))
+            return false;
+        uv.SetCoord(0.0, step.Dot(gp_Vec(direction)));
+        return true;
+    }
+    return false;
+}
+
+// What a stretch does to each sub-shape. A sub-shape in no set stays where it is.
+struct StretchParts {
+    ShapeSet movedVertices, movedEdges, movedFaces;
+    // The edges and faces that cross the plane, which get longer or shorter.
+    ShapeSet longEdges, longFaces;
+};
+
+class StretchModification final : public BRepTools_Modification {
+  public:
+    StretchModification(const gp_Vec& step, StretchParts parts)
+        : step_(step), parts_(std::move(parts)) {
+        move_.SetTranslation(step);
+    }
+
+    bool NewSurface(const TopoDS_Face& face, Handle(Geom_Surface) & surface,
+                    TopLoc_Location& location, double& tolerance, bool& reverseWires,
+                    bool& reverseFace) override {
+        if (!parts_.movedFaces.Contains(face))
+            return false;
+        surface = BRep_Tool::Surface(face, location);
+        surface = occ::down_cast<Geom_Surface>(surface->Transformed(inFrame(location)));
+        tolerance = BRep_Tool::Tolerance(face);
+        reverseWires = reverseFace = false;
+        return true;
+    }
+
+    bool NewCurve(const TopoDS_Edge& edge, Handle(Geom_Curve) & curve, TopLoc_Location& location,
+                  double& tolerance) override {
+        double first = 0, last = 0;
+        const Handle(Geom_Curve) own = BRep_Tool::Curve(edge, location, first, last);
+        if (own.IsNull())
+            return false;
+        tolerance = BRep_Tool::Tolerance(edge);
+        if (parts_.movedEdges.Contains(edge)) {
+            curve = occ::down_cast<Geom_Curve>(own->Transformed(inFrame(location)));
+            return true;
+        }
+        if (!parts_.longEdges.Contains(edge))
+            return false;
+        // A trimmed line can end short of where the edge now ends.
+        curve = basisCurve(own);
+        return curve != own;
+    }
+
+    bool NewPoint(const TopoDS_Vertex& vertex, gp_Pnt& point, double& tolerance) override {
+        if (!parts_.movedVertices.Contains(vertex))
+            return false;
+        point = BRep_Tool::Pnt(vertex).Translated(step_);
+        tolerance = BRep_Tool::Tolerance(vertex);
+        return true;
+    }
+
+    bool NewCurve2d(const TopoDS_Edge& edge, const TopoDS_Face& face, const TopoDS_Edge&,
+                    const TopoDS_Face&, Handle(Geom2d_Curve) & curve, double& tolerance) override {
+        double first = 0, last = 0;
+        const Handle(Geom2d_Curve) own = BRep_Tool::CurveOnSurface(edge, face, first, last);
+        if (own.IsNull())
+            return false;
+        tolerance = BRep_Tool::Tolerance(edge);
+        if (parts_.movedFaces.Contains(face)) {
+            // The surface moves with the edge, so the edge keeps its (u, v).
+            curve = own;
+            return true;
+        }
+        if (!parts_.longFaces.Contains(face))
+            return false;
+        if (parts_.movedEdges.Contains(edge)) {
+            TopLoc_Location location;
+            const Handle(Geom_Surface) surface = basisSurface(BRep_Tool::Surface(face, location));
+            const gp_Vec step = step_.Transformed(location.Transformation().Inverted());
+            gp_Vec2d uv;
+            if (!slideStep(surface, step, kStretchAngle, uv))
+                return false;
+            curve = occ::down_cast<Geom2d_Curve>(own->Translated(uv));
+            return true;
+        }
+        if (!parts_.longEdges.Contains(edge))
+            return false;
+        curve = basisCurve2d(own);
+        return true;
+    }
+
+    bool NewParameter(const TopoDS_Vertex& vertex, const TopoDS_Edge& edge, double& parameter,
+                      double& tolerance) override {
+        if (!parts_.longEdges.Contains(edge) || !parts_.movedVertices.Contains(vertex))
+            return false;
+        TopLoc_Location location;
+        double first = 0, last = 0;
+        const Handle(Geom_Line) line =
+            occ::down_cast<Geom_Line>(basisCurve(BRep_Tool::Curve(edge, location, first, last)));
+        if (line.IsNull())
+            return false;
+        const gp_Pnt moved = BRep_Tool::Pnt(vertex).Translated(step_).Transformed(
+            location.Transformation().Inverted());
+        parameter = ElCLib::Parameter(line->Lin(), moved);
+        tolerance = BRep_Tool::Tolerance(vertex);
+        return true;
+    }
+
+    GeomAbs_Shape Continuity(const TopoDS_Edge& edge, const TopoDS_Face& face1,
+                             const TopoDS_Face& face2, const TopoDS_Edge&, const TopoDS_Face&,
+                             const TopoDS_Face&) override {
+        return BRep_Tool::Continuity(edge, face1, face2);
+    }
+
+  private:
+    // The move, in the frame that `location` places a surface or curve in.
+    gp_Trsf inFrame(const TopLoc_Location& location) const {
+        gp_Trsf trsf = location.Transformation();
+        trsf.Invert();
+        trsf.Multiply(move_);
+        trsf.Multiply(location.Transformation());
+        return trsf;
+    }
+
+    gp_Vec step_;
+    gp_Trsf move_;
+    StretchParts parts_;
+};
+
+// A shape measured along a direction: the height (p - origin) . normal of each vertex, and the
+// range of heights of each edge and face. A range starts from BRepBndLib::Add, which can be
+// larger than the shape, and is made exact only when the loose range is not enough to sort.
+class StretchSurvey {
+  public:
+    [[gnu::noinline]] StretchSurvey(const TopoDS_Shape& shape, const gp_Pnt& origin,
+                                    const gp_Dir& normal)
+        : normal_(normal) {
+        gp_Trsf toHeights;
+        toHeights.SetTransformation(gp_Ax3(origin, normal));
+        toHeights_ = TopLoc_Location(toHeights);
+        TopExp::MapShapes(shape, TopAbs_VERTEX, vertices_);
+        TopExp::MapShapes(shape, TopAbs_EDGE, edges_);
+        TopExp::MapShapes(shape, TopAbs_FACE, faces_);
+        tolerance_ = Precision::Confusion();
+        heights_.reserve(static_cast<size_t>(vertices_.Extent()));
+        for (int i = 1; i <= vertices_.Extent(); ++i) {
+            const TopoDS_Vertex& vertex = TopoDS::Vertex(vertices_(i));
+            tolerance_ = std::max(tolerance_, BRep_Tool::Tolerance(vertex));
+            heights_.push_back(gp_Vec(origin, BRep_Tool::Pnt(vertex)).Dot(gp_Vec(normal)));
+        }
+        edgeRanges_ = looseRanges(edges_);
+        faceRanges_ = looseRanges(faces_);
+    }
+
+    double tolerance() const {
+        return tolerance_;
+    }
+
+    // The heights of the vertices below `top`, highest first, with heights closer than the
+    // tolerance counted once.
+    [[gnu::noinline]] std::vector<double> levelsBelow(double top) const {
+        std::vector<double> levels;
+        for (double height : heights_) {
+            if (height < top - tolerance_)
+                levels.push_back(height);
+        }
+        std::sort(levels.begin(), levels.end(), std::greater<double>());
+        std::vector<double> distinct;
+        for (double level : levels) {
+            if (distinct.empty() || distinct.back() - level > tolerance_)
+                distinct.push_back(level);
+        }
+        return distinct;
+    }
+
+    // Sorts the sub-shapes for a cut at height `cut` and a move by `distance`. Returns an empty
+    // string and fills `parts`, or returns why the shape cannot stretch there.
+    [[gnu::noinline]] std::string sort(double cut, double distance, StretchParts& parts) {
+        parts = StretchParts();
+        // A negative move takes out the slab from `low` to `high`; a positive one opens a gap
+        // at `high`.
+        const double low = cut + std::min(distance, 0.0);
+        const double high = cut;
+        // A face or edge off the direction by this angle leaves its place by at most the
+        // tolerance over the move.
+        const double angular = std::min(kStretchAngle, tolerance_ / std::abs(distance));
+        for (int i = 1; i <= vertices_.Extent(); ++i) {
+            const double height = heights_[static_cast<size_t>(i - 1)];
+            const bool fixed = height <= low + tolerance_;
+            const bool moved = height >= high - tolerance_;
+            if (fixed == moved) {
+                return (distance < 0.0
+                            ? "vertex " + std::to_string(i - 1) +
+                                  " lies between the plane and its moved copy"
+                            : "the plane passes through vertex " + std::to_string(i - 1));
+            }
+            if (moved)
+                parts.movedVertices.Add(vertices_(i));
+        }
+        for (int i = 1; i <= faces_.Extent(); ++i) {
+            const TopoDS_Face& face = TopoDS::Face(faces_(i));
+            if (above(faces_, faceRanges_, i, high)) {
+                parts.movedFaces.Add(face);
+            } else if (!below(faces_, faceRanges_, i, low)) {
+                TopLoc_Location location;
+                const Handle(Geom_Surface) surface =
+                    basisSurface(BRep_Tool::Surface(face, location));
+                gp_Vec2d uv;
+                if (surface.IsNull() ||
+                    !slideStep(surface,
+                               gp_Vec(normal_).Transformed(location.Transformation().Inverted()),
+                               angular, uv)) {
+                    return "face " + std::to_string(i - 1) +
+                           " crosses the plane, and the shape is not a prism there";
+                }
+                parts.longFaces.Add(face);
+            }
+        }
+        for (int i = 1; i <= edges_.Extent(); ++i) {
+            const TopoDS_Edge& edge = TopoDS::Edge(edges_(i));
+            TopoDS_Vertex first, last;
+            TopExp::Vertices(edge, first, last);
+            const bool firstMoves = parts.movedVertices.Contains(first);
+            const bool lastMoves = parts.movedVertices.Contains(last);
+            if (BRep_Tool::Degenerated(edge)) {
+                if (firstMoves)
+                    parts.movedEdges.Add(edge);
+                continue;
+            }
+            const std::string crosses = "edge " + std::to_string(i - 1) +
+                                        " crosses the plane, and the shape is not a prism there";
+            if (firstMoves && lastMoves) {
+                if (!above(edges_, edgeRanges_, i, high))
+                    return crosses;
+                parts.movedEdges.Add(edge);
+                continue;
+            }
+            if (!firstMoves && !lastMoves) {
+                if (!below(edges_, edgeRanges_, i, low))
+                    return crosses;
+                continue;
+            }
+            TopLoc_Location location;
+            double from = 0, to = 0;
+            const Handle(Geom_Line) line =
+                occ::down_cast<Geom_Line>(basisCurve(BRep_Tool::Curve(edge, location, from, to)));
+            if (line.IsNull() || !line->Lin()
+                                      .Direction()
+                                      .Transformed(location.Transformation())
+                                      .IsParallel(normal_, angular)) {
+                return crosses;
+            }
+            const double span =
+                std::abs(heights_[static_cast<size_t>(vertices_.FindIndex(first) - 1)] -
+                         heights_[static_cast<size_t>(vertices_.FindIndex(last) - 1)]);
+            if (span + std::min(distance, 0.0) <= tolerance_) {
+                return "the move takes out all of edge " + std::to_string(i - 1);
+            }
+            parts.longEdges.Add(edge);
+        }
+        return std::string();
+    }
+
+  private:
+    struct Range {
+        double low = 0.0;
+        double high = 0.0;
+        bool exact = false;
+    };
+
+    std::vector<Range> looseRanges(const ShapeSet& shapes) const {
+        std::vector<Range> ranges(static_cast<size_t>(shapes.Extent()));
+        for (int i = 1; i <= shapes.Extent(); ++i) {
+            Bnd_Box box;
+            BRepBndLib::Add(shapes(i).Moved(toHeights_), box, false);
+            ranges[static_cast<size_t>(i - 1)] = boxRange(box);
+        }
+        return ranges;
+    }
+
+    static Range boxRange(const Bnd_Box& box) {
+        Range range;
+        if (box.IsVoid())
+            return range;
+        double x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+        box.Get(x0, y0, range.low, x1, y1, range.high);
+        return range;
+    }
+
+    Range& exact(const ShapeSet& shapes, std::vector<Range>& ranges, int i) {
+        Range& range = ranges[static_cast<size_t>(i - 1)];
+        if (!range.exact) {
+            Bnd_Box box;
+            addPreciseBounds(shapes(i).Moved(toHeights_), box, false);
+            range = boxRange(box);
+            range.exact = true;
+        }
+        return range;
+    }
+
+    bool above(const ShapeSet& shapes, std::vector<Range>& ranges, int i, double height) {
+        return ranges[static_cast<size_t>(i - 1)].low >= height - tolerance_ ||
+               exact(shapes, ranges, i).low >= height - tolerance_;
+    }
+
+    bool below(const ShapeSet& shapes, std::vector<Range>& ranges, int i, double height) {
+        return ranges[static_cast<size_t>(i - 1)].high <= height + tolerance_ ||
+               exact(shapes, ranges, i).high <= height + tolerance_;
+    }
+
+    gp_Dir normal_;
+    TopLoc_Location toHeights_;
+    ShapeSet vertices_, edges_, faces_;
+    double tolerance_ = 0.0;
+    std::vector<double> heights_;
+    std::vector<Range> edgeRanges_, faceRanges_;
+};
+
+std::string faceText(uint32_t faceId) {
+    return "face " + std::to_string(faceId);
+}
+
+std::string lengthText(double length) {
+    std::ostringstream out;
+    out << std::setprecision(6) << length;
+    return out.str();
+}
+
+} // namespace
+
+Stretch::Stretch(const TopoDS_Shape& shape, const gp_Pnt& origin, const gp_Vec& normal,
+                 double distance, const char* op) {
+    const std::string prefix = std::string(op) + ": ";
+    if (shape.IsNull()) {
+        throw std::runtime_error(prefix + "the shape is null");
+    }
+    if (!std::isfinite(origin.X()) || !std::isfinite(origin.Y()) || !std::isfinite(origin.Z()) ||
+        !std::isfinite(normal.X()) || !std::isfinite(normal.Y()) || !std::isfinite(normal.Z())) {
+        throw std::runtime_error(prefix + "the plane is not finite");
+    }
+    if (normal.Magnitude() <= gp::Resolution()) {
+        throw std::runtime_error(prefix + "the normal has no length");
+    }
+    if (!std::isfinite(distance)) {
+        throw std::runtime_error(prefix + "the distance is not finite");
+    }
+    if (distance == 0.0) {
+        myShape = shape;
+        Done();
+        return;
+    }
+    const gp_Dir direction(normal);
+    StretchSurvey survey(shape, origin, direction);
+    StretchParts parts;
+    const std::string why = survey.sort(0.0, distance, parts);
+    if (!why.empty()) {
+        throw std::runtime_error(prefix + why);
+    }
+    DoModif(shape, new StretchModification(gp_Vec(direction) * distance, std::move(parts)));
+    if (!BRepCheck_Analyzer(myShape).IsValid() && BRepCheck_Analyzer(shape).IsValid()) {
+        throw std::runtime_error(prefix + "the result is not a valid shape");
+    }
+    moved_ = true;
+}
+
+Stretch::Stretch(const TopoDS_Shape& shape, const TopoDS_Shape& face, uint32_t faceId,
+                 double distance, const char* op) {
+    const std::string prefix = std::string(op) + ": ";
+    if (shape.IsNull()) {
+        throw std::runtime_error(prefix + "the shape is null");
+    }
+    ShapeSet faces;
+    TopExp::MapShapes(shape, TopAbs_FACE, faces);
+    const int at = face.IsNull() ? 0 : faces.FindIndex(face);
+    if (at == 0) {
+        throw std::runtime_error(prefix + faceText(faceId) + " is not a face of the shape");
+    }
+    // The face as the shape holds it, so that its orientation gives the outward side.
+    const TopoDS_Face& held = TopoDS::Face(faces(at));
+    TopLoc_Location location;
+    const Handle(Geom_Plane) plane =
+        occ::down_cast<Geom_Plane>(basisSurface(BRep_Tool::Surface(held, location)));
+    if (plane.IsNull()) {
+        throw std::runtime_error(prefix + faceText(faceId) + " is not planar");
+    }
+    if (!std::isfinite(distance)) {
+        throw std::runtime_error(prefix + "the distance is not finite");
+    }
+    if (distance == 0.0) {
+        myShape = shape;
+        Done();
+        return;
+    }
+    const gp_Ax3& frame = plane->Position();
+    gp_Dir outward = frame.XDirection().Crossed(frame.YDirection());
+    outward.Transform(location.Transformation());
+    if (held.Orientation() == TopAbs_REVERSED)
+        outward.Reverse();
+    const gp_Pnt origin = frame.Location().Transformed(location.Transformation());
+
+    StretchSurvey survey(shape, origin, outward);
+    const double tolerance = survey.tolerance();
+    std::vector<double> levels = survey.levelsBelow(0.0);
+    levels.insert(levels.begin(), 0.0);
+    double longestShort = 0.0;
+    StretchParts parts;
+    for (size_t k = 0; k + 1 < levels.size(); ++k) {
+        const double top = levels[k];
+        const double bottom = levels[k + 1];
+        std::vector<double> cuts;
+        if (distance > 0.0) {
+            cuts.push_back((top + bottom) / 2.0);
+        } else if (top - bottom > tolerance - distance) {
+            // The slab can sit at either end of the section; the result is the same when the
+            // whole section is a prism, but an edge that bulges into one end can block that end.
+            cuts.push_back(top);
+            cuts.push_back(bottom - distance);
+        } else {
+            // Too short for the move. Note its length if all but its ends is a prism.
+            if (top - bottom > 3.0 * tolerance &&
+                survey.sort(top, bottom - top + 2.0 * tolerance, parts).empty()) {
+                longestShort = std::max(longestShort, top - bottom);
+            }
+            continue;
+        }
+        for (double cut : cuts) {
+            if (survey.sort(cut, distance, parts).empty()) {
+                DoModif(shape,
+                        new StretchModification(gp_Vec(outward) * distance, std::move(parts)));
+                if (!BRepCheck_Analyzer(myShape).IsValid() && BRepCheck_Analyzer(shape).IsValid()) {
+                    throw std::runtime_error(prefix + "the result is not a valid shape");
+                }
+                moved_ = true;
+                return;
+            }
+        }
+    }
+    if (longestShort > 0.0) {
+        throw std::runtime_error(prefix + "the distance is longer than the prism section behind " +
+                                 faceText(faceId) + ", which is " + lengthText(longestShort) +
+                                 " long");
+    }
+    throw std::runtime_error(prefix + "no section behind " + faceText(faceId) +
+                             " is a prism along its normal");
+}
+
+const NCollection_List<TopoDS_Shape>& Stretch::Modified(const TopoDS_Shape& shape) {
+    if (moved_) {
+        return BRepBuilderAPI_ModifyShape::Modified(shape);
+    }
+    myGenerated.Clear();
+    return myGenerated;
 }
 
 // --- Concave fillet ---

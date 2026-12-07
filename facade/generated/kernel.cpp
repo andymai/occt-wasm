@@ -2209,6 +2209,24 @@ uint32_t OcctKernel::offsetFaces(uint32_t solidId, std::vector<uint32_t> faceIds
     }
 }
 
+uint32_t OcctKernel::stretch(uint32_t shapeId, double ox, double oy, double oz, double nx, double ny, double nz, double distance) {
+    try {
+        Stretch maker(get(shapeId), gp_Pnt(ox, oy, oz), gp_Vec(nx, ny, nz), distance, "stretch");
+        return store(maker.Shape());
+    } catch (const Standard_Failure& e) {
+        throw std::runtime_error(failureMessage("stretch", e));
+    }
+}
+
+uint32_t OcctKernel::stretchFace(uint32_t shapeId, uint32_t faceId, double distance) {
+    try {
+        Stretch maker(get(shapeId), get(faceId), faceId, distance, "stretchFace");
+        return store(maker.Shape());
+    } catch (const Standard_Failure& e) {
+        throw std::runtime_error(failureMessage("stretchFace", e));
+    }
+}
+
 uint32_t OcctKernel::draft(uint32_t shapeId, uint32_t faceId, double angleRad, double dx, double dy, double dz) {
     try {
         gp_Dir pullDir(dx, dy, dz);
@@ -6074,6 +6092,35 @@ EvolutionData OcctKernel::offsetFacesWithHistory(uint32_t solidId, std::vector<u
         return evo;
     } catch (const Standard_Failure& e) {
         throw std::runtime_error(failureMessage("offsetFacesWithHistory", e));
+    }
+}
+
+EvolutionData OcctKernel::stretchWithHistory(uint32_t shapeId, double ox, double oy, double oz, double nx, double ny, double nz, double distance, std::vector<int> inputFaceHashes, int hashUpperBound) {
+    try {
+        Stretch maker(get(shapeId), gp_Pnt(ox, oy, oz), gp_Vec(nx, ny, nz), distance,
+                      "stretchWithHistory");
+        BatchScope result(*this, 1);
+        uint32_t resultId = result.add(maker.Shape());
+        EvolutionData evo = buildEvolution(maker, resultId, get(resultId), {get(shapeId)}, inputFaceHashes,
+                                           hashUpperBound);
+        result.take();
+        return evo;
+    } catch (const Standard_Failure& e) {
+        throw std::runtime_error(failureMessage("stretchWithHistory", e));
+    }
+}
+
+EvolutionData OcctKernel::stretchFaceWithHistory(uint32_t shapeId, uint32_t faceId, double distance, std::vector<int> inputFaceHashes, int hashUpperBound) {
+    try {
+        Stretch maker(get(shapeId), get(faceId), faceId, distance, "stretchFaceWithHistory");
+        BatchScope result(*this, 1);
+        uint32_t resultId = result.add(maker.Shape());
+        EvolutionData evo = buildEvolution(maker, resultId, get(resultId), {get(shapeId)}, inputFaceHashes,
+                                           hashUpperBound);
+        result.take();
+        return evo;
+    } catch (const Standard_Failure& e) {
+        throw std::runtime_error(failureMessage("stretchFaceWithHistory", e));
     }
 }
 

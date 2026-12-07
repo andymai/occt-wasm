@@ -60,6 +60,8 @@ export interface OcctWorkerProxy {
     shell(solid: ShapeHandle, facesToRemove: ShapeHandle[], thickness: number, tolerance: number, joinType?: JoinType.Arc | JoinType.Intersection): Promise<ShapeHandle>;
     offset(solid: ShapeHandle, distance: number, tolerance: number, joinType?: JoinType.Arc | JoinType.Intersection): Promise<ShapeHandle>;
     offsetFaces(solid: ShapeHandle, faces: ShapeHandle | readonly ShapeHandle[], distance: number | readonly number[], tolerance: number, options?: OffsetFacesOptions): Promise<ShapeHandle>;
+    stretch(shape: ShapeHandle, origin: Vec3, normal: Vec3, distance: number): Promise<ShapeHandle>;
+    stretchFace(shape: ShapeHandle, face: ShapeHandle, distance: number): Promise<ShapeHandle>;
     draft(shape: ShapeHandle, faces: ShapeHandle | readonly ShapeHandle[], angleRad: number | readonly number[], direction: Vec3, neutralPlane?: NeutralPlane): Promise<ShapeHandle>;
 
     // Sweeps
