@@ -818,21 +818,31 @@ const char* offsetErrorText(BRepOffset_Error error) {
     }
 }
 
-// OCCT gives all faces of a tangent chain the distance of one of them, and which one depends on
-// the order of a hash map. Two faces of one chain with different distances are therefore an
-// error. The chains come from the analysis that BRepOffset_MakeOffset::MakeOffsetShape does,
-// with its angle; OCCT declares MakeOffset's GetAnalyse but does not define it.
-void requireOneDistancePerChain(const TopoDS_Shape& solid, const std::vector<uint32_t>& faceIds,
-                                const std::vector<TopoDS_Shape>& faces,
-                                const std::vector<double>& distances, double others,
-                                double tolerance, const char* op) {
+// The angle below which BRepOffset_MakeOffset::MakeOffsetShape treats two faces as tangent.
+//
+// This and requireOneDistancePerChain stay out of line. Inlined into the FaceOffset constructor,
+// this code got its legacy wasm EH try boundary on either side of the angle math from one compile
+// to the next, so the WASI build was not byte-for-byte repeatable.
+[[gnu::noinline]] double tangentAngle(const TopoDS_Shape& solid, double others, double tolerance) {
     double tol = tolerance;
     for (TopExp_Explorer it(solid, TopAbs_VERTEX); it.More(); it.Next()) {
         tol = std::max(tol, BRep_Tool::Tolerance(TopoDS::Vertex(it.Current())));
     }
     const double coefficient =
         std::min(tol / (std::abs(others * 0.5) + Precision::Confusion()), 1.0);
-    const BRepOffset_Analyse analyse(solid, 4.0 * std::asin(coefficient));
+    return 4.0 * std::asin(coefficient);
+}
+
+// OCCT gives all faces of a tangent chain the distance of one of them, and which one depends on
+// the order of a hash map. Two faces of one chain with different distances are therefore an
+// error. The chains come from the analysis that BRepOffset_MakeOffset::MakeOffsetShape does,
+// with its angle; OCCT declares MakeOffset's GetAnalyse but does not define it.
+[[gnu::noinline]] void requireOneDistancePerChain(const TopoDS_Shape& solid,
+                                                  const std::vector<uint32_t>& faceIds,
+                                                  const std::vector<TopoDS_Shape>& faces,
+                                                  const std::vector<double>& distances,
+                                                  double others, double tolerance, const char* op) {
+    const BRepOffset_Analyse analyse(solid, tangentAngle(solid, others, tolerance));
     for (size_t i = 0; i < faces.size(); ++i) {
         TopoDS_Compound chain;
         BRep_Builder().MakeCompound(chain);
