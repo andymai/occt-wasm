@@ -1,5 +1,12 @@
 # Changelog
 
+## [8.6.0](https://github.com/andymai/occt-wasm/compare/crate-v8.5.0...crate-v8.6.0) (2026-12-08)
+
+
+### Features
+
+* **facade:** stretch a shape at a plane or behind a face ([#606](https://github.com/andymai/occt-wasm/issues/606)) ([b60a1ca](https://github.com/andymai/occt-wasm/commit/b60a1ca1faafd8e9421c94459296c11204a4fab0))
+
 ## [8.5.0](https://github.com/andymai/occt-wasm/compare/crate-v8.4.1...crate-v8.5.0) (2026-12-07)
 
 
