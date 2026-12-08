@@ -1,5 +1,17 @@
 # Changelog
 
+## [5.27.0](https://github.com/andymai/occt-wasm/compare/v5.26.0...v5.27.0) (2026-12-08)
+
+
+### Features
+
+* **facade:** stretch a shape at a plane or behind a face ([#606](https://github.com/andymai/occt-wasm/issues/606)) ([b60a1ca](https://github.com/andymai/occt-wasm/commit/b60a1ca1faafd8e9421c94459296c11204a4fab0))
+
+
+### Bug Fixes
+
+* **deps:** bump serde_json to 1.0.157 ([#603](https://github.com/andymai/occt-wasm/issues/603)) ([505369e](https://github.com/andymai/occt-wasm/commit/505369eb4015e2c08341676a0519d732b9ce9420))
+
 ## [5.26.0](https://github.com/andymai/occt-wasm/compare/v5.25.1...v5.26.0) (2026-12-07)
 
 
