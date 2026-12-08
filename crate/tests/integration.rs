@@ -1908,3 +1908,54 @@ fn offset_faces_moves_selected_faces_only() {
         "got: {err}"
     );
 }
+
+#[test]
+fn stretch_moves_the_part_past_a_plane() {
+    // The 1440 mm³ block less 0.15 mm of its 18 x 4 section.
+    const SHORTER: f64 = 1429.2;
+    let Some(mut kernel) = try_kernel() else {
+        return;
+    };
+    let block = kernel.make_box(20.0, 18.0, 4.0).unwrap();
+    let mut wall = None;
+    for face in kernel.get_sub_shapes(block, "face").unwrap() {
+        let center = kernel.get_surface_center_of_mass(face).unwrap();
+        if (center[0] - 20.0).abs() < 1e-9 {
+            wall = Some(face);
+        }
+    }
+    let wall = wall.unwrap();
+
+    let shorter = kernel
+        .stretch(block, 10.0, 0.0, 0.0, 1.0, 0.0, 0.0, -0.15)
+        .unwrap();
+    assert!(kernel.is_valid(shorter).unwrap());
+    let volume = kernel.get_volume(shorter).unwrap();
+    assert!((volume - SHORTER).abs() < 1e-6, "volume {volume}");
+
+    let longer = kernel.stretch_face(block, wall, 1.0).unwrap();
+    let bounds = kernel.get_bounding_box(longer, false).unwrap();
+    assert!((bounds.max.x - 21.0).abs() < 1e-6, "end {}", bounds.max.x);
+
+    let hashes: Vec<i32> = kernel
+        .get_sub_shapes(block, "face")
+        .unwrap()
+        .into_iter()
+        .map(|f| kernel.hash_code(f, BOUND).unwrap())
+        .collect();
+    let evo = kernel
+        .stretch_face_with_history(block, wall, -0.15, &hashes, BOUND)
+        .unwrap();
+    let volume = kernel.get_volume(evo.result()).unwrap();
+    assert!((volume - SHORTER).abs() < 1e-6, "volume {volume}");
+    assert_eq!(evo.modified.len(), 18);
+    let evo = kernel
+        .stretch_with_history(block, 10.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.15, &hashes, BOUND)
+        .unwrap();
+    assert_eq!(evo.modified.len(), 18);
+
+    let err = kernel
+        .stretch(block, 10.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0)
+        .unwrap_err();
+    assert!(format!("{err}").contains("no length"), "got: {err}");
+}

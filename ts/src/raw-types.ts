@@ -271,6 +271,8 @@ export interface OcctRawKernel {
     offsetWithJoin(solidId: number, distance: number, tolerance: number, joinType: number): number;
     /** Move face i by `distances[i]`, and every other face by `others`, with the Intersection join. */
     offsetFaces(solidId: number, faceIds: EmbindVectorU32, distances: EmbindVectorF64, others: number, tolerance: number): number;
+    stretch(shapeId: number, ox: number, oy: number, oz: number, nx: number, ny: number, nz: number, distance: number): number;
+    stretchFace(shapeId: number, faceId: number, distance: number): number;
     /** @deprecated The neutral plane is fixed to the XY plane through the origin: use `draftFaces`. */
     draft(shapeId: number, faceId: number, angle: number, dx: number, dy: number, dz: number): number;
     /**
@@ -496,6 +498,8 @@ export interface OcctRawKernel {
     shellWithHistoryAndJoin(solidId: number, faceIds: EmbindVectorU32, thickness: number, tolerance: number, inputFaceHashes: EmbindVectorI32, hashUpperBound: number, joinType: number): RawEvolutionData;
     offsetWithHistoryAndJoin(solidId: number, distance: number, tolerance: number, inputFaceHashes: EmbindVectorI32, hashUpperBound: number, joinType: number): RawEvolutionData;
     offsetFacesWithHistory(solidId: number, faceIds: EmbindVectorU32, distances: EmbindVectorF64, others: number, tolerance: number, inputFaceHashes: EmbindVectorI32, hashUpperBound: number): RawEvolutionData;
+    stretchWithHistory(shapeId: number, ox: number, oy: number, oz: number, nx: number, ny: number, nz: number, distance: number, inputFaceHashes: EmbindVectorI32, hashUpperBound: number): RawEvolutionData;
+    stretchFaceWithHistory(shapeId: number, faceId: number, distance: number, inputFaceHashes: EmbindVectorI32, hashUpperBound: number): RawEvolutionData;
     thickenWithHistory(shapeId: number, thickness: number, tolerance: number, inputFaceHashes: EmbindVectorI32, hashUpperBound: number): RawEvolutionData;
 
     // Null shape

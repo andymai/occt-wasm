@@ -739,6 +739,52 @@ export class OcctKernel {
     }
 
     /**
+     * Stretch a shape at a plane. The part on the `normal` side of the plane
+     * through `origin` moves by `distance` along `normal`. The faces that cross
+     * the plane get longer or shorter, so they stay joined to the part that
+     * moves. A negative distance takes out a slab of that thickness behind the
+     * plane. Use it to make a part longer or shorter and keep its fillets,
+     * holes, and pockets as they are.
+     *
+     * The shape between the plane and its moved copy must be a prism along
+     * `normal`. Each face that crosses that slab must be a plane parallel to
+     * `normal`, a cylinder with its axis along `normal`, or an extrusion along
+     * `normal`. The result has the same faces, edges, and vertices as the
+     * shape. When `distance` is 0, the result is a new handle to the shape.
+     *
+     * @param normal - The direction of the move. It does not need to be a unit
+     *     vector.
+     * @throws OcctError naming the face, edge, or vertex that makes the slab
+     *     something other than a prism
+     */
+    stretch(shape: ShapeHandle, origin: Vec3, normal: Vec3, distance: number): ShapeHandle {
+        return wrap("stretch", () =>
+            handle(this.#raw.stretch(shape, origin.x, origin.y, origin.z, normal.x, normal.y, normal.z, distance)),
+        );
+    }
+
+    /**
+     * Move a planar face of a shape along its outward normal, and stretch the
+     * shape behind it to stay joined. A positive distance moves the face out of
+     * the material, and a negative one moves it in.
+     *
+     * The shape stretches at the prism section behind the face that is nearest
+     * to it, as {@link OcctKernel.stretch} does at a plane. Thus everything
+     * between the face and that section moves with the face: on a box with
+     * rounded vertical edges, the end wall and its two rounds move, and the
+     * rounds keep their radius. A negative distance skips a section that is
+     * not longer than the distance. When `distance` is 0, the result is a new
+     * handle to the shape.
+     *
+     * @param face - A planar face of `shape`.
+     * @throws OcctError when no section behind the face is a prism along its
+     *     normal, or when a negative distance is longer than that section
+     */
+    stretchFace(shape: ShapeHandle, face: ShapeHandle, distance: number): ShapeHandle {
+        return wrap("stretchFace", () => handle(this.#raw.stretchFace(shape, face, distance)));
+    }
+
+    /**
      * Tilt faces of a shape by a draft angle, all in one
      * BRepOffsetAPI_DraftAngle operation (planar, cylindrical and conical
      * faces only).
@@ -2971,6 +3017,47 @@ export class OcctKernel {
                 ),
             );
         });
+    }
+
+    /**
+     * {@link OcctKernel.stretch} with face history. Each face of the shape is
+     * reported as modified into one face of the result. When `distance` is 0,
+     * the history is empty.
+     */
+    stretchWithHistory(
+        shape: ShapeHandle,
+        origin: Vec3,
+        normal: Vec3,
+        distance: number,
+        inputFaceHashes: number[],
+        hashUpperBound: number,
+    ): EvolutionData {
+        return wrap("stretchWithHistory", () =>
+            this.#withI32(inputFaceHashes, (hashes) =>
+                this.#extractEvolution(this.#raw.stretchWithHistory(
+                    shape, origin.x, origin.y, origin.z, normal.x, normal.y, normal.z, distance, hashes, hashUpperBound,
+                )),
+            ),
+        );
+    }
+
+    /**
+     * {@link OcctKernel.stretchFace} with face history. Each face of the shape
+     * is reported as modified into one face of the result. When `distance` is
+     * 0, the history is empty.
+     */
+    stretchFaceWithHistory(
+        shape: ShapeHandle,
+        face: ShapeHandle,
+        distance: number,
+        inputFaceHashes: number[],
+        hashUpperBound: number,
+    ): EvolutionData {
+        return wrap("stretchFaceWithHistory", () =>
+            this.#withI32(inputFaceHashes, (hashes) =>
+                this.#extractEvolution(this.#raw.stretchFaceWithHistory(shape, face, distance, hashes, hashUpperBound)),
+            ),
+        );
     }
 
     thickenWithHistory(shape: ShapeHandle, thickness: number, tolerance: number, inputFaceHashes: number[], hashUpperBound: number): EvolutionData {

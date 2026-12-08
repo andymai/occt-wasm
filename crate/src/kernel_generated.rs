@@ -60,6 +60,8 @@ pub(crate) struct GeneratedFuncs {
     fn_shell_with_join: TypedFunc<(u32, i32, i32, f64, f64, i32), u32>,
     fn_offset_with_join: TypedFunc<(u32, f64, f64, i32), u32>,
     fn_offset_faces: TypedFunc<(u32, i32, i32, i32, i32, f64, f64), u32>,
+    fn_stretch: TypedFunc<(u32, f64, f64, f64, f64, f64, f64, f64), u32>,
+    fn_stretch_face: TypedFunc<(u32, u32, f64), u32>,
     fn_draft: TypedFunc<(u32, u32, f64, f64, f64, f64), u32>,
     fn_draft_faces: TypedFunc<
         (
@@ -350,6 +352,9 @@ pub(crate) struct GeneratedFuncs {
     fn_offset_with_history_and_join: TypedFunc<(u32, f64, f64, i32, i32, i32, i32), i32>,
     fn_offset_faces_with_history:
         TypedFunc<(u32, i32, i32, i32, i32, f64, f64, i32, i32, i32), i32>,
+    fn_stretch_with_history:
+        TypedFunc<(u32, f64, f64, f64, f64, f64, f64, f64, i32, i32, i32), i32>,
+    fn_stretch_face_with_history: TypedFunc<(u32, u32, f64, i32, i32, i32), i32>,
     fn_thicken_with_history: TypedFunc<(u32, f64, f64, i32, i32, i32), i32>,
     fn_tessellate: TypedFunc<(u32, f64, f64), i32>,
     fn_tessellate_relative: TypedFunc<(u32, f64, f64), i32>,
@@ -454,6 +459,8 @@ impl GeneratedFuncs {
             fn_shell_with_join: instance.get_typed_func(&mut store, "occt_shell_with_join")?,
             fn_offset_with_join: instance.get_typed_func(&mut store, "occt_offset_with_join")?,
             fn_offset_faces: instance.get_typed_func(&mut store, "occt_offset_faces")?,
+            fn_stretch: instance.get_typed_func(&mut store, "occt_stretch")?,
+            fn_stretch_face: instance.get_typed_func(&mut store, "occt_stretch_face")?,
             fn_draft: instance.get_typed_func(&mut store, "occt_draft")?,
             fn_draft_faces: instance.get_typed_func(&mut store, "occt_draft_faces")?,
             fn_thicken: instance.get_typed_func(&mut store, "occt_thicken")?,
@@ -679,6 +686,10 @@ impl GeneratedFuncs {
                 .get_typed_func(&mut store, "occt_offset_with_history_and_join")?,
             fn_offset_faces_with_history: instance
                 .get_typed_func(&mut store, "occt_offset_faces_with_history")?,
+            fn_stretch_with_history: instance
+                .get_typed_func(&mut store, "occt_stretch_with_history")?,
+            fn_stretch_face_with_history: instance
+                .get_typed_func(&mut store, "occt_stretch_face_with_history")?,
             fn_thicken_with_history: instance
                 .get_typed_func(&mut store, "occt_thicken_with_history")?,
             fn_tessellate: instance.get_typed_func(&mut store, "occt_tessellate")?,
@@ -1578,6 +1589,45 @@ impl crate::kernel::OcctKernel {
         self.check_error("offset_faces")?;
         if result == 0 {
             return Err(self.read_last_error("offset_faces"));
+        }
+        Ok(ShapeHandle(result))
+    }
+
+    pub fn stretch(
+        &mut self,
+        shape_id: ShapeHandle,
+        ox: f64,
+        oy: f64,
+        oz: f64,
+        nx: f64,
+        ny: f64,
+        nz: f64,
+        distance: f64,
+    ) -> OcctResult<ShapeHandle> {
+        let result = self.generated.fn_stretch.call(
+            &mut self.store,
+            (shape_id.0, ox, oy, oz, nx, ny, nz, distance),
+        )?;
+        self.check_error("stretch")?;
+        if result == 0 {
+            return Err(self.read_last_error("stretch"));
+        }
+        Ok(ShapeHandle(result))
+    }
+
+    pub fn stretch_face(
+        &mut self,
+        shape_id: ShapeHandle,
+        face_id: ShapeHandle,
+        distance: f64,
+    ) -> OcctResult<ShapeHandle> {
+        let result = self
+            .generated
+            .fn_stretch_face
+            .call(&mut self.store, (shape_id.0, face_id.0, distance))?;
+        self.check_error("stretch_face")?;
+        if result == 0 {
+            return Err(self.read_last_error("stretch_face"));
         }
         Ok(ShapeHandle(result))
     }
@@ -5747,6 +5797,82 @@ impl crate::kernel::OcctKernel {
         let status = status?;
         if status < 0 {
             return Err(self.read_last_error("offset_faces_with_history"));
+        }
+        self.read_evolution_result()
+    }
+
+    pub fn stretch_with_history(
+        &mut self,
+        shape_id: ShapeHandle,
+        ox: f64,
+        oy: f64,
+        oz: f64,
+        nx: f64,
+        ny: f64,
+        nz: f64,
+        distance: f64,
+        input_face_hashes: &[i32],
+        hash_upper_bound: i32,
+    ) -> OcctResult<EvolutionData> {
+        let input_face_hashes_bytes: Vec<u8> = input_face_hashes
+            .iter()
+            .flat_map(|v| v.to_le_bytes())
+            .collect();
+        let input_face_hashes_ptr = self.write_bytes(&input_face_hashes_bytes)?;
+        let input_face_hashes_len = input_face_hashes.len() as u32;
+        let status = self.generated.fn_stretch_with_history.call(
+            &mut self.store,
+            (
+                shape_id.0,
+                ox,
+                oy,
+                oz,
+                nx,
+                ny,
+                nz,
+                distance,
+                input_face_hashes_ptr as i32,
+                input_face_hashes_len as i32,
+                hash_upper_bound,
+            ),
+        );
+        self.free_bytes(input_face_hashes_ptr)?;
+        let status = status?;
+        if status < 0 {
+            return Err(self.read_last_error("stretch_with_history"));
+        }
+        self.read_evolution_result()
+    }
+
+    pub fn stretch_face_with_history(
+        &mut self,
+        shape_id: ShapeHandle,
+        face_id: ShapeHandle,
+        distance: f64,
+        input_face_hashes: &[i32],
+        hash_upper_bound: i32,
+    ) -> OcctResult<EvolutionData> {
+        let input_face_hashes_bytes: Vec<u8> = input_face_hashes
+            .iter()
+            .flat_map(|v| v.to_le_bytes())
+            .collect();
+        let input_face_hashes_ptr = self.write_bytes(&input_face_hashes_bytes)?;
+        let input_face_hashes_len = input_face_hashes.len() as u32;
+        let status = self.generated.fn_stretch_face_with_history.call(
+            &mut self.store,
+            (
+                shape_id.0,
+                face_id.0,
+                distance,
+                input_face_hashes_ptr as i32,
+                input_face_hashes_len as i32,
+                hash_upper_bound,
+            ),
+        );
+        self.free_bytes(input_face_hashes_ptr)?;
+        let status = status?;
+        if status < 0 {
+            return Err(self.read_last_error("stretch_face_with_history"));
         }
         self.read_evolution_result()
     }
