@@ -1,0 +1,23 @@
+crate/SOURCE.txt
+  s_dc8e4749a891c6::t_35f40a0802e06d 10
+test/unify-seam-rim.test.ts
+  s_dc8e4749a891c6::t_af94144c7d9348 1-61
+occt
+  s_dc8e4749a891c6::t_cbbb1513d11d17 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "fe2f388fdf47c41199649b334fd5cb885749afc7",
+  "prompts": {},
+  "sessions": {
+    "s_dc8e4749a891c6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6c40bbaa-67e6-4bac-8361-9ff44cff97f7",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
