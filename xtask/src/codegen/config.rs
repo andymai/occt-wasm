@@ -2134,6 +2134,154 @@ return store(maker.Shape());",
         return_type: ReturnType::ShapeId,
     },
     MethodSpec {
+        name: "makeHyperbolaArc",
+        kind: MethodKind::CustomBody,
+        params: &[
+            FacadeParam::Double("cx"), FacadeParam::Double("cy"), FacadeParam::Double("cz"),
+            FacadeParam::Double("nx"), FacadeParam::Double("ny"), FacadeParam::Double("nz"),
+            FacadeParam::Double("majorRadius"), FacadeParam::Double("minorRadius"),
+            FacadeParam::Double("startParam"), FacadeParam::Double("endParam"),
+        ],
+        occt_class: "",
+        ctor_args: "",
+        setup_code: "\
+if (majorRadius <= 0.0 || minorRadius <= 0.0) {
+    throw std::runtime_error(\"makeHyperbolaArc: radii must be positive\");
+}
+if (startParam >= endParam) {
+    throw std::runtime_error(\"makeHyperbolaArc: startParam must be < endParam\");
+}
+gp_Ax2 axis(gp_Pnt(cx, cy, cz), gp_Dir(nx, ny, nz));
+gp_Hypr hyperbola(axis, majorRadius, minorRadius);
+Handle(Geom_TrimmedCurve) arc =
+    new Geom_TrimmedCurve(new Geom_Hyperbola(hyperbola), startParam, endParam);
+BRepBuilderAPI_MakeEdge maker(arc);
+if (!maker.IsDone()) {
+    throw std::runtime_error(\"makeHyperbolaArc: construction failed\");
+}
+return store(maker.Shape());",
+        includes: &[
+            "BRepBuilderAPI_MakeEdge.hxx", "gp_Ax2.hxx", "gp_Pnt.hxx", "gp_Dir.hxx",
+            "gp_Hypr.hxx", "Geom_TrimmedCurve.hxx", "Geom_Hyperbola.hxx",
+        ],
+        category: "construction",
+        return_type: ReturnType::ShapeId,
+    },
+    MethodSpec {
+        name: "makeHyperbolaArcOriented",
+        kind: MethodKind::CustomBody,
+        params: &[
+            FacadeParam::Double("cx"), FacadeParam::Double("cy"), FacadeParam::Double("cz"),
+            FacadeParam::Double("nx"), FacadeParam::Double("ny"), FacadeParam::Double("nz"),
+            FacadeParam::Double("xx"), FacadeParam::Double("xy"), FacadeParam::Double("xz"),
+            FacadeParam::Double("majorRadius"), FacadeParam::Double("minorRadius"),
+            FacadeParam::Double("startParam"), FacadeParam::Double("endParam"),
+        ],
+        occt_class: "",
+        ctor_args: "",
+        setup_code: "\
+if (majorRadius <= 0.0 || minorRadius <= 0.0) {
+    throw std::runtime_error(\"makeHyperbolaArcOriented: radii must be positive\");
+}
+if (startParam >= endParam) {
+    throw std::runtime_error(\"makeHyperbolaArcOriented: startParam must be < endParam\");
+}
+gp_Dir normal(nx, ny, nz);
+gp_Dir xDir(xx, xy, xz);
+if (normal.IsParallel(xDir, Precision::Angular())) {
+    throw std::runtime_error(\"makeHyperbolaArcOriented: xDir is parallel to the normal\");
+}
+gp_Ax2 axis(gp_Pnt(cx, cy, cz), normal, xDir);
+gp_Hypr hyperbola(axis, majorRadius, minorRadius);
+Handle(Geom_TrimmedCurve) arc =
+    new Geom_TrimmedCurve(new Geom_Hyperbola(hyperbola), startParam, endParam);
+BRepBuilderAPI_MakeEdge maker(arc);
+if (!maker.IsDone()) {
+    throw std::runtime_error(\"makeHyperbolaArcOriented: construction failed\");
+}
+return store(maker.Shape());",
+        includes: &[
+            "BRepBuilderAPI_MakeEdge.hxx", "gp_Ax2.hxx", "gp_Pnt.hxx", "gp_Dir.hxx",
+            "gp_Hypr.hxx", "Geom_TrimmedCurve.hxx", "Geom_Hyperbola.hxx", "Precision.hxx",
+        ],
+        category: "construction",
+        return_type: ReturnType::ShapeId,
+    },
+    MethodSpec {
+        name: "makeParabolaArc",
+        kind: MethodKind::CustomBody,
+        params: &[
+            FacadeParam::Double("vx"), FacadeParam::Double("vy"), FacadeParam::Double("vz"),
+            FacadeParam::Double("nx"), FacadeParam::Double("ny"), FacadeParam::Double("nz"),
+            FacadeParam::Double("focal"),
+            FacadeParam::Double("startParam"), FacadeParam::Double("endParam"),
+        ],
+        occt_class: "",
+        ctor_args: "",
+        setup_code: "\
+if (focal <= 0.0) {
+    throw std::runtime_error(\"makeParabolaArc: focal must be positive\");
+}
+if (startParam >= endParam) {
+    throw std::runtime_error(\"makeParabolaArc: startParam must be < endParam\");
+}
+gp_Ax2 axis(gp_Pnt(vx, vy, vz), gp_Dir(nx, ny, nz));
+gp_Parab parabola(axis, focal);
+Handle(Geom_TrimmedCurve) arc =
+    new Geom_TrimmedCurve(new Geom_Parabola(parabola), startParam, endParam);
+BRepBuilderAPI_MakeEdge maker(arc);
+if (!maker.IsDone()) {
+    throw std::runtime_error(\"makeParabolaArc: construction failed\");
+}
+return store(maker.Shape());",
+        includes: &[
+            "BRepBuilderAPI_MakeEdge.hxx", "gp_Ax2.hxx", "gp_Pnt.hxx", "gp_Dir.hxx",
+            "gp_Parab.hxx", "Geom_TrimmedCurve.hxx", "Geom_Parabola.hxx",
+        ],
+        category: "construction",
+        return_type: ReturnType::ShapeId,
+    },
+    MethodSpec {
+        name: "makeParabolaArcOriented",
+        kind: MethodKind::CustomBody,
+        params: &[
+            FacadeParam::Double("vx"), FacadeParam::Double("vy"), FacadeParam::Double("vz"),
+            FacadeParam::Double("nx"), FacadeParam::Double("ny"), FacadeParam::Double("nz"),
+            FacadeParam::Double("xx"), FacadeParam::Double("xy"), FacadeParam::Double("xz"),
+            FacadeParam::Double("focal"),
+            FacadeParam::Double("startParam"), FacadeParam::Double("endParam"),
+        ],
+        occt_class: "",
+        ctor_args: "",
+        setup_code: "\
+if (focal <= 0.0) {
+    throw std::runtime_error(\"makeParabolaArcOriented: focal must be positive\");
+}
+if (startParam >= endParam) {
+    throw std::runtime_error(\"makeParabolaArcOriented: startParam must be < endParam\");
+}
+gp_Dir normal(nx, ny, nz);
+gp_Dir xDir(xx, xy, xz);
+if (normal.IsParallel(xDir, Precision::Angular())) {
+    throw std::runtime_error(\"makeParabolaArcOriented: xDir is parallel to the normal\");
+}
+gp_Ax2 axis(gp_Pnt(vx, vy, vz), normal, xDir);
+gp_Parab parabola(axis, focal);
+Handle(Geom_TrimmedCurve) arc =
+    new Geom_TrimmedCurve(new Geom_Parabola(parabola), startParam, endParam);
+BRepBuilderAPI_MakeEdge maker(arc);
+if (!maker.IsDone()) {
+    throw std::runtime_error(\"makeParabolaArcOriented: construction failed\");
+}
+return store(maker.Shape());",
+        includes: &[
+            "BRepBuilderAPI_MakeEdge.hxx", "gp_Ax2.hxx", "gp_Pnt.hxx", "gp_Dir.hxx",
+            "gp_Parab.hxx", "Geom_TrimmedCurve.hxx", "Geom_Parabola.hxx", "Precision.hxx",
+        ],
+        category: "construction",
+        return_type: ReturnType::ShapeId,
+    },
+    MethodSpec {
         name: "makeHelixWire",
         kind: MethodKind::CustomBody,
         params: &[
@@ -4426,6 +4574,103 @@ return result;",
         ],
         category: "curve",
         return_type: ReturnType::VectorShapeIds,
+    },
+    MethodSpec {
+        name: "curveKnotSetMultiplicity",
+        kind: MethodKind::CustomBody,
+        params: &[
+            FacadeParam::ShapeId("edgeId"),
+            FacadeParam::Int("knotIndex"),
+            FacadeParam::Int("multiplicity"),
+        ],
+        occt_class: "",
+        ctor_args: "",
+        setup_code: "\
+BRepAdaptor_Curve adaptor(TopoDS::Edge(get(edgeId)));
+Handle(Geom_BSplineCurve) bspline;
+if (adaptor.GetType() == GeomAbs_BSplineCurve) {
+    bspline = Handle(Geom_BSplineCurve)::DownCast(adaptor.BSpline()->Copy());
+} else if (adaptor.GetType() == GeomAbs_BezierCurve) {
+    bspline = GeomConvert::CurveToBSplineCurve(adaptor.Bezier());
+} else {
+    throw std::runtime_error(\"curveKnotSetMultiplicity: edge is not a BSpline or Bezier curve\");
+}
+int nbKnots = bspline->NbKnots();
+if (knotIndex < 1 || knotIndex > nbKnots) {
+    throw std::runtime_error(\"curveKnotSetMultiplicity: knotIndex out of range\");
+}
+int degree = bspline->Degree();
+if (multiplicity < 0 || multiplicity > degree + 1) {
+    throw std::runtime_error(\"curveKnotSetMultiplicity: multiplicity out of valid range [0, degree+1]\");
+}
+double knotValue = bspline->Knot(knotIndex);
+bspline->SetKnot(knotIndex, knotValue, multiplicity);
+BRepBuilderAPI_MakeEdge maker(bspline);
+if (!maker.IsDone()) {
+    throw std::runtime_error(\"curveKnotSetMultiplicity: edge construction failed\");
+}
+return store(maker.Shape());",
+        includes: &[
+            "BRepAdaptor_Curve.hxx", "BRepBuilderAPI_MakeEdge.hxx",
+            "GeomAbs_CurveType.hxx", "Geom_BSplineCurve.hxx",
+            "Geom_BezierCurve.hxx", "GeomConvert.hxx", "TopoDS.hxx",
+        ],
+        category: "curve",
+        return_type: ReturnType::ShapeId,
+    },
+    MethodSpec {
+        name: "curveDegreeReduce",
+        kind: MethodKind::CustomBody,
+        params: &[
+            FacadeParam::ShapeId("edgeId"),
+            FacadeParam::Int("targetDegree"),
+            FacadeParam::Double("tolerance"),
+        ],
+        occt_class: "",
+        ctor_args: "",
+        setup_code: "\
+BRepAdaptor_Curve adaptor(TopoDS::Edge(get(edgeId)));
+Handle(Geom_BSplineCurve) bspline;
+if (adaptor.GetType() == GeomAbs_BSplineCurve) {
+    bspline = Handle(Geom_BSplineCurve)::DownCast(adaptor.BSpline()->Copy());
+} else if (adaptor.GetType() == GeomAbs_BezierCurve) {
+    bspline = GeomConvert::CurveToBSplineCurve(adaptor.Bezier());
+} else {
+    throw std::runtime_error(\"curveDegreeReduce: edge is not a BSpline or Bezier curve\");
+}
+int currentDegree = bspline->Degree();
+if (targetDegree < 1) {
+    throw std::runtime_error(\"curveDegreeReduce: targetDegree must be >= 1\");
+}
+if (targetDegree >= currentDegree) {
+    throw std::runtime_error(\"curveDegreeReduce: targetDegree must be < current degree\");
+}
+GeomAdaptor_Curve adapt(bspline);
+Handle(GeomAdaptor_Curve) hCurve = new GeomAdaptor_Curve(adapt);
+Approx_Curve3d approx(hCurve, tolerance, GeomAbs_C0, 20, targetDegree);
+if (!approx.IsDone()) {
+    if (approx.HasResult()) {
+        throw std::runtime_error(\"curveDegreeReduce: approximation result is outside tolerance\");
+    }
+    throw std::runtime_error(\"curveDegreeReduce: approximation failed\");
+}
+Handle(Geom_BSplineCurve) result = Handle(Geom_BSplineCurve)::DownCast(approx.Curve());
+if (result.IsNull()) {
+    throw std::runtime_error(\"curveDegreeReduce: approximation did not produce a BSpline curve\");
+}
+BRepBuilderAPI_MakeEdge maker(result);
+if (!maker.IsDone()) {
+    throw std::runtime_error(\"curveDegreeReduce: edge construction failed\");
+}
+return store(maker.Shape());",
+        includes: &[
+            "Approx_Curve3d.hxx", "BRepAdaptor_Curve.hxx", "BRepBuilderAPI_MakeEdge.hxx",
+            "GeomAbs_CurveType.hxx", "Geom_BSplineCurve.hxx",
+            "Geom_BezierCurve.hxx", "GeomConvert.hxx", "GeomAdaptor_Curve.hxx",
+            "TopoDS.hxx",
+        ],
+        category: "curve",
+        return_type: ReturnType::ShapeId,
     },
     MethodSpec {
         name: "hasTriangulation",
