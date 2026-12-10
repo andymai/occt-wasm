@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.27.1](https://github.com/andymai/occt-wasm/compare/v5.27.0...v5.27.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* **occt:** keep the result valid when a simplifying cut joins B-spline edges on a seam ([#609](https://github.com/andymai/occt-wasm/issues/609)) ([4ae2c89](https://github.com/andymai/occt-wasm/commit/4ae2c897dd13cb80716965090662df4e6986d4b4))
+
 ## [5.27.0](https://github.com/andymai/occt-wasm/compare/v5.26.0...v5.27.0) (2026-12-08)
 
 
