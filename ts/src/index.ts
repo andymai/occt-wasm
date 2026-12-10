@@ -1099,6 +1099,62 @@ export class OcctKernel {
         );
     }
 
+    /**
+     * Create a hyperbolic arc edge. The hyperbola is centered at `center` with
+     * the given `majorRadius` and `minorRadius` in the plane defined by `normal`.
+     * `startParam` and `endParam` are hyperbolic parameters (not angles).
+     * @throws OcctError if radii are non-positive or `startParam >= endParam`
+     */
+    makeHyperbolaArc(center: Vec3, normal: Vec3, majorRadius: number, minorRadius: number, startParam: number, endParam: number, xDir?: Vec3): ShapeHandle {
+        if (xDir) {
+            return wrap("makeHyperbolaArc", () =>
+                handle(this.#raw.makeHyperbolaArcOriented(
+                    center.x, center.y, center.z,
+                    normal.x, normal.y, normal.z,
+                    xDir.x, xDir.y, xDir.z,
+                    majorRadius, minorRadius,
+                    startParam, endParam,
+                )),
+            );
+        }
+        return wrap("makeHyperbolaArc", () =>
+            handle(this.#raw.makeHyperbolaArc(
+                center.x, center.y, center.z,
+                normal.x, normal.y, normal.z,
+                majorRadius, minorRadius,
+                startParam, endParam,
+            )),
+        );
+    }
+
+    /**
+     * Create a parabolic arc edge. The parabola has its vertex at `vertex` with
+     * the given `focal` distance in the plane defined by `normal`.
+     * `startParam` and `endParam` are parabolic parameters (not angles).
+     * @throws OcctError if focal is non-positive or `startParam >= endParam`
+     */
+    makeParabolaArc(vertex: Vec3, normal: Vec3, focal: number, startParam: number, endParam: number, xDir?: Vec3): ShapeHandle {
+        if (xDir) {
+            return wrap("makeParabolaArc", () =>
+                handle(this.#raw.makeParabolaArcOriented(
+                    vertex.x, vertex.y, vertex.z,
+                    normal.x, normal.y, normal.z,
+                    xDir.x, xDir.y, xDir.z,
+                    focal,
+                    startParam, endParam,
+                )),
+            );
+        }
+        return wrap("makeParabolaArc", () =>
+            handle(this.#raw.makeParabolaArc(
+                vertex.x, vertex.y, vertex.z,
+                normal.x, normal.y, normal.z,
+                focal,
+                startParam, endParam,
+            )),
+        );
+    }
+
     makeBezierEdge(controlPoints: Vec3[]): ShapeHandle {
         return wrap("makeBezierEdge", () => {
             const flat = this.#flattenPoints(controlPoints);
@@ -2474,6 +2530,31 @@ export class OcctKernel {
             }
             return [parts[0]!, parts[1]!];
         });
+    }
+
+    /**
+     * Set the multiplicity of a specific knot directly.
+     * @param edge - the bspline edge to modify.
+     * @param knotIndex - 1-based knot index (1 to NbKnots).
+     * @param multiplicity - target multiplicity (0 to degree+1).
+     * @throws OcctError if the edge is not a BSpline, knotIndex is out of range, or multiplicity is invalid.
+     */
+    curveKnotSetMultiplicity(edge: ShapeHandle, knotIndex: number, multiplicity: number): ShapeHandle {
+        return wrap("curveKnotSetMultiplicity", () => handle(this.#raw.curveKnotSetMultiplicity(edge, knotIndex, multiplicity)));
+    }
+
+    /**
+     * Reduce the degree of a bspline to `targetDegree` using approximation.
+     * The result is an approximation — the max deviation from the original curve
+     * is bounded by `tolerance`. If the approximation cannot meet the tolerance,
+     * an error is thrown.
+     * @param edge - the bspline edge to reduce.
+     * @param targetDegree - target degree (must be >= 1 and < current degree).
+     * @param tolerance - maximum allowed deviation from the original curve.
+     * @throws OcctError if the edge is not a BSpline, targetDegree is invalid, or approximation fails.
+     */
+    curveDegreeReduce(edge: ShapeHandle, targetDegree: number, tolerance: number): ShapeHandle {
+        return wrap("curveDegreeReduce", () => handle(this.#raw.curveDegreeReduce(edge, targetDegree, tolerance)));
     }
 
     liftCurve2dToPlane(

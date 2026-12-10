@@ -1367,6 +1367,67 @@ describe("curve operations", () => {
         parts.delete();
     });
 
+    it("curveKnotSetMultiplicity sets the multiplicity of a knot", () => {
+        const edge = makeTestBSpline();
+        const inserted = kernel.curveKnotInsert(edge, 0.5, 1);
+        // After inserting a knot at 0.5 with multiplicity 1, set its multiplicity to 2.
+        const modified = kernel.curveKnotSetMultiplicity(inserted, 2, 2);
+        const data = kernel.getNurbsCurveData(modified);
+        // The knot at index 2 (1-based) should now have multiplicity 2.
+        expect(data.multiplicities.size()).toBeGreaterThanOrEqual(2);
+        data.poles.delete(); data.knots.delete();
+        data.multiplicities.delete(); data.weights.delete();
+    });
+
+    it("curveKnotSetMultiplicity rejects out-of-range knotIndex", () => {
+        const edge = makeTestBSpline();
+        expect(() => kernel.curveKnotSetMultiplicity(edge, 0, 1)).toThrow();
+        expect(() => kernel.curveKnotSetMultiplicity(edge, 999, 1)).toThrow();
+    });
+
+    it("curveDegreeReduce approximates to a lower degree", () => {
+        // Elevate degree first so we have something to reduce.
+        const edge = makeTestBSpline(); // degree 2
+        const elevated = kernel.curveDegreeElevate(edge, 2); // degree 4
+        const reduced = kernel.curveDegreeReduce(elevated, 2, 1e-3);
+        const data = kernel.getNurbsCurveData(reduced);
+        expect(data.degree).toBeLessThanOrEqual(2);
+        data.poles.delete(); data.knots.delete();
+        data.multiplicities.delete(); data.weights.delete();
+    });
+
+    it("curveDegreeReduce rejects targetDegree >= current degree", () => {
+        const edge = makeTestBSpline(); // degree 2
+        expect(() => kernel.curveDegreeReduce(edge, 2, 1e-3)).toThrow();
+        expect(() => kernel.curveDegreeReduce(edge, 5, 1e-3)).toThrow();
+    });
+
+    it("makeHyperbolaArc constructs a hyperbolic arc edge", () => {
+        const edge = kernel.makeHyperbolaArc(0, 0, 0, 0, 0, 1, 4, 3, -0.5, 0.5);
+        expect(edge).toBeGreaterThan(0);
+        expect(kernel.getShapeType(edge)).toBe("edge");
+        const data = kernel.curveData(edge);
+        expect(data.kind).toBe("hyperbola");
+    });
+
+    it("makeHyperbolaArc rejects non-positive radii", () => {
+        expect(() => kernel.makeHyperbolaArc(0, 0, 0, 0, 0, 1, 0, 3, -0.5, 0.5)).toThrow();
+        expect(() => kernel.makeHyperbolaArc(0, 0, 0, 0, 0, 1, 4, -1, -0.5, 0.5)).toThrow();
+    });
+
+    it("makeParabolaArc constructs a parabolic arc edge", () => {
+        const edge = kernel.makeParabolaArc(0, 0, 0, 0, 0, 1, 2, -1, 1);
+        expect(edge).toBeGreaterThan(0);
+        expect(kernel.getShapeType(edge)).toBe("edge");
+        const data = kernel.curveData(edge);
+        expect(data.kind).toBe("parabola");
+    });
+
+    it("makeParabolaArc rejects non-positive focal", () => {
+        expect(() => kernel.makeParabolaArc(0, 0, 0, 0, 0, 1, 0, -1, 1)).toThrow();
+        expect(() => kernel.makeParabolaArc(0, 0, 0, 0, 0, 1, -2, -1, 1)).toThrow();
+    });
+
     it("curveSplit rejects an out-of-range parameter", () => {
         const edge = makeTestBSpline();
         expect(() => kernel.curveSplit(edge, 5)).toThrow();

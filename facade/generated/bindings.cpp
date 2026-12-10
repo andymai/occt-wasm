@@ -247,6 +247,10 @@ EMSCRIPTEN_BINDINGS(occt_wasm) {
         .function("makeBSplineEdge", &OcctKernel::makeBSplineEdge)
         .function("makeEllipseArc", &OcctKernel::makeEllipseArc)
         .function("makeEllipseArcOriented", &OcctKernel::makeEllipseArcOriented)
+        .function("makeHyperbolaArc", &OcctKernel::makeHyperbolaArc)
+        .function("makeHyperbolaArcOriented", &OcctKernel::makeHyperbolaArcOriented)
+        .function("makeParabolaArc", &OcctKernel::makeParabolaArc)
+        .function("makeParabolaArcOriented", &OcctKernel::makeParabolaArcOriented)
         .function("makeHelixWire", &OcctKernel::makeHelixWire)
         .function("makeHelixWireHanded", &OcctKernel::makeHelixWireHanded)
         .function("threadGroove", &OcctKernel::threadGroove)
@@ -328,6 +332,8 @@ EMSCRIPTEN_BINDINGS(occt_wasm) {
         .function("curveKnotInsert", &OcctKernel::curveKnotInsert)
         .function("curveKnotRemove", &OcctKernel::curveKnotRemove)
         .function("curveSplit", &OcctKernel::curveSplit)
+        .function("curveKnotSetMultiplicity", &OcctKernel::curveKnotSetMultiplicity)
+        .function("curveDegreeReduce", &OcctKernel::curveDegreeReduce)
 
         // sweep
         .function("pipe", &OcctKernel::pipe)
