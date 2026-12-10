@@ -5,7 +5,7 @@ facade, compiled with Emscripten. This software uses facilities of the Open CASC
 Technology software.
 
 occt-wasm:   https://github.com/andymai/occt-wasm
-Release tag: crate-v8.6.0  # x-release-please-version
+Release tag: crate-v8.6.1  # x-release-please-version
 OCCT:        https://github.com/andymai/OCCT
 OCCT commit: 859b5e17a449608db445af79cfa6eb7d745e6dd4
 
