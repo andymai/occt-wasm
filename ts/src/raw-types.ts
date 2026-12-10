@@ -310,6 +310,10 @@ export interface OcctRawKernel {
     makeEllipseEdge(cx: number, cy: number, cz: number, nx: number, ny: number, nz: number, majorRadius: number, minorRadius: number): number;
     makeEllipseArc(cx: number, cy: number, cz: number, nx: number, ny: number, nz: number, majorRadius: number, minorRadius: number, startAngle: number, endAngle: number): number;
     makeEllipseArcOriented(cx: number, cy: number, cz: number, nx: number, ny: number, nz: number, xx: number, xy: number, xz: number, majorRadius: number, minorRadius: number, startAngle: number, endAngle: number): number;
+    makeHyperbolaArc(cx: number, cy: number, cz: number, nx: number, ny: number, nz: number, majorRadius: number, minorRadius: number, startParam: number, endParam: number): number;
+    makeHyperbolaArcOriented(cx: number, cy: number, cz: number, nx: number, ny: number, nz: number, xx: number, xy: number, xz: number, majorRadius: number, minorRadius: number, startParam: number, endParam: number): number;
+    makeParabolaArc(vx: number, vy: number, vz: number, nx: number, ny: number, nz: number, focal: number, startParam: number, endParam: number): number;
+    makeParabolaArcOriented(vx: number, vy: number, vz: number, nx: number, ny: number, nz: number, xx: number, xy: number, xz: number, focal: number, startParam: number, endParam: number): number;
     makeBezierEdge(flatPoints: EmbindVectorF64): number;
     makeBSplineEdge(poles: EmbindVectorF64, weights: EmbindVectorF64, knots: EmbindVectorF64, multiplicities: EmbindVectorI32, degree: number, periodic: boolean): number;
     makeTangentArc(x1: number, y1: number, z1: number, tx: number, ty: number, tz: number, x2: number, y2: number, z2: number): number;
@@ -453,6 +457,8 @@ export interface OcctRawKernel {
     curveKnotInsert(edgeId: number, knot: number, times: number): number;
     curveKnotRemove(edgeId: number, knot: number, tolerance: number): number;
     curveSplit(edgeId: number, param: number): EmbindVectorU32;
+    curveKnotSetMultiplicity(edgeId: number, knotIndex: number, multiplicity: number): number;
+    curveDegreeReduce(edgeId: number, targetDegree: number, tolerance: number): number;
     liftCurve2dToPlane(flatPoints2d: EmbindVectorF64, planeOx: number, planeOy: number, planeOz: number, planeZx: number, planeZy: number, planeZz: number, planeXx: number, planeXy: number, planeXz: number): number;
 
     // Projection

@@ -139,6 +139,28 @@ pub(crate) struct GeneratedFuncs {
         ),
         u32,
     >,
+    fn_make_hyperbola_arc: TypedFunc<(f64, f64, f64, f64, f64, f64, f64, f64, f64, f64), u32>,
+    fn_make_hyperbola_arc_oriented: TypedFunc<
+        (
+            f64,
+            f64,
+            f64,
+            f64,
+            f64,
+            f64,
+            f64,
+            f64,
+            f64,
+            f64,
+            f64,
+            f64,
+            f64,
+        ),
+        u32,
+    >,
+    fn_make_parabola_arc: TypedFunc<(f64, f64, f64, f64, f64, f64, f64, f64, f64), u32>,
+    fn_make_parabola_arc_oriented:
+        TypedFunc<(f64, f64, f64, f64, f64, f64, f64, f64, f64, f64, f64, f64), u32>,
     fn_make_helix_wire: TypedFunc<(f64, f64, f64, f64, f64, f64, f64, f64, f64), u32>,
     fn_make_helix_wire_handed: TypedFunc<(f64, f64, f64, f64, f64, f64, f64, f64, f64, i32), u32>,
     fn_thread_groove: TypedFunc<
@@ -268,6 +290,8 @@ pub(crate) struct GeneratedFuncs {
     fn_curve_knot_insert: TypedFunc<(u32, f64, i32), u32>,
     fn_curve_knot_remove: TypedFunc<(u32, f64, f64), u32>,
     fn_curve_split: TypedFunc<(u32, f64), i32>,
+    fn_curve_knot_set_multiplicity: TypedFunc<(u32, i32, i32), u32>,
+    fn_curve_degree_reduce: TypedFunc<(u32, i32, f64), u32>,
     fn_has_triangulation: TypedFunc<(u32,), i32>,
     fn_query_batch: TypedFunc<(i32, i32), i32>,
     fn_pipe: TypedFunc<(u32, u32), u32>,
@@ -506,6 +530,13 @@ impl GeneratedFuncs {
             fn_make_ellipse_arc: instance.get_typed_func(&mut store, "occt_make_ellipse_arc")?,
             fn_make_ellipse_arc_oriented: instance
                 .get_typed_func(&mut store, "occt_make_ellipse_arc_oriented")?,
+            fn_make_hyperbola_arc: instance
+                .get_typed_func(&mut store, "occt_make_hyperbola_arc")?,
+            fn_make_hyperbola_arc_oriented: instance
+                .get_typed_func(&mut store, "occt_make_hyperbola_arc_oriented")?,
+            fn_make_parabola_arc: instance.get_typed_func(&mut store, "occt_make_parabola_arc")?,
+            fn_make_parabola_arc_oriented: instance
+                .get_typed_func(&mut store, "occt_make_parabola_arc_oriented")?,
             fn_make_helix_wire: instance.get_typed_func(&mut store, "occt_make_helix_wire")?,
             fn_make_helix_wire_handed: instance
                 .get_typed_func(&mut store, "occt_make_helix_wire_handed")?,
@@ -600,6 +631,10 @@ impl GeneratedFuncs {
             fn_curve_knot_insert: instance.get_typed_func(&mut store, "occt_curve_knot_insert")?,
             fn_curve_knot_remove: instance.get_typed_func(&mut store, "occt_curve_knot_remove")?,
             fn_curve_split: instance.get_typed_func(&mut store, "occt_curve_split")?,
+            fn_curve_knot_set_multiplicity: instance
+                .get_typed_func(&mut store, "occt_curve_knot_set_multiplicity")?,
+            fn_curve_degree_reduce: instance
+                .get_typed_func(&mut store, "occt_curve_degree_reduce")?,
             fn_has_triangulation: instance.get_typed_func(&mut store, "occt_has_triangulation")?,
             fn_query_batch: instance.get_typed_func(&mut store, "occt_query_batch")?,
             fn_pipe: instance.get_typed_func(&mut store, "occt_pipe")?,
@@ -2652,6 +2687,144 @@ impl crate::kernel::OcctKernel {
         Ok(ShapeHandle(result))
     }
 
+    pub fn make_hyperbola_arc(
+        &mut self,
+        cx: f64,
+        cy: f64,
+        cz: f64,
+        nx: f64,
+        ny: f64,
+        nz: f64,
+        major_radius: f64,
+        minor_radius: f64,
+        start_param: f64,
+        end_param: f64,
+    ) -> OcctResult<ShapeHandle> {
+        let result = self.generated.fn_make_hyperbola_arc.call(
+            &mut self.store,
+            (
+                cx,
+                cy,
+                cz,
+                nx,
+                ny,
+                nz,
+                major_radius,
+                minor_radius,
+                start_param,
+                end_param,
+            ),
+        )?;
+        self.check_error("make_hyperbola_arc")?;
+        if result == 0 {
+            return Err(self.read_last_error("make_hyperbola_arc"));
+        }
+        Ok(ShapeHandle(result))
+    }
+
+    pub fn make_hyperbola_arc_oriented(
+        &mut self,
+        cx: f64,
+        cy: f64,
+        cz: f64,
+        nx: f64,
+        ny: f64,
+        nz: f64,
+        xx: f64,
+        xy: f64,
+        xz: f64,
+        major_radius: f64,
+        minor_radius: f64,
+        start_param: f64,
+        end_param: f64,
+    ) -> OcctResult<ShapeHandle> {
+        let result = self.generated.fn_make_hyperbola_arc_oriented.call(
+            &mut self.store,
+            (
+                cx,
+                cy,
+                cz,
+                nx,
+                ny,
+                nz,
+                xx,
+                xy,
+                xz,
+                major_radius,
+                minor_radius,
+                start_param,
+                end_param,
+            ),
+        )?;
+        self.check_error("make_hyperbola_arc_oriented")?;
+        if result == 0 {
+            return Err(self.read_last_error("make_hyperbola_arc_oriented"));
+        }
+        Ok(ShapeHandle(result))
+    }
+
+    pub fn make_parabola_arc(
+        &mut self,
+        vx: f64,
+        vy: f64,
+        vz: f64,
+        nx: f64,
+        ny: f64,
+        nz: f64,
+        focal: f64,
+        start_param: f64,
+        end_param: f64,
+    ) -> OcctResult<ShapeHandle> {
+        let result = self.generated.fn_make_parabola_arc.call(
+            &mut self.store,
+            (vx, vy, vz, nx, ny, nz, focal, start_param, end_param),
+        )?;
+        self.check_error("make_parabola_arc")?;
+        if result == 0 {
+            return Err(self.read_last_error("make_parabola_arc"));
+        }
+        Ok(ShapeHandle(result))
+    }
+
+    pub fn make_parabola_arc_oriented(
+        &mut self,
+        vx: f64,
+        vy: f64,
+        vz: f64,
+        nx: f64,
+        ny: f64,
+        nz: f64,
+        xx: f64,
+        xy: f64,
+        xz: f64,
+        focal: f64,
+        start_param: f64,
+        end_param: f64,
+    ) -> OcctResult<ShapeHandle> {
+        let result = self.generated.fn_make_parabola_arc_oriented.call(
+            &mut self.store,
+            (
+                vx,
+                vy,
+                vz,
+                nx,
+                ny,
+                nz,
+                xx,
+                xy,
+                xz,
+                focal,
+                start_param,
+                end_param,
+            ),
+        )?;
+        self.check_error("make_parabola_arc_oriented")?;
+        if result == 0 {
+            return Err(self.read_last_error("make_parabola_arc_oriented"));
+        }
+        Ok(ShapeHandle(result))
+    }
+
     pub fn make_helix_wire(
         &mut self,
         px: f64,
@@ -4084,6 +4257,40 @@ impl crate::kernel::OcctKernel {
             return Err(self.read_last_error("curve_split"));
         }
         self.read_vec_shape_result()
+    }
+
+    pub fn curve_knot_set_multiplicity(
+        &mut self,
+        edge_id: ShapeHandle,
+        knot_index: i32,
+        multiplicity: i32,
+    ) -> OcctResult<ShapeHandle> {
+        let result = self
+            .generated
+            .fn_curve_knot_set_multiplicity
+            .call(&mut self.store, (edge_id.0, knot_index, multiplicity))?;
+        self.check_error("curve_knot_set_multiplicity")?;
+        if result == 0 {
+            return Err(self.read_last_error("curve_knot_set_multiplicity"));
+        }
+        Ok(ShapeHandle(result))
+    }
+
+    pub fn curve_degree_reduce(
+        &mut self,
+        edge_id: ShapeHandle,
+        target_degree: i32,
+        tolerance: f64,
+    ) -> OcctResult<ShapeHandle> {
+        let result = self
+            .generated
+            .fn_curve_degree_reduce
+            .call(&mut self.store, (edge_id.0, target_degree, tolerance))?;
+        self.check_error("curve_degree_reduce")?;
+        if result == 0 {
+            return Err(self.read_last_error("curve_degree_reduce"));
+        }
+        Ok(ShapeHandle(result))
     }
 
     pub fn has_triangulation(&mut self, id: ShapeHandle) -> OcctResult<bool> {

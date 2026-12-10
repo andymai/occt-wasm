@@ -675,6 +675,17 @@ class OcctKernel {
     uint32_t makeEllipseArcOriented(double cx, double cy, double cz, double nx, double ny,
                                     double nz, double xx, double xy, double xz, double majorRadius,
                                     double minorRadius, double startAngle, double endAngle);
+    uint32_t makeHyperbolaArc(double cx, double cy, double cz, double nx, double ny, double nz,
+                              double majorRadius, double minorRadius, double startParam,
+                              double endParam);
+    uint32_t makeHyperbolaArcOriented(double cx, double cy, double cz, double nx, double ny,
+                                      double nz, double xx, double xy, double xz, double majorRadius,
+                                      double minorRadius, double startParam, double endParam);
+    uint32_t makeParabolaArc(double vx, double vy, double vz, double nx, double ny, double nz,
+                             double focal, double startParam, double endParam);
+    uint32_t makeParabolaArcOriented(double vx, double vy, double vz, double nx, double ny,
+                                     double nz, double xx, double xy, double xz, double focal,
+                                     double startParam, double endParam);
     uint32_t makeBezierEdge(std::vector<double> flatPoints);
     uint32_t makeBSplineEdge(std::vector<double> poles, std::vector<double> weights,
                              std::vector<double> knots, std::vector<int> multiplicities, int degree,
@@ -933,6 +944,8 @@ class OcctKernel {
     uint32_t curveDegreeElevate(uint32_t edgeId, int elevateBy);
     uint32_t curveKnotInsert(uint32_t edgeId, double knot, int times);
     uint32_t curveKnotRemove(uint32_t edgeId, double knot, double tolerance);
+    uint32_t curveKnotSetMultiplicity(uint32_t edgeId, int knotIndex, int multiplicity);
+    uint32_t curveDegreeReduce(uint32_t edgeId, int targetDegree, double tolerance);
     std::vector<uint32_t> curveSplit(uint32_t edgeId, double param);
 
     // --- Surface construction ---
