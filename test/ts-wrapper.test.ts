@@ -73,10 +73,10 @@ describe("TS wrapper patterns: structured returns (uvBounds → UVBounds)", () =
         const faces = kernel.getSubShapes(sphere, "face");
         const raw = kernel.surfaceCurvature(faces.get(0), 0, 0);
         expect(raw.size()).toBe(4);
-        const min = raw.get(0);
-        const max = raw.get(1);
-        const gaussian = raw.get(2);
-        const mean = raw.get(3);
+        const mean = raw.get(0);
+        const gaussian = raw.get(1);
+        const max = raw.get(2);
+        const min = raw.get(3);
         // Verify we got 4 numbers (exact values depend on UV parameterization)
         expect(typeof min).toBe("number");
         expect(typeof max).toBe("number");

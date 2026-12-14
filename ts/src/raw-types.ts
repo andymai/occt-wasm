@@ -417,6 +417,7 @@ export interface OcctRawKernel {
     castRays(id: number, rays: EmbindVectorF64, tolerance: number): EmbindVectorF64;
     getSurfaceCenterOfMass(faceId: number): EmbindVectorF64;
     getLinearCenterOfMass(id: number): EmbindVectorF64;
+    /** `[mean, gaussian, max, min]`. */
     surfaceCurvature(faceId: number, u: number, v: number): EmbindVectorF64;
 
     // Surfaces

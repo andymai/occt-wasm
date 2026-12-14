@@ -10,9 +10,22 @@
 // throws, and on a C++ exception frees the argument copies and swaps the
 // exception for an Error carrying its what(), freeing the original.
 // https://emscripten.org/docs/porting/exceptions.html#handling-c-exceptions-from-javascript
+//
+// OCCT does not check its allocations, so the module links with
+// -sABORTING_MALLOC=1: when the memory cannot grow, Emscripten aborts in place
+// of a malloc that returns 0. The abort ends in a trap, which no C++ handler
+// can catch, but the trap reads only "unreachable". So the invoker replaces it
+// with a RuntimeError that names the cause and keeps the trap as its cause:
+// callers that replace the module after a trap still see one.
 
 {
     let depth = 0;
+    let outOfMemory = false;
+    const abortModule = abort;
+    abort = (what) => {
+        if (depth && String(what).includes("OOM")) outOfMemory = true;
+        return abortModule(what);
+    };
     // (type, wireValue) pairs for argument conversions inside guarded calls,
     // innermost call last.
     const wireValues = [];
@@ -59,6 +72,12 @@
                 return invoker.apply(this, args);
             } catch (e) {
                 stackRestore(sp);
+                if (outOfMemory) {
+                    outOfMemory = false;
+                    throw new WebAssembly.RuntimeError("out of memory: the WebAssembly memory could not grow", {
+                        cause: e,
+                    });
+                }
                 throw toError(e, base);
             } finally {
                 depth--;

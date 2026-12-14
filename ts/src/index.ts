@@ -190,13 +190,35 @@ async function importModuleFactory(): Promise<unknown> {
     return imported.default;
 }
 
-// The facade's join codes order Intersection before Tangent, unlike the enum.
-// brepjs sends those raw codes directly, so the wrapper translates.
-const RAW_JOIN_CODE: Record<JoinType, number> = {
-    [JoinType.Arc]: 0,
-    [JoinType.Intersection]: 1,
-    [JoinType.Tangent]: 2,
-};
+/**
+ * The facade's code for a join type. Its codes order Intersection before
+ * Tangent, unlike the enum, and brepjs sends them directly. A value outside
+ * the enum would cross as 0, which is Arc, so it throws.
+ */
+function rawJoinCode(joinType: JoinType): number {
+    switch (joinType) {
+        case JoinType.Arc:
+            return 0;
+        case JoinType.Intersection:
+            return 1;
+        case JoinType.Tangent:
+            return 2;
+        default:
+            throw new Error(`joinType must be a JoinType, got ${String(joinType)}`);
+    }
+}
+
+/**
+ * {@link rawJoinCode} for the 3D offsets. OCCT's `BRepOffset_MakeOffset` has
+ * no Tangent join, and the facade's own message names the raw codes, which a
+ * caller of the enum cannot use.
+ */
+function solidJoinCode(joinType: JoinType): number {
+    if (joinType === JoinType.Tangent) {
+        throw new Error("joinType must be JoinType.Arc or JoinType.Intersection: OCCT's 3D offsets have no Tangent join");
+    }
+    return rawJoinCode(joinType);
+}
 
 /** One value per item: a per-item list is copied (the kernel checks its length), a single value repeated. */
 function perItem<T>(count: number, value: T | readonly T[]): T[] {
@@ -663,14 +685,15 @@ export class OcctKernel {
      *     `JoinType.Arc` (the default) rounds those edges with a radius equal
      *     to `thickness`; `JoinType.Intersection` extends the faces until they
      *     meet and keeps the edges sharp. OCCT's 3D offsets do not implement
-     *     `JoinType.Tangent`, so the type excludes it.
+     *     `JoinType.Tangent`, so the type excludes it, and the method throws
+     *     for it.
      */
     shell(solid: ShapeHandle, facesToRemove: ShapeHandle[], thickness: number,
           tolerance: number, joinType: JoinType.Arc | JoinType.Intersection = JoinType.Arc): ShapeHandle {
         return wrap("shell", () => {
             return this.#withU32(facesToRemove, (vec) => handle(joinType === JoinType.Arc
                 ? this.#raw.shell(solid, vec, thickness, tolerance)
-                : this.#raw.shellWithJoin(solid, vec, thickness, tolerance, RAW_JOIN_CODE[joinType])));
+                : this.#raw.shellWithJoin(solid, vec, thickness, tolerance, solidJoinCode(joinType))));
         });
     }
 
@@ -692,7 +715,7 @@ export class OcctKernel {
            joinType: JoinType.Arc | JoinType.Intersection = JoinType.Arc): ShapeHandle {
         return wrap("offset", () => handle(joinType === JoinType.Arc
             ? this.#raw.offset(solid, distance, tolerance)
-            : this.#raw.offsetWithJoin(solid, distance, tolerance, RAW_JOIN_CODE[joinType])));
+            : this.#raw.offsetWithJoin(solid, distance, tolerance, solidJoinCode(joinType))));
     }
 
     /**
@@ -2111,6 +2134,15 @@ export class OcctKernel {
         });
     }
 
+    /**
+     * The curvature of a face's surface at the parameters `(u, v)`, for
+     * example the middle of {@link OcctKernel.uvBounds}. The signs follow the
+     * normal of the surface: a sphere of radius r gives -1/r for both
+     * principal curvatures.
+     *
+     * @throws OcctError if the curvature is not defined at `(u, v)`, as at
+     *     the pole of a sphere.
+     */
     surfaceCurvature(face: ShapeHandle, u: number, v: number): CurvatureData {
         return wrap("surfaceCurvature", () =>
             this.#curvatureDataFromEmbind(this.#raw.surfaceCurvature(face, u, v)),
@@ -2626,7 +2658,7 @@ export class OcctKernel {
      * hold gives an empty compound, with no wire in it.
      */
     offsetWire2D(wire: ShapeHandle, offset: number, joinType: JoinType = JoinType.Arc): ShapeHandle {
-        return wrap("offsetWire2D", () => handle(this.#raw.offsetWire2D(wire, offset, RAW_JOIN_CODE[joinType])));
+        return wrap("offsetWire2D", () => handle(this.#raw.offsetWire2D(wire, offset, rawJoinCode(joinType))));
     }
 
     // =======================================================================
@@ -2973,7 +3005,7 @@ export class OcctKernel {
                 this.#withI32(inputFaceHashes, (hashes) =>
                     this.#extractEvolution(joinType === JoinType.Arc
                         ? this.#raw.shellWithHistory(solid, faceVec, thickness, tolerance, hashes, hashUpperBound)
-                        : this.#raw.shellWithHistoryAndJoin(solid, faceVec, thickness, tolerance, hashes, hashUpperBound, RAW_JOIN_CODE[joinType]),
+                        : this.#raw.shellWithHistoryAndJoin(solid, faceVec, thickness, tolerance, hashes, hashUpperBound, solidJoinCode(joinType)),
                     ),
                 ),
             ),
@@ -2986,7 +3018,7 @@ export class OcctKernel {
         return wrap("offsetWithHistory", () => {
             return this.#withI32(inputFaceHashes, (hashes) => this.#extractEvolution(joinType === JoinType.Arc
                 ? this.#raw.offsetWithHistory(solid, distance, tolerance, hashes, hashUpperBound)
-                : this.#raw.offsetWithHistoryAndJoin(solid, distance, tolerance, hashes, hashUpperBound, RAW_JOIN_CODE[joinType])));
+                : this.#raw.offsetWithHistoryAndJoin(solid, distance, tolerance, hashes, hashUpperBound, solidJoinCode(joinType))));
         });
     }
 
@@ -3445,10 +3477,10 @@ export class OcctKernel {
 
     #curvatureDataFromEmbind(vec: EmbindVectorF64): CurvatureData {
         const result: CurvatureData = {
-            min: vec.get(0),
-            max: vec.get(1),
-            gaussian: vec.get(2),
-            mean: vec.get(3),
+            mean: vec.get(0),
+            gaussian: vec.get(1),
+            max: vec.get(2),
+            min: vec.get(3),
         };
         vec.delete();
         return result;

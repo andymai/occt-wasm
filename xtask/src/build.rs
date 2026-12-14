@@ -244,6 +244,10 @@ fn link_wasm(
         "-sINITIAL_MEMORY=134217728".into(),
         "-sMAXIMUM_MEMORY=4294967296".into(),
         "-sALLOW_MEMORY_GROWTH=1".into(),
+        // Growth turns this off by default, so a refused Memory.grow made malloc
+        // return 0. OCCT does not check its allocations: it wrote through the
+        // null pointer or looped forever. The exception boundary reports the abort.
+        "-sABORTING_MALLOC=1".into(),
         format!("-sSTACK_SIZE={WASM_STACK_SIZE}"),
         "-sEXPORT_ES6=1".into(),
         "-sEVAL_CTORS=2".into(),
