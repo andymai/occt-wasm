@@ -2111,6 +2111,15 @@ export class OcctKernel {
         });
     }
 
+    /**
+     * The curvature of a face's surface at the parameters `(u, v)`, for
+     * example the middle of {@link OcctKernel.uvBounds}. The signs follow the
+     * normal of the surface: a sphere of radius r gives -1/r for both
+     * principal curvatures.
+     *
+     * @throws OcctError if the curvature is not defined at `(u, v)`, as at
+     *     the pole of a sphere.
+     */
     surfaceCurvature(face: ShapeHandle, u: number, v: number): CurvatureData {
         return wrap("surfaceCurvature", () =>
             this.#curvatureDataFromEmbind(this.#raw.surfaceCurvature(face, u, v)),
@@ -3445,10 +3454,10 @@ export class OcctKernel {
 
     #curvatureDataFromEmbind(vec: EmbindVectorF64): CurvatureData {
         const result: CurvatureData = {
-            min: vec.get(0),
-            max: vec.get(1),
-            gaussian: vec.get(2),
-            mean: vec.get(3),
+            mean: vec.get(0),
+            gaussian: vec.get(1),
+            max: vec.get(2),
+            min: vec.get(3),
         };
         vec.delete();
         return result;
