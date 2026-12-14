@@ -30,9 +30,12 @@ if [ "${#releases[@]}" -eq 0 ]; then
   exit 2
 fi
 
-# Every occt-wasm-* tag in the fork, as "<sha> <name>" lines.
+# Every occt-wasm-* tag in the fork, as "<commit sha> <name>" lines. An
+# annotated tag is listed twice, and its "^{}" line holds the commit it names.
 fork_tags=$(git ls-remote --tags "https://github.com/${FORK}.git" 'refs/tags/occt-wasm-*' |
-  awk '{ sub("refs/tags/", "", $2); print $1, $2 }')
+  awk '{ sub("refs/tags/", "", $2)
+         if (sub(/\^\{\}$/, "", $2)) { peeled[$2] = $1 } else { sha[$2] = $1 } }
+       END { for (n in sha) print (n in peeled ? peeled[n] : sha[n]), n }')
 
 status=0
 for release in "${releases[@]}"; do
