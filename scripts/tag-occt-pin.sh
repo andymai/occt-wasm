@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# Tags, in the andymai/OCCT fork, the OCCT commit that an occt-wasm release
+# pins, so that commit stays reachable when a wasm-patches branch is rebased
+# or deleted. Each release gets its own tag: occt-wasm-<release tag>, such as
+# occt-wasm-v5.7.1 or occt-wasm-crate-v3.2.3.
+#
+#   scripts/tag-occt-pin.sh v5.7.1 crate-v3.2.3   tag these releases
+#   scripts/tag-occt-pin.sh --all                 tag every v* and crate-v* release
+#   scripts/tag-occt-pin.sh --check v5.7.1        only check, never tag
+#
+# Tagging needs a token that can write to andymai/OCCT, in GH_TOKEN (CI uses
+# the OCCT_FORK_TOKEN secret) or from a signed-in gh. A tag that exists already
+# is left alone if it names the same commit, and is an error if it does not.
+set -euo pipefail
+
+FORK="${OCCT_FORK:-andymai/OCCT}"
+check_only=0
+releases=()
+
+for arg in "$@"; do
+  case "$arg" in
+    --check) check_only=1 ;;
+    --all) mapfile -t -O "${#releases[@]}" releases < <(git tag -l 'v*' 'crate-v*' --sort=v:refname) ;;
+    *) releases+=("$arg") ;;
+  esac
+done
+
+if [ "${#releases[@]}" -eq 0 ]; then
+  echo "usage: $0 [--check] [--all] [release tag ...]" >&2
+  exit 2
+fi
+
+# Every occt-wasm-* tag in the fork, as "<sha> <name>" lines.
+fork_tags=$(git ls-remote --tags "https://github.com/${FORK}.git" 'refs/tags/occt-wasm-*' |
+  awk '{ sub("refs/tags/", "", $2); print $1, $2 }')
+
+status=0
+for release in "${releases[@]}"; do
+  pin=$(git ls-tree "refs/tags/${release}^{commit}" occt 2>/dev/null | awk '$2 == "commit" { print $3 }')
+  if [ -z "$pin" ]; then
+    echo "::error::${release}: no occt submodule commit found at that tag"
+    status=1
+    continue
+  fi
+  name="occt-wasm-${release}"
+  existing=$(awk -v n="$name" '$2 == n { print $1 }' <<<"$fork_tags")
+
+  if [ "$existing" = "$pin" ]; then
+    echo "${name} -> ${pin}: already tagged"
+  elif [ -n "$existing" ]; then
+    echo "::error::${name} in ${FORK} names ${existing}, but ${release} pins ${pin}"
+    status=1
+  elif [ "$check_only" -eq 1 ]; then
+    echo "::error::${release} pins ${pin}, which has no ${name} tag in ${FORK}"
+    status=1
+  else
+    gh api -X POST "repos/${FORK}/git/refs" -f "ref=refs/tags/${name}" -f "sha=${pin}" --silent
+    echo "${name} -> ${pin}: tagged"
+  fi
+done
+
+exit "$status"
