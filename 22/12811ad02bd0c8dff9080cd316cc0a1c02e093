@@ -1,0 +1,23 @@
+ts/src/index.ts
+  s_9eeca384283974::t_caafc1a22781c3 193-221,696,718,2652,2999,3012
+  s_9eeca384283974::t_49e030ab860d90 688-689
+test/offset-results.test.ts
+  s_9eeca384283974::t_ee779488fc84a4 277-281,284-295,299-300
+  s_9eeca384283974::t_49e030ab860d90 282-283,296-298
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "2212811ad02bd0c8dff9080cd316cc0a1c02e093",
+  "prompts": {},
+  "sessions": {
+    "s_9eeca384283974": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f19c7beb-b9f8-4fac-8d4e-9cc8e3444b85",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
