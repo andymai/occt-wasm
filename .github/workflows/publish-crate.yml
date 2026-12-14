@@ -72,6 +72,21 @@ jobs:
           fi
           echo "Publishing occt-wasm v$actual"
 
+      # The crate's OCCT source must stay reachable after a wasm-patches branch
+      # is rebased or deleted. release.yml tags the pin before it dispatches
+      # this workflow; a hand-run or tag-pushed publish must find that tag too.
+      - name: Check the OCCT pin is tagged in the fork
+        shell: bash
+        env:
+          DISPATCH_VERSION: ${{ inputs.version }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == "push" ]]; then release="$REF_NAME"; else release="crate-v$DISPATCH_VERSION"; fi
+          git fetch --no-tags --depth=1 origin "+refs/tags/$release:refs/tags/$release"
+          scripts/tag-occt-pin.sh --check "$release"
+
       - name: Verify embedded WASM is present and reasonable
         shell: bash
         run: |
