@@ -981,6 +981,13 @@ export enum OcctErrorCode {
     DocumentClosed = "DOCUMENT_CLOSED",
     /** OCCT kernel raised an internal error (Standard_Failure). */
     KernelError = "KERNEL_ERROR",
+    /**
+     * The WebAssembly memory could not grow, for example because the browser
+     * refused it more memory. The call stopped partway through, so the kernel's
+     * state is undefined: dispose of it and create a new one with
+     * `OcctKernel.init()`.
+     */
+    OutOfMemory = "OUT_OF_MEMORY",
     /** Error does not match any known pattern. */
     Unknown = "UNKNOWN",
 }
@@ -1020,8 +1027,12 @@ export class OcctError extends Error {
      */
     readonly faultyEdges: readonly ShapeHandle[] | undefined;
 
-    constructor(operation: string, message: string, code?: OcctErrorCode) {
-        super(`${operation}: ${message}`);
+    /**
+     * @param options - `cause` is the error the kernel threw, such as the
+     *     `WebAssembly.RuntimeError` of a trap.
+     */
+    constructor(operation: string, message: string, code?: OcctErrorCode, options?: ErrorOptions) {
+        super(`${operation}: ${message}`, options);
         this.name = "OcctError";
         this.operation = operation;
         this.code = code ?? classifyError(operation, message);
@@ -1047,6 +1058,9 @@ const HEALING_OPS = new Set(["fixShape", "unifySameDomain", "unifySameDomainWith
  */
 function classifyError(operation: string, message: string): OcctErrorCode {
     const msg = message.toLowerCase();
+
+    // The module's exception boundary reports an aborted heap growth.
+    if (msg.startsWith("out of memory")) return OcctErrorCode.OutOfMemory;
 
     // Exact pattern matches from C++ facade
     if (msg.includes("invalid shape id")) return OcctErrorCode.InvalidShapeId;
@@ -1109,7 +1123,7 @@ export function wrap<T>(operation: string, fn: () => T): T {
             // (most-specific) code and just retag the operation, so re-wrapping
             // a passthrough like cacheStep/loadCached doesn't reclassify e.g.
             // ImportExportFailed down to KernelError.
-            throw new OcctError(operation, e.message, e.code);
+            throw new OcctError(operation, e.message, e.code, { cause: e.cause });
         }
         // The C++ facade already prefixes its throws with the method name, and
         // OcctError prepends it again — drop the duplicate.
@@ -1118,6 +1132,8 @@ export function wrap<T>(operation: string, fn: () => T): T {
         throw new OcctError(
             operation,
             message.startsWith(prefix) ? message.slice(prefix.length) : message,
+            undefined,
+            { cause: e },
         );
     }
 }
