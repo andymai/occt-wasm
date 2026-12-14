@@ -186,7 +186,10 @@ The error codes are:
 | `HealingFailed`      | Shape repair failed                             |
 | `DocumentClosed`     | Operation on a closed XCAF document             |
 | `KernelError`        | OCCT `Standard_Failure` (unclassified)          |
+| `OutOfMemory`        | The WebAssembly memory could not grow           |
 | `Unknown`            | Error from outside the kernel                   |
+
+After an `OutOfMemory` error, the state of the kernel is undefined. Dispose of it and create a new one with `OcctKernel.init()`.
 
 When OCCT cannot build a fillet or chamfer, the error also has a `faultyEdges` field. It lists the edges, as you passed them in, whose contour failed. The raw message has the same list as a ` [faulty edges: 3,7]` suffix.
 

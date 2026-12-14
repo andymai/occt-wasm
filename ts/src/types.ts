@@ -981,6 +981,13 @@ export enum OcctErrorCode {
     DocumentClosed = "DOCUMENT_CLOSED",
     /** OCCT kernel raised an internal error (Standard_Failure). */
     KernelError = "KERNEL_ERROR",
+    /**
+     * The WebAssembly memory could not grow, for example because the browser
+     * refused it more memory. The call stopped partway through, so the kernel's
+     * state is undefined: dispose of it and create a new one with
+     * `OcctKernel.init()`.
+     */
+    OutOfMemory = "OUT_OF_MEMORY",
     /** Error does not match any known pattern. */
     Unknown = "UNKNOWN",
 }
@@ -1047,6 +1054,9 @@ const HEALING_OPS = new Set(["fixShape", "unifySameDomain", "unifySameDomainWith
  */
 function classifyError(operation: string, message: string): OcctErrorCode {
     const msg = message.toLowerCase();
+
+    // The module's exception boundary reports an aborted heap growth.
+    if (msg.startsWith("out of memory")) return OcctErrorCode.OutOfMemory;
 
     // Exact pattern matches from C++ facade
     if (msg.includes("invalid shape id")) return OcctErrorCode.InvalidShapeId;
