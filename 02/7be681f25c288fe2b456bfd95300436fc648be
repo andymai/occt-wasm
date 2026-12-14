@@ -1,0 +1,25 @@
+test/surface-curvature.test.ts
+  s_9eeca384283974::t_ea78df5a7d6a14 1-65
+ts/src/raw-types.ts
+  s_9eeca384283974::t_954df1bd550d35 420
+test/ts-wrapper.test.ts
+  s_9eeca384283974::t_954df1bd550d35 76-79
+ts/src/index.ts
+  s_9eeca384283974::t_cf0d43cc4a5289 2114-2122,3457-3460
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "027be681f25c288fe2b456bfd95300436fc648be",
+  "prompts": {},
+  "sessions": {
+    "s_9eeca384283974": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f19c7beb-b9f8-4fac-8d4e-9cc8e3444b85",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
