@@ -1027,8 +1027,12 @@ export class OcctError extends Error {
      */
     readonly faultyEdges: readonly ShapeHandle[] | undefined;
 
-    constructor(operation: string, message: string, code?: OcctErrorCode) {
-        super(`${operation}: ${message}`);
+    /**
+     * @param options - `cause` is the error the kernel threw, such as the
+     *     `WebAssembly.RuntimeError` of a trap.
+     */
+    constructor(operation: string, message: string, code?: OcctErrorCode, options?: ErrorOptions) {
+        super(`${operation}: ${message}`, options);
         this.name = "OcctError";
         this.operation = operation;
         this.code = code ?? classifyError(operation, message);
@@ -1119,7 +1123,7 @@ export function wrap<T>(operation: string, fn: () => T): T {
             // (most-specific) code and just retag the operation, so re-wrapping
             // a passthrough like cacheStep/loadCached doesn't reclassify e.g.
             // ImportExportFailed down to KernelError.
-            throw new OcctError(operation, e.message, e.code);
+            throw new OcctError(operation, e.message, e.code, { cause: e.cause });
         }
         // The C++ facade already prefixes its throws with the method name, and
         // OcctError prepends it again — drop the duplicate.
@@ -1128,6 +1132,8 @@ export function wrap<T>(operation: string, fn: () => T): T {
         throw new OcctError(
             operation,
             message.startsWith(prefix) ? message.slice(prefix.length) : message,
+            undefined,
+            { cause: e },
         );
     }
 }

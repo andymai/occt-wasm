@@ -55,11 +55,14 @@ describe("a refused memory growth", () => {
         expect(error).toBeInstanceOf(OcctError);
         expect((error as OcctError).code).toBe(OcctErrorCode.OutOfMemory);
         expect((error as OcctError).message).toMatch(/^meshShape: out of memory/);
+        // A caller that replaces the kernel after a trap finds one in the causes.
+        expect((error as OcctError).cause).toBeInstanceOf(WebAssembly.RuntimeError);
     });
 
-    it("gives a raw call an Error that names the cause", async () => {
+    it("gives a raw call a RuntimeError that names the cause", async () => {
         const error = await thrownWithoutGrowth((kernel) => kernel.getRawKernel().allocBytes(256 << 20));
-        expect(error).not.toBeInstanceOf(OcctError);
+        expect(error).toBeInstanceOf(WebAssembly.RuntimeError);
         expect((error as Error).message).toMatch(/^out of memory/);
+        expect((error as Error).cause).toBeInstanceOf(WebAssembly.RuntimeError);
     });
 });

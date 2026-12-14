@@ -15,7 +15,8 @@
 // -sABORTING_MALLOC=1: when the memory cannot grow, Emscripten aborts in place
 // of a malloc that returns 0. The abort ends in a trap, which no C++ handler
 // can catch, but the trap reads only "unreachable". So the invoker replaces it
-// with an Error that names the cause.
+// with a RuntimeError that names the cause and keeps the trap as its cause:
+// callers that replace the module after a trap still see one.
 
 {
     let depth = 0;
@@ -73,7 +74,9 @@
                 stackRestore(sp);
                 if (outOfMemory) {
                     outOfMemory = false;
-                    throw new Error("out of memory: the WebAssembly memory could not grow");
+                    throw new WebAssembly.RuntimeError("out of memory: the WebAssembly memory could not grow", {
+                        cause: e,
+                    });
                 }
                 throw toError(e, base);
             } finally {
