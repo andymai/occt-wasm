@@ -274,3 +274,27 @@ describe("a compound around one shape offsets as that shape", () => {
         expect(kernel.getShapeType(kernel.offset(box(), 2, 1e-6))).toBe("solid");
     });
 });
+
+describe("a join type the method does not take", () => {
+    // A caller without the types can pass these. The 3D offsets have no
+    // Tangent join, and a value outside the enum would cross as Arc.
+    const square = () => {
+        const corners = [[0, 0], [10, 0], [10, 10], [0, 10]].map(([x, y]) => ({ x, y, z: 0 }));
+        return kernel.makeWire(corners.map((start, i) => kernel.makeLineEdge(start, corners[(i + 1) % 4])));
+    };
+    const tangent: [string, () => unknown][] = [
+        ["offset", () => kernel.offset(box(), 1, 1e-6, JoinType.Tangent)],
+        ["shell", () => kernel.shell(box(), [face()], 1, 1e-6, JoinType.Tangent)],
+        ["offsetWithHistory", () => kernel.offsetWithHistory(box(), 1, 1e-6, [], 1000, JoinType.Tangent)],
+        ["shellWithHistory", () => kernel.shellWithHistory(box(), [face()], 1, 1e-6, [], 1000, JoinType.Tangent)],
+    ];
+
+    it.each(tangent)("%s throws for Tangent, in the enum's terms", (_method, call) => {
+        expect(call).toThrow("joinType must be JoinType.Arc or JoinType.Intersection");
+    });
+
+    it.each([7, "Arc", null])("offset and offsetWire2D throw for %s", (joinType) => {
+        expect(() => kernel.offset(box(), 1, 1e-6, joinType)).toThrow("joinType must be a JoinType");
+        expect(() => kernel.offsetWire2D(square(), 1, joinType)).toThrow("joinType must be a JoinType");
+    });
+});
