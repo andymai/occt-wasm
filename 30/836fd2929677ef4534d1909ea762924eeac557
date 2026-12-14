@@ -1,0 +1,31 @@
+test/unify-closed-rim.test.ts
+  s_9eeca384283974::t_d574764624b081 1-48
+crate/SOURCE.txt
+  s_9eeca384283974::t_157bb97c286157 10
+occt
+  s_45c87034741aa0::t_28a0f84f2baf10 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "30836fd2929677ef4534d1909ea762924eeac557",
+  "prompts": {},
+  "sessions": {
+    "s_45c87034741aa0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7bcdcf35-a5eb-4a4d-8975-876872da7fe5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    },
+    "s_9eeca384283974": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f19c7beb-b9f8-4fac-8d4e-9cc8e3444b85",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
