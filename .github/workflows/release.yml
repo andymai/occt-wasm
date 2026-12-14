@@ -41,7 +41,7 @@ jobs:
   # Tags the OCCT commit this release pins in the andymai/OCCT fork, so the
   # source behind every published build stays reachable when a wasm-patches
   # branch is rebased or deleted. Nothing is built or published until the pin
-  # is tagged. Writing to the fork needs the OCCT_FORK_TOKEN secret: a token
+  # is tagged. Tagging a new pin needs the OCCT_FORK_TOKEN secret: a token
   # with Contents read and write on andymai/OCCT.
   tag-occt-pin:
     name: Tag the OCCT pin in the fork
@@ -67,9 +67,11 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.OCCT_FORK_TOKEN }}
         run: |
+          # Without the secret, only the check below runs: a pin that a tag
+          # already names passes, and a new pin stops the release.
           if [ -z "$GH_TOKEN" ]; then
-            echo "::error::Add an OCCT_FORK_TOKEN secret: a token with Contents read and write on andymai/OCCT."
-            exit 1
+            echo "::warning::No OCCT_FORK_TOKEN secret, so a new OCCT pin cannot be tagged. Add a token with Contents read and write on andymai/OCCT."
+            exit 0
           fi
           # shellcheck disable=SC2086 # empty tags drop out on purpose
           scripts/tag-occt-pin.sh $NPM_TAG $CRATE_TAG
