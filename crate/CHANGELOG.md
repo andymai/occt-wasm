@@ -1,5 +1,15 @@
 # Changelog
 
+## [8.6.1](https://github.com/andymai/occt-wasm/compare/crate-v8.6.0...crate-v8.6.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* name Andy Aragon as the copyright holder in the license texts ([#625](https://github.com/andymai/occt-wasm/issues/625)) ([3b0d7e1](https://github.com/andymai/occt-wasm/commit/3b0d7e1a11650231450be2c5be31d7579c73fc6b))
+* **occt:** keep a closed rim valid when a simplifying cut joins its arcs ([#624](https://github.com/andymai/occt-wasm/issues/624)) ([39c832b](https://github.com/andymai/occt-wasm/commit/39c832b964cea0905d35a6b4a304aa1125503e0c))
+* **occt:** keep the result valid when a simplifying cut joins B-spline edges on a seam ([#609](https://github.com/andymai/occt-wasm/issues/609)) ([4ae2c89](https://github.com/andymai/occt-wasm/commit/4ae2c897dd13cb80716965090662df4e6986d4b4))
+* **occt:** offset a filleted body whose offset faces have their own degenerated edges ([#626](https://github.com/andymai/occt-wasm/issues/626)) ([504c001](https://github.com/andymai/occt-wasm/commit/504c001cc436af4dc8122762cc98082a0b2caf2f))
+
 ## [8.6.0](https://github.com/andymai/occt-wasm/compare/crate-v8.5.0...crate-v8.6.0) (2026-12-08)
 
 
