@@ -1,0 +1,25 @@
+facade/js/exception_boundary.js
+  s_9eeca384283974::t_c0566d672e3d9a 18-19,77-79
+ts/src/types.ts
+  s_9eeca384283974::t_c0566d672e3d9a 1030-1035,1126,1135-1136
+test/memory-growth-refused.test.ts
+  s_9eeca384283974::t_1290ee4178b0bf 58-59,62,64,66
+CLAUDE.md
+  s_9eeca384283974::t_421365a6dca127 51
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "0d58d4e3ca0b0b2982a7764ecd89b660a4209f21",
+  "prompts": {},
+  "sessions": {
+    "s_9eeca384283974": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f19c7beb-b9f8-4fac-8d4e-9cc8e3444b85",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
