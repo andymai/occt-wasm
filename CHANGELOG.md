@@ -1,5 +1,18 @@
 # Changelog
 
+## [5.27.1](https://github.com/andymai/occt-wasm/compare/v5.27.0...v5.27.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* name Andy Aragon as the copyright holder in the license texts ([#625](https://github.com/andymai/occt-wasm/issues/625)) ([3b0d7e1](https://github.com/andymai/occt-wasm/commit/3b0d7e1a11650231450be2c5be31d7579c73fc6b))
+* **occt:** keep a closed rim valid when a simplifying cut joins its arcs ([#624](https://github.com/andymai/occt-wasm/issues/624)) ([39c832b](https://github.com/andymai/occt-wasm/commit/39c832b964cea0905d35a6b4a304aa1125503e0c))
+* **occt:** keep the result valid when a simplifying cut joins B-spline edges on a seam ([#609](https://github.com/andymai/occt-wasm/issues/609)) ([4ae2c89](https://github.com/andymai/occt-wasm/commit/4ae2c897dd13cb80716965090662df4e6986d4b4))
+* **occt:** offset a filleted body whose offset faces have their own degenerated edges ([#626](https://github.com/andymai/occt-wasm/issues/626)) ([504c001](https://github.com/andymai/occt-wasm/commit/504c001cc436af4dc8122762cc98082a0b2caf2f))
+* **ts:** check join types in the wrapper before they reach the facade ([#623](https://github.com/andymai/occt-wasm/issues/623)) ([6066416](https://github.com/andymai/occt-wasm/commit/60664163efae7db3a5798fbbdfdd9ed8dd952a98)), closes [#618](https://github.com/andymai/occt-wasm/issues/618)
+* **ts:** read surfaceCurvature's values into the right fields ([#622](https://github.com/andymai/occt-wasm/issues/622)) ([5335709](https://github.com/andymai/occt-wasm/commit/5335709d4acafb29449162eb186c0abaacedee39)), closes [#619](https://github.com/andymai/occt-wasm/issues/619)
+* **ts:** throw OutOfMemory when the WebAssembly memory cannot grow ([#621](https://github.com/andymai/occt-wasm/issues/621)) ([fb55a26](https://github.com/andymai/occt-wasm/commit/fb55a262c5e3ce5f60d57064568da36142d0f3ba))
+
 ## [5.27.0](https://github.com/andymai/occt-wasm/compare/v5.26.0...v5.27.0) (2026-12-08)
 
 
