@@ -2145,6 +2145,12 @@ return store(maker.Shape());",
         occt_class: "",
         ctor_args: "",
         setup_code: "\
+for (double value : {cx, cy, cz, nx, ny, nz, majorRadius, minorRadius, startParam, endParam}) {
+    if (!std::isfinite(value)) throw std::runtime_error(\"makeHyperbolaArc: every value must be finite\");
+}
+if (gp_Vec(nx, ny, nz).Magnitude() <= gp::Resolution()) {
+    throw std::runtime_error(\"makeHyperbolaArc: the normal is zero\");
+}
 if (majorRadius <= 0.0 || minorRadius <= 0.0) {
     throw std::runtime_error(\"makeHyperbolaArc: radii must be positive\");
 }
@@ -2155,6 +2161,11 @@ gp_Ax2 axis(gp_Pnt(cx, cy, cz), gp_Dir(nx, ny, nz));
 gp_Hypr hyperbola(axis, majorRadius, minorRadius);
 Handle(Geom_TrimmedCurve) arc =
     new Geom_TrimmedCurve(new Geom_Hyperbola(hyperbola), startParam, endParam);
+for (const gp_Pnt& end : {arc->StartPoint(), arc->EndPoint()}) {
+    if (!std::isfinite(end.X()) || !std::isfinite(end.Y()) || !std::isfinite(end.Z())) {
+        throw std::runtime_error(\"makeHyperbolaArc: the arc ends overflow; use smaller parameters\");
+    }
+}
 BRepBuilderAPI_MakeEdge maker(arc);
 if (!maker.IsDone()) {
     throw std::runtime_error(\"makeHyperbolaArc: construction failed\");
@@ -2162,7 +2173,7 @@ if (!maker.IsDone()) {
 return store(maker.Shape());",
         includes: &[
             "BRepBuilderAPI_MakeEdge.hxx", "gp_Ax2.hxx", "gp_Pnt.hxx", "gp_Dir.hxx",
-            "gp_Hypr.hxx", "Geom_TrimmedCurve.hxx", "Geom_Hyperbola.hxx",
+            "gp_Vec.hxx", "gp.hxx", "gp_Hypr.hxx", "Geom_TrimmedCurve.hxx", "Geom_Hyperbola.hxx",
         ],
         category: "construction",
         return_type: ReturnType::ShapeId,
@@ -2180,6 +2191,15 @@ return store(maker.Shape());",
         occt_class: "",
         ctor_args: "",
         setup_code: "\
+for (double value : {cx, cy, cz, nx, ny, nz, xx, xy, xz, majorRadius, minorRadius, startParam, endParam}) {
+    if (!std::isfinite(value)) throw std::runtime_error(\"makeHyperbolaArcOriented: every value must be finite\");
+}
+if (gp_Vec(nx, ny, nz).Magnitude() <= gp::Resolution()) {
+    throw std::runtime_error(\"makeHyperbolaArcOriented: the normal is zero\");
+}
+if (gp_Vec(xx, xy, xz).Magnitude() <= gp::Resolution()) {
+    throw std::runtime_error(\"makeHyperbolaArcOriented: xDir is zero\");
+}
 if (majorRadius <= 0.0 || minorRadius <= 0.0) {
     throw std::runtime_error(\"makeHyperbolaArcOriented: radii must be positive\");
 }
@@ -2195,6 +2215,11 @@ gp_Ax2 axis(gp_Pnt(cx, cy, cz), normal, xDir);
 gp_Hypr hyperbola(axis, majorRadius, minorRadius);
 Handle(Geom_TrimmedCurve) arc =
     new Geom_TrimmedCurve(new Geom_Hyperbola(hyperbola), startParam, endParam);
+for (const gp_Pnt& end : {arc->StartPoint(), arc->EndPoint()}) {
+    if (!std::isfinite(end.X()) || !std::isfinite(end.Y()) || !std::isfinite(end.Z())) {
+        throw std::runtime_error(\"makeHyperbolaArcOriented: the arc ends overflow; use smaller parameters\");
+    }
+}
 BRepBuilderAPI_MakeEdge maker(arc);
 if (!maker.IsDone()) {
     throw std::runtime_error(\"makeHyperbolaArcOriented: construction failed\");
@@ -2202,7 +2227,7 @@ if (!maker.IsDone()) {
 return store(maker.Shape());",
         includes: &[
             "BRepBuilderAPI_MakeEdge.hxx", "gp_Ax2.hxx", "gp_Pnt.hxx", "gp_Dir.hxx",
-            "gp_Hypr.hxx", "Geom_TrimmedCurve.hxx", "Geom_Hyperbola.hxx", "Precision.hxx",
+            "gp_Vec.hxx", "gp.hxx", "gp_Hypr.hxx", "Geom_TrimmedCurve.hxx", "Geom_Hyperbola.hxx", "Precision.hxx",
         ],
         category: "construction",
         return_type: ReturnType::ShapeId,
@@ -2219,6 +2244,12 @@ return store(maker.Shape());",
         occt_class: "",
         ctor_args: "",
         setup_code: "\
+for (double value : {vx, vy, vz, nx, ny, nz, focal, startParam, endParam}) {
+    if (!std::isfinite(value)) throw std::runtime_error(\"makeParabolaArc: every value must be finite\");
+}
+if (gp_Vec(nx, ny, nz).Magnitude() <= gp::Resolution()) {
+    throw std::runtime_error(\"makeParabolaArc: the normal is zero\");
+}
 if (focal <= 0.0) {
     throw std::runtime_error(\"makeParabolaArc: focal must be positive\");
 }
@@ -2236,7 +2267,7 @@ if (!maker.IsDone()) {
 return store(maker.Shape());",
         includes: &[
             "BRepBuilderAPI_MakeEdge.hxx", "gp_Ax2.hxx", "gp_Pnt.hxx", "gp_Dir.hxx",
-            "gp_Parab.hxx", "Geom_TrimmedCurve.hxx", "Geom_Parabola.hxx",
+            "gp_Vec.hxx", "gp.hxx", "gp_Parab.hxx", "Geom_TrimmedCurve.hxx", "Geom_Parabola.hxx",
         ],
         category: "construction",
         return_type: ReturnType::ShapeId,
@@ -2254,6 +2285,15 @@ return store(maker.Shape());",
         occt_class: "",
         ctor_args: "",
         setup_code: "\
+for (double value : {vx, vy, vz, nx, ny, nz, xx, xy, xz, focal, startParam, endParam}) {
+    if (!std::isfinite(value)) throw std::runtime_error(\"makeParabolaArcOriented: every value must be finite\");
+}
+if (gp_Vec(nx, ny, nz).Magnitude() <= gp::Resolution()) {
+    throw std::runtime_error(\"makeParabolaArcOriented: the normal is zero\");
+}
+if (gp_Vec(xx, xy, xz).Magnitude() <= gp::Resolution()) {
+    throw std::runtime_error(\"makeParabolaArcOriented: xDir is zero\");
+}
 if (focal <= 0.0) {
     throw std::runtime_error(\"makeParabolaArcOriented: focal must be positive\");
 }
@@ -2276,7 +2316,7 @@ if (!maker.IsDone()) {
 return store(maker.Shape());",
         includes: &[
             "BRepBuilderAPI_MakeEdge.hxx", "gp_Ax2.hxx", "gp_Pnt.hxx", "gp_Dir.hxx",
-            "gp_Parab.hxx", "Geom_TrimmedCurve.hxx", "Geom_Parabola.hxx", "Precision.hxx",
+            "gp_Vec.hxx", "gp.hxx", "gp_Parab.hxx", "Geom_TrimmedCurve.hxx", "Geom_Parabola.hxx", "Precision.hxx",
         ],
         category: "construction",
         return_type: ReturnType::ShapeId,
@@ -4599,12 +4639,22 @@ int nbKnots = bspline->NbKnots();
 if (knotIndex < 1 || knotIndex > nbKnots) {
     throw std::runtime_error(\"curveKnotSetMultiplicity: knotIndex out of range\");
 }
-int degree = bspline->Degree();
-if (multiplicity < 0 || multiplicity > degree + 1) {
-    throw std::runtime_error(\"curveKnotSetMultiplicity: multiplicity out of valid range [0, degree+1]\");
+bool endKnot = knotIndex <= bspline->FirstUKnotIndex() || knotIndex >= bspline->LastUKnotIndex();
+if (!bspline->IsPeriodic() && endKnot) {
+    throw std::runtime_error(\"curveKnotSetMultiplicity: an end knot's multiplicity is fixed\");
 }
-double knotValue = bspline->Knot(knotIndex);
-bspline->SetKnot(knotIndex, knotValue, multiplicity);
+int degree = bspline->Degree();
+if (multiplicity < 0 || multiplicity > degree) {
+    throw std::runtime_error(\"curveKnotSetMultiplicity: multiplicity must be in [0, degree]\");
+}
+int current = bspline->Multiplicity(knotIndex);
+if (multiplicity > current) {
+    bspline->IncreaseMultiplicity(knotIndex, multiplicity);
+} else if (multiplicity < current &&
+           !bspline->RemoveKnot(knotIndex, multiplicity, Precision::Confusion())) {
+    throw std::runtime_error(
+        \"curveKnotSetMultiplicity: lowering this multiplicity changes the curve shape\");
+}
 BRepBuilderAPI_MakeEdge maker(bspline);
 if (!maker.IsDone()) {
     throw std::runtime_error(\"curveKnotSetMultiplicity: edge construction failed\");
@@ -4613,7 +4663,7 @@ return store(maker.Shape());",
         includes: &[
             "BRepAdaptor_Curve.hxx", "BRepBuilderAPI_MakeEdge.hxx",
             "GeomAbs_CurveType.hxx", "Geom_BSplineCurve.hxx",
-            "Geom_BezierCurve.hxx", "GeomConvert.hxx", "TopoDS.hxx",
+            "Geom_BezierCurve.hxx", "GeomConvert.hxx", "Precision.hxx", "TopoDS.hxx",
         ],
         category: "curve",
         return_type: ReturnType::ShapeId,
@@ -4637,6 +4687,9 @@ if (adaptor.GetType() == GeomAbs_BSplineCurve) {
     bspline = GeomConvert::CurveToBSplineCurve(adaptor.Bezier());
 } else {
     throw std::runtime_error(\"curveDegreeReduce: edge is not a BSpline or Bezier curve\");
+}
+if (!std::isfinite(tolerance) || tolerance <= 0.0) {
+    throw std::runtime_error(\"curveDegreeReduce: tolerance must be positive and finite\");
 }
 int currentDegree = bspline->Degree();
 if (targetDegree < 1) {

@@ -1367,22 +1367,44 @@ describe("curve operations", () => {
         parts.delete();
     });
 
-    it("curveKnotSetMultiplicity sets the multiplicity of a knot", () => {
-        const edge = makeTestBSpline();
-        const inserted = kernel.curveKnotInsert(edge, 0.5, 1);
-        // After inserting a knot at 0.5 with multiplicity 1, set its multiplicity to 2.
-        const modified = kernel.curveKnotSetMultiplicity(inserted, 2, 2);
-        const data = kernel.getNurbsCurveData(modified);
-        // The knot at index 2 (1-based) should now have multiplicity 2.
-        expect(data.multiplicities.size()).toBeGreaterThanOrEqual(2);
+    function multiplicitiesOf(edge: number): number[] {
+        const data = kernel.getNurbsCurveData(edge);
+        const mults: number[] = [];
+        for (let i = 0; i < data.multiplicities.size(); i++) mults.push(data.multiplicities.get(i));
         data.poles.delete(); data.knots.delete();
         data.multiplicities.delete(); data.weights.delete();
+        return mults;
+    }
+
+    it("curveKnotSetMultiplicity raises and lowers the multiplicity of a knot", () => {
+        const inserted = kernel.curveKnotInsert(makeTestBSpline(), 0.5, 1);
+        const raised = kernel.curveKnotSetMultiplicity(inserted, 2, 2);
+        expect(multiplicitiesOf(raised)).toEqual([3, 2, 3]);
+        expect(multiplicitiesOf(kernel.curveKnotSetMultiplicity(raised, 2, 1))).toEqual([3, 1, 3]);
+        expect(multiplicitiesOf(kernel.curveKnotSetMultiplicity(raised, 2, 0))).toEqual([3, 3]);
     });
 
-    it("curveKnotSetMultiplicity rejects out-of-range knotIndex", () => {
+    it("curveKnotSetMultiplicity refuses to lower a multiplicity when the shape would change", () => {
+        const poles = new Module.VectorDouble();
+        for (const c of [0, 0, 0, 3, 6, 0, 7, -6, 0, 10, 0, 0]) poles.push_back(c);
+        const weights = new Module.VectorDouble();
+        const knots = new Module.VectorDouble();
+        for (const k of [0, 0.5, 1]) knots.push_back(k);
+        const mults = new Module.VectorInt();
+        for (const m of [3, 1, 3]) mults.push_back(m);
+        const edge = kernel.makeBSplineEdge(poles, weights, knots, mults, 2, false);
+        poles.delete(); weights.delete(); knots.delete(); mults.delete();
+        expect(() => kernel.curveKnotSetMultiplicity(edge, 2, 0)).toThrow(/changes the curve shape/);
+    });
+
+    it("curveKnotSetMultiplicity rejects out-of-range knotIndex and multiplicity", () => {
         const edge = makeTestBSpline();
         expect(() => kernel.curveKnotSetMultiplicity(edge, 0, 1)).toThrow();
         expect(() => kernel.curveKnotSetMultiplicity(edge, 999, 1)).toThrow();
+        expect(() => kernel.curveKnotSetMultiplicity(edge, 1, 2)).toThrow(/end knot/);
+        const inserted = kernel.curveKnotInsert(edge, 0.5, 1);
+        expect(() => kernel.curveKnotSetMultiplicity(inserted, 2, 3)).toThrow(/\[0, degree\]/);
+        expect(() => kernel.curveKnotSetMultiplicity(inserted, 2, -1)).toThrow(/\[0, degree\]/);
     });
 
     it("curveDegreeReduce approximates to a lower degree", () => {
@@ -1402,6 +1424,13 @@ describe("curve operations", () => {
         expect(() => kernel.curveDegreeReduce(edge, 5, 1e-3)).toThrow();
     });
 
+    it("curveDegreeReduce rejects a non-positive or non-finite tolerance", () => {
+        const elevated = kernel.curveDegreeElevate(makeTestBSpline(), 2);
+        for (const tolerance of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+            expect(() => kernel.curveDegreeReduce(elevated, 2, tolerance)).toThrow(/tolerance/);
+        }
+    });
+
     it("makeHyperbolaArc constructs a hyperbolic arc edge", () => {
         const edge = kernel.makeHyperbolaArc(0, 0, 0, 0, 0, 1, 4, 3, -0.5, 0.5);
         expect(edge).toBeGreaterThan(0);
@@ -1415,6 +1444,16 @@ describe("curve operations", () => {
         expect(() => kernel.makeHyperbolaArc(0, 0, 0, 0, 0, 1, 4, -1, -0.5, 0.5)).toThrow();
     });
 
+    it("makeHyperbolaArc rejects non-finite values, a zero normal, and overflowing ends", () => {
+        expect(() => kernel.makeHyperbolaArc(0, 0, 0, 0, 0, 1, Number.NaN, 3, -0.5, 0.5)).toThrow(/finite/);
+        expect(() => kernel.makeHyperbolaArc(0, 0, 0, 0, 0, 1, 4, 3, -0.5, Number.NaN)).toThrow(/finite/);
+        expect(() => kernel.makeHyperbolaArc(0, 0, 0, 0, 0, 0, 4, 3, -0.5, 0.5)).toThrow(/normal is zero/);
+        expect(() => kernel.makeHyperbolaArc(0, 0, 0, 0, 0, 1, 4, 3, 0, 800)).toThrow(/overflow/);
+        expect(() =>
+            kernel.makeHyperbolaArcOriented(0, 0, 0, 0, 0, 1, 0, 0, 0, 4, 3, -0.5, 0.5),
+        ).toThrow(/xDir is zero/);
+    });
+
     it("makeParabolaArc constructs a parabolic arc edge", () => {
         const edge = kernel.makeParabolaArc(0, 0, 0, 0, 0, 1, 2, -1, 1);
         expect(edge).toBeGreaterThan(0);
@@ -1426,6 +1465,12 @@ describe("curve operations", () => {
     it("makeParabolaArc rejects non-positive focal", () => {
         expect(() => kernel.makeParabolaArc(0, 0, 0, 0, 0, 1, 0, -1, 1)).toThrow();
         expect(() => kernel.makeParabolaArc(0, 0, 0, 0, 0, 1, -2, -1, 1)).toThrow();
+    });
+
+    it("makeParabolaArc rejects non-finite values and a zero normal", () => {
+        expect(() => kernel.makeParabolaArc(0, 0, 0, 0, 0, 1, Number.NaN, -1, 1)).toThrow(/finite/);
+        expect(() => kernel.makeParabolaArc(0, 0, 0, 0, 0, 1, 2, Number.NEGATIVE_INFINITY, 1)).toThrow(/finite/);
+        expect(() => kernel.makeParabolaArc(0, 0, 0, 0, 0, 0, 2, -1, 1)).toThrow(/normal is zero/);
     });
 
     it("curveSplit rejects an out-of-range parameter", () => {
