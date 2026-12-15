@@ -1,5 +1,12 @@
 # Changelog
 
+## [8.7.0](https://github.com/andymai/occt-wasm/compare/crate-v8.6.1...crate-v8.7.0) (2026-12-15)
+
+
+### Features
+
+* **facade:** add conic curve construction and BSpline edit APIs ([#628](https://github.com/andymai/occt-wasm/issues/628)) ([57b3fdf](https://github.com/andymai/occt-wasm/commit/57b3fdf4260ac8c798b282136f615bf451b9331d))
+
 ## [8.6.1](https://github.com/andymai/occt-wasm/compare/crate-v8.6.0...crate-v8.6.1) (2026-12-14)
 
 
