@@ -4626,7 +4626,8 @@ return result;",
         occt_class: "",
         ctor_args: "",
         setup_code: "\
-BRepAdaptor_Curve adaptor(TopoDS::Edge(get(edgeId)));
+const TopoDS_Edge& edge = TopoDS::Edge(get(edgeId));
+BRepAdaptor_Curve adaptor(edge);
 Handle(Geom_BSplineCurve) bspline;
 if (adaptor.GetType() == GeomAbs_BSplineCurve) {
     bspline = Handle(Geom_BSplineCurve)::DownCast(adaptor.BSpline()->Copy());
@@ -4655,11 +4656,13 @@ if (multiplicity > current) {
     throw std::runtime_error(
         \"curveKnotSetMultiplicity: lowering this multiplicity changes the curve shape\");
 }
-BRepBuilderAPI_MakeEdge maker(bspline);
+BRepBuilderAPI_MakeEdge maker(bspline, adaptor.FirstParameter(), adaptor.LastParameter());
 if (!maker.IsDone()) {
     throw std::runtime_error(\"curveKnotSetMultiplicity: edge construction failed\");
 }
-return store(maker.Shape());",
+TopoDS_Shape result = maker.Shape();
+result.Orientation(edge.Orientation());
+return store(result);",
         includes: &[
             "BRepAdaptor_Curve.hxx", "BRepBuilderAPI_MakeEdge.hxx",
             "GeomAbs_CurveType.hxx", "Geom_BSplineCurve.hxx",
@@ -4679,7 +4682,8 @@ return store(maker.Shape());",
         occt_class: "",
         ctor_args: "",
         setup_code: "\
-BRepAdaptor_Curve adaptor(TopoDS::Edge(get(edgeId)));
+const TopoDS_Edge& edge = TopoDS::Edge(get(edgeId));
+BRepAdaptor_Curve adaptor(edge);
 Handle(Geom_BSplineCurve) bspline;
 if (adaptor.GetType() == GeomAbs_BSplineCurve) {
     bspline = Handle(Geom_BSplineCurve)::DownCast(adaptor.BSpline()->Copy());
@@ -4698,8 +4702,8 @@ if (targetDegree < 1) {
 if (targetDegree >= currentDegree) {
     throw std::runtime_error(\"curveDegreeReduce: targetDegree must be < current degree\");
 }
-GeomAdaptor_Curve adapt(bspline);
-Handle(GeomAdaptor_Curve) hCurve = new GeomAdaptor_Curve(adapt);
+Handle(GeomAdaptor_Curve) hCurve =
+    new GeomAdaptor_Curve(bspline, adaptor.FirstParameter(), adaptor.LastParameter());
 Approx_Curve3d approx(hCurve, tolerance, GeomAbs_C0, 20, targetDegree);
 if (!approx.IsDone()) {
     if (approx.HasResult()) {
@@ -4715,7 +4719,9 @@ BRepBuilderAPI_MakeEdge maker(result);
 if (!maker.IsDone()) {
     throw std::runtime_error(\"curveDegreeReduce: edge construction failed\");
 }
-return store(maker.Shape());",
+TopoDS_Shape reduced = maker.Shape();
+reduced.Orientation(edge.Orientation());
+return store(reduced);",
         includes: &[
             "Approx_Curve3d.hxx", "BRepAdaptor_Curve.hxx", "BRepBuilderAPI_MakeEdge.hxx",
             "GeomAbs_CurveType.hxx", "Geom_BSplineCurve.hxx",

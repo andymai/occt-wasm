@@ -4992,7 +4992,8 @@ std::vector<uint32_t> OcctKernel::curveSplit(uint32_t edgeId, double param) {
 
 uint32_t OcctKernel::curveKnotSetMultiplicity(uint32_t edgeId, int knotIndex, int multiplicity) {
     try {
-        BRepAdaptor_Curve adaptor(TopoDS::Edge(get(edgeId)));
+        const TopoDS_Edge& edge = TopoDS::Edge(get(edgeId));
+        BRepAdaptor_Curve adaptor(edge);
         Handle(Geom_BSplineCurve) bspline;
         if (adaptor.GetType() == GeomAbs_BSplineCurve) {
             bspline = Handle(Geom_BSplineCurve)::DownCast(adaptor.BSpline()->Copy());
@@ -5021,11 +5022,13 @@ uint32_t OcctKernel::curveKnotSetMultiplicity(uint32_t edgeId, int knotIndex, in
             throw std::runtime_error(
                 "curveKnotSetMultiplicity: lowering this multiplicity changes the curve shape");
         }
-        BRepBuilderAPI_MakeEdge maker(bspline);
+        BRepBuilderAPI_MakeEdge maker(bspline, adaptor.FirstParameter(), adaptor.LastParameter());
         if (!maker.IsDone()) {
             throw std::runtime_error("curveKnotSetMultiplicity: edge construction failed");
         }
-        return store(maker.Shape());
+        TopoDS_Shape result = maker.Shape();
+        result.Orientation(edge.Orientation());
+        return store(result);
     } catch (const Standard_Failure& e) {
         throw std::runtime_error(failureMessage("curveKnotSetMultiplicity", e));
     }
@@ -5033,7 +5036,8 @@ uint32_t OcctKernel::curveKnotSetMultiplicity(uint32_t edgeId, int knotIndex, in
 
 uint32_t OcctKernel::curveDegreeReduce(uint32_t edgeId, int targetDegree, double tolerance) {
     try {
-        BRepAdaptor_Curve adaptor(TopoDS::Edge(get(edgeId)));
+        const TopoDS_Edge& edge = TopoDS::Edge(get(edgeId));
+        BRepAdaptor_Curve adaptor(edge);
         Handle(Geom_BSplineCurve) bspline;
         if (adaptor.GetType() == GeomAbs_BSplineCurve) {
             bspline = Handle(Geom_BSplineCurve)::DownCast(adaptor.BSpline()->Copy());
@@ -5052,8 +5056,8 @@ uint32_t OcctKernel::curveDegreeReduce(uint32_t edgeId, int targetDegree, double
         if (targetDegree >= currentDegree) {
             throw std::runtime_error("curveDegreeReduce: targetDegree must be < current degree");
         }
-        GeomAdaptor_Curve adapt(bspline);
-        Handle(GeomAdaptor_Curve) hCurve = new GeomAdaptor_Curve(adapt);
+        Handle(GeomAdaptor_Curve) hCurve =
+            new GeomAdaptor_Curve(bspline, adaptor.FirstParameter(), adaptor.LastParameter());
         Approx_Curve3d approx(hCurve, tolerance, GeomAbs_C0, 20, targetDegree);
         if (!approx.IsDone()) {
             if (approx.HasResult()) {
@@ -5069,7 +5073,9 @@ uint32_t OcctKernel::curveDegreeReduce(uint32_t edgeId, int targetDegree, double
         if (!maker.IsDone()) {
             throw std::runtime_error("curveDegreeReduce: edge construction failed");
         }
-        return store(maker.Shape());
+        TopoDS_Shape reduced = maker.Shape();
+        reduced.Orientation(edge.Orientation());
+        return store(reduced);
     } catch (const Standard_Failure& e) {
         throw std::runtime_error(failureMessage("curveDegreeReduce", e));
     }

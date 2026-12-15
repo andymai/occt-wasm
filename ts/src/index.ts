@@ -2569,7 +2569,8 @@ export class OcctKernel {
     /**
      * Set the multiplicity of one interior knot. A higher multiplicity keeps the
      * curve shape. A lower one (0 removes the knot) is applied only when the
-     * curve shape stays the same; otherwise the call throws.
+     * curve shape stays the same; otherwise the call throws. The result keeps
+     * the input edge's parameter range and orientation.
      * @param edge - the bspline or bezier edge to modify.
      * @param knotIndex - 1-based knot index. On a non-periodic curve it must name an interior knot.
      * @param multiplicity - target multiplicity, 0 to the curve degree.
@@ -2584,7 +2585,8 @@ export class OcctKernel {
      * Reduce the degree of a bspline to `targetDegree` using approximation.
      * The result is an approximation: its deviation from the original curve
      * stays within `tolerance`, or the call throws. Segments meet with C0
-     * continuity only.
+     * continuity only. Only the input edge's parameter range is approximated,
+     * and the result keeps the edge's orientation.
      * @param edge - the bspline or bezier edge to reduce.
      * @param targetDegree - target degree (must be >= 1 and < current degree).
      * @param tolerance - maximum allowed deviation from the original curve (positive, finite).
