@@ -2,6 +2,7 @@
 
 #include "occt_kernel.h"
 
+#include <Approx_Curve3d.hxx>
 #include <BOPAlgo_CellsBuilder.hxx>
 #include <BOPAlgo_GlueEnum.hxx>
 #include <BRepAdaptor_CompCurve.hxx>
@@ -96,6 +97,8 @@
 #include <Geom_Curve.hxx>
 #include <Geom_CylindricalSurface.hxx>
 #include <Geom_Ellipse.hxx>
+#include <Geom_Hyperbola.hxx>
+#include <Geom_Parabola.hxx>
 #include <Geom_Plane.hxx>
 #include <Geom_RectangularTrimmedSurface.hxx>
 #include <Geom_Surface.hxx>
@@ -3134,6 +3137,144 @@ uint32_t OcctKernel::makeEllipseArcOriented(double cx, double cy, double cz, dou
     }
 }
 
+uint32_t OcctKernel::makeHyperbolaArc(double cx, double cy, double cz, double nx, double ny, double nz, double majorRadius, double minorRadius, double startParam, double endParam) {
+    try {
+        for (double value : {cx, cy, cz, nx, ny, nz, majorRadius, minorRadius, startParam, endParam}) {
+            if (!std::isfinite(value)) throw std::runtime_error("makeHyperbolaArc: every value must be finite");
+        }
+        if (gp_Vec(nx, ny, nz).Magnitude() <= gp::Resolution()) {
+            throw std::runtime_error("makeHyperbolaArc: the normal is zero");
+        }
+        if (majorRadius <= 0.0 || minorRadius <= 0.0) {
+            throw std::runtime_error("makeHyperbolaArc: radii must be positive");
+        }
+        if (startParam >= endParam) {
+            throw std::runtime_error("makeHyperbolaArc: startParam must be < endParam");
+        }
+        gp_Ax2 axis(gp_Pnt(cx, cy, cz), gp_Dir(nx, ny, nz));
+        gp_Hypr hyperbola(axis, majorRadius, minorRadius);
+        Handle(Geom_TrimmedCurve) arc =
+            new Geom_TrimmedCurve(new Geom_Hyperbola(hyperbola), startParam, endParam);
+        for (const gp_Pnt& end : {arc->StartPoint(), arc->EndPoint()}) {
+            if (!std::isfinite(end.X()) || !std::isfinite(end.Y()) || !std::isfinite(end.Z())) {
+                throw std::runtime_error("makeHyperbolaArc: the arc ends overflow; use smaller parameters");
+            }
+        }
+        BRepBuilderAPI_MakeEdge maker(arc);
+        if (!maker.IsDone()) {
+            throw std::runtime_error("makeHyperbolaArc: construction failed");
+        }
+        return store(maker.Shape());
+    } catch (const Standard_Failure& e) {
+        throw std::runtime_error(failureMessage("makeHyperbolaArc", e));
+    }
+}
+
+uint32_t OcctKernel::makeHyperbolaArcOriented(double cx, double cy, double cz, double nx, double ny, double nz, double xx, double xy, double xz, double majorRadius, double minorRadius, double startParam, double endParam) {
+    try {
+        for (double value : {cx, cy, cz, nx, ny, nz, xx, xy, xz, majorRadius, minorRadius, startParam, endParam}) {
+            if (!std::isfinite(value)) throw std::runtime_error("makeHyperbolaArcOriented: every value must be finite");
+        }
+        if (gp_Vec(nx, ny, nz).Magnitude() <= gp::Resolution()) {
+            throw std::runtime_error("makeHyperbolaArcOriented: the normal is zero");
+        }
+        if (gp_Vec(xx, xy, xz).Magnitude() <= gp::Resolution()) {
+            throw std::runtime_error("makeHyperbolaArcOriented: xDir is zero");
+        }
+        if (majorRadius <= 0.0 || minorRadius <= 0.0) {
+            throw std::runtime_error("makeHyperbolaArcOriented: radii must be positive");
+        }
+        if (startParam >= endParam) {
+            throw std::runtime_error("makeHyperbolaArcOriented: startParam must be < endParam");
+        }
+        gp_Dir normal(nx, ny, nz);
+        gp_Dir xDir(xx, xy, xz);
+        if (normal.IsParallel(xDir, Precision::Angular())) {
+            throw std::runtime_error("makeHyperbolaArcOriented: xDir is parallel to the normal");
+        }
+        gp_Ax2 axis(gp_Pnt(cx, cy, cz), normal, xDir);
+        gp_Hypr hyperbola(axis, majorRadius, minorRadius);
+        Handle(Geom_TrimmedCurve) arc =
+            new Geom_TrimmedCurve(new Geom_Hyperbola(hyperbola), startParam, endParam);
+        for (const gp_Pnt& end : {arc->StartPoint(), arc->EndPoint()}) {
+            if (!std::isfinite(end.X()) || !std::isfinite(end.Y()) || !std::isfinite(end.Z())) {
+                throw std::runtime_error("makeHyperbolaArcOriented: the arc ends overflow; use smaller parameters");
+            }
+        }
+        BRepBuilderAPI_MakeEdge maker(arc);
+        if (!maker.IsDone()) {
+            throw std::runtime_error("makeHyperbolaArcOriented: construction failed");
+        }
+        return store(maker.Shape());
+    } catch (const Standard_Failure& e) {
+        throw std::runtime_error(failureMessage("makeHyperbolaArcOriented", e));
+    }
+}
+
+uint32_t OcctKernel::makeParabolaArc(double vx, double vy, double vz, double nx, double ny, double nz, double focal, double startParam, double endParam) {
+    try {
+        for (double value : {vx, vy, vz, nx, ny, nz, focal, startParam, endParam}) {
+            if (!std::isfinite(value)) throw std::runtime_error("makeParabolaArc: every value must be finite");
+        }
+        if (gp_Vec(nx, ny, nz).Magnitude() <= gp::Resolution()) {
+            throw std::runtime_error("makeParabolaArc: the normal is zero");
+        }
+        if (focal <= 0.0) {
+            throw std::runtime_error("makeParabolaArc: focal must be positive");
+        }
+        if (startParam >= endParam) {
+            throw std::runtime_error("makeParabolaArc: startParam must be < endParam");
+        }
+        gp_Ax2 axis(gp_Pnt(vx, vy, vz), gp_Dir(nx, ny, nz));
+        gp_Parab parabola(axis, focal);
+        Handle(Geom_TrimmedCurve) arc =
+            new Geom_TrimmedCurve(new Geom_Parabola(parabola), startParam, endParam);
+        BRepBuilderAPI_MakeEdge maker(arc);
+        if (!maker.IsDone()) {
+            throw std::runtime_error("makeParabolaArc: construction failed");
+        }
+        return store(maker.Shape());
+    } catch (const Standard_Failure& e) {
+        throw std::runtime_error(failureMessage("makeParabolaArc", e));
+    }
+}
+
+uint32_t OcctKernel::makeParabolaArcOriented(double vx, double vy, double vz, double nx, double ny, double nz, double xx, double xy, double xz, double focal, double startParam, double endParam) {
+    try {
+        for (double value : {vx, vy, vz, nx, ny, nz, xx, xy, xz, focal, startParam, endParam}) {
+            if (!std::isfinite(value)) throw std::runtime_error("makeParabolaArcOriented: every value must be finite");
+        }
+        if (gp_Vec(nx, ny, nz).Magnitude() <= gp::Resolution()) {
+            throw std::runtime_error("makeParabolaArcOriented: the normal is zero");
+        }
+        if (gp_Vec(xx, xy, xz).Magnitude() <= gp::Resolution()) {
+            throw std::runtime_error("makeParabolaArcOriented: xDir is zero");
+        }
+        if (focal <= 0.0) {
+            throw std::runtime_error("makeParabolaArcOriented: focal must be positive");
+        }
+        if (startParam >= endParam) {
+            throw std::runtime_error("makeParabolaArcOriented: startParam must be < endParam");
+        }
+        gp_Dir normal(nx, ny, nz);
+        gp_Dir xDir(xx, xy, xz);
+        if (normal.IsParallel(xDir, Precision::Angular())) {
+            throw std::runtime_error("makeParabolaArcOriented: xDir is parallel to the normal");
+        }
+        gp_Ax2 axis(gp_Pnt(vx, vy, vz), normal, xDir);
+        gp_Parab parabola(axis, focal);
+        Handle(Geom_TrimmedCurve) arc =
+            new Geom_TrimmedCurve(new Geom_Parabola(parabola), startParam, endParam);
+        BRepBuilderAPI_MakeEdge maker(arc);
+        if (!maker.IsDone()) {
+            throw std::runtime_error("makeParabolaArcOriented: construction failed");
+        }
+        return store(maker.Shape());
+    } catch (const Standard_Failure& e) {
+        throw std::runtime_error(failureMessage("makeParabolaArcOriented", e));
+    }
+}
+
 uint32_t OcctKernel::makeHelixWire(double px, double py, double pz, double dx, double dy, double dz, double pitch, double height, double radius) {
     try {
         gp_Ax3 ax3(gp_Pnt(px, py, pz), gp_Dir(dx, dy, dz));
@@ -4846,6 +4987,97 @@ std::vector<uint32_t> OcctKernel::curveSplit(uint32_t edgeId, double param) {
         return result;
     } catch (const Standard_Failure& e) {
         throw std::runtime_error(failureMessage("curveSplit", e));
+    }
+}
+
+uint32_t OcctKernel::curveKnotSetMultiplicity(uint32_t edgeId, int knotIndex, int multiplicity) {
+    try {
+        const TopoDS_Edge& edge = TopoDS::Edge(get(edgeId));
+        BRepAdaptor_Curve adaptor(edge);
+        Handle(Geom_BSplineCurve) bspline;
+        if (adaptor.GetType() == GeomAbs_BSplineCurve) {
+            bspline = Handle(Geom_BSplineCurve)::DownCast(adaptor.BSpline()->Copy());
+        } else if (adaptor.GetType() == GeomAbs_BezierCurve) {
+            bspline = GeomConvert::CurveToBSplineCurve(adaptor.Bezier());
+        } else {
+            throw std::runtime_error("curveKnotSetMultiplicity: edge is not a BSpline or Bezier curve");
+        }
+        int nbKnots = bspline->NbKnots();
+        if (knotIndex < 1 || knotIndex > nbKnots) {
+            throw std::runtime_error("curveKnotSetMultiplicity: knotIndex out of range");
+        }
+        bool endKnot = knotIndex <= bspline->FirstUKnotIndex() || knotIndex >= bspline->LastUKnotIndex();
+        if (!bspline->IsPeriodic() && endKnot) {
+            throw std::runtime_error("curveKnotSetMultiplicity: an end knot's multiplicity is fixed");
+        }
+        int degree = bspline->Degree();
+        if (multiplicity < 0 || multiplicity > degree) {
+            throw std::runtime_error("curveKnotSetMultiplicity: multiplicity must be in [0, degree]");
+        }
+        int current = bspline->Multiplicity(knotIndex);
+        if (multiplicity > current) {
+            bspline->IncreaseMultiplicity(knotIndex, multiplicity);
+        } else if (multiplicity < current &&
+                   !bspline->RemoveKnot(knotIndex, multiplicity, Precision::Confusion())) {
+            throw std::runtime_error(
+                "curveKnotSetMultiplicity: lowering this multiplicity changes the curve shape");
+        }
+        BRepBuilderAPI_MakeEdge maker(bspline, adaptor.FirstParameter(), adaptor.LastParameter());
+        if (!maker.IsDone()) {
+            throw std::runtime_error("curveKnotSetMultiplicity: edge construction failed");
+        }
+        TopoDS_Shape result = maker.Shape();
+        result.Orientation(edge.Orientation());
+        return store(result);
+    } catch (const Standard_Failure& e) {
+        throw std::runtime_error(failureMessage("curveKnotSetMultiplicity", e));
+    }
+}
+
+uint32_t OcctKernel::curveDegreeReduce(uint32_t edgeId, int targetDegree, double tolerance) {
+    try {
+        const TopoDS_Edge& edge = TopoDS::Edge(get(edgeId));
+        BRepAdaptor_Curve adaptor(edge);
+        Handle(Geom_BSplineCurve) bspline;
+        if (adaptor.GetType() == GeomAbs_BSplineCurve) {
+            bspline = Handle(Geom_BSplineCurve)::DownCast(adaptor.BSpline()->Copy());
+        } else if (adaptor.GetType() == GeomAbs_BezierCurve) {
+            bspline = GeomConvert::CurveToBSplineCurve(adaptor.Bezier());
+        } else {
+            throw std::runtime_error("curveDegreeReduce: edge is not a BSpline or Bezier curve");
+        }
+        if (!std::isfinite(tolerance) || tolerance <= 0.0) {
+            throw std::runtime_error("curveDegreeReduce: tolerance must be positive and finite");
+        }
+        int currentDegree = bspline->Degree();
+        if (targetDegree < 1) {
+            throw std::runtime_error("curveDegreeReduce: targetDegree must be >= 1");
+        }
+        if (targetDegree >= currentDegree) {
+            throw std::runtime_error("curveDegreeReduce: targetDegree must be < current degree");
+        }
+        Handle(GeomAdaptor_Curve) hCurve =
+            new GeomAdaptor_Curve(bspline, adaptor.FirstParameter(), adaptor.LastParameter());
+        Approx_Curve3d approx(hCurve, tolerance, GeomAbs_C0, 20, targetDegree);
+        if (!approx.IsDone()) {
+            if (approx.HasResult()) {
+                throw std::runtime_error("curveDegreeReduce: approximation result is outside tolerance");
+            }
+            throw std::runtime_error("curveDegreeReduce: approximation failed");
+        }
+        Handle(Geom_BSplineCurve) result = Handle(Geom_BSplineCurve)::DownCast(approx.Curve());
+        if (result.IsNull()) {
+            throw std::runtime_error("curveDegreeReduce: approximation did not produce a BSpline curve");
+        }
+        BRepBuilderAPI_MakeEdge maker(result);
+        if (!maker.IsDone()) {
+            throw std::runtime_error("curveDegreeReduce: edge construction failed");
+        }
+        TopoDS_Shape reduced = maker.Shape();
+        reduced.Orientation(edge.Orientation());
+        return store(reduced);
+    } catch (const Standard_Failure& e) {
+        throw std::runtime_error(failureMessage("curveDegreeReduce", e));
     }
 }
 

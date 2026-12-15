@@ -1122,6 +1122,64 @@ export class OcctKernel {
         );
     }
 
+    /**
+     * Create a hyperbolic arc edge. The hyperbola is centered at `center` with
+     * the given `majorRadius` and `minorRadius` in the plane defined by `normal`.
+     * `startParam` and `endParam` are hyperbolic parameters (not angles).
+     * @throws OcctError if a value is not finite, a direction is zero, radii are non-positive,
+     *   `startParam >= endParam`, or the arc ends overflow
+     */
+    makeHyperbolaArc(center: Vec3, normal: Vec3, majorRadius: number, minorRadius: number, startParam: number, endParam: number, xDir?: Vec3): ShapeHandle {
+        if (xDir) {
+            return wrap("makeHyperbolaArc", () =>
+                handle(this.#raw.makeHyperbolaArcOriented(
+                    center.x, center.y, center.z,
+                    normal.x, normal.y, normal.z,
+                    xDir.x, xDir.y, xDir.z,
+                    majorRadius, minorRadius,
+                    startParam, endParam,
+                )),
+            );
+        }
+        return wrap("makeHyperbolaArc", () =>
+            handle(this.#raw.makeHyperbolaArc(
+                center.x, center.y, center.z,
+                normal.x, normal.y, normal.z,
+                majorRadius, minorRadius,
+                startParam, endParam,
+            )),
+        );
+    }
+
+    /**
+     * Create a parabolic arc edge. The parabola has its vertex at `vertex` with
+     * the given `focal` distance in the plane defined by `normal`.
+     * `startParam` and `endParam` are parabolic parameters (not angles).
+     * @throws OcctError if a value is not finite, a direction is zero, focal is non-positive,
+     *   or `startParam >= endParam`
+     */
+    makeParabolaArc(vertex: Vec3, normal: Vec3, focal: number, startParam: number, endParam: number, xDir?: Vec3): ShapeHandle {
+        if (xDir) {
+            return wrap("makeParabolaArc", () =>
+                handle(this.#raw.makeParabolaArcOriented(
+                    vertex.x, vertex.y, vertex.z,
+                    normal.x, normal.y, normal.z,
+                    xDir.x, xDir.y, xDir.z,
+                    focal,
+                    startParam, endParam,
+                )),
+            );
+        }
+        return wrap("makeParabolaArc", () =>
+            handle(this.#raw.makeParabolaArc(
+                vertex.x, vertex.y, vertex.z,
+                normal.x, normal.y, normal.z,
+                focal,
+                startParam, endParam,
+            )),
+        );
+    }
+
     makeBezierEdge(controlPoints: Vec3[]): ShapeHandle {
         return wrap("makeBezierEdge", () => {
             const flat = this.#flattenPoints(controlPoints);
@@ -2506,6 +2564,37 @@ export class OcctKernel {
             }
             return [parts[0]!, parts[1]!];
         });
+    }
+
+    /**
+     * Set the multiplicity of one interior knot. A higher multiplicity keeps the
+     * curve shape. A lower one (0 removes the knot) is applied only when the
+     * curve shape stays the same; otherwise the call throws. The result keeps
+     * the input edge's parameter range and orientation.
+     * @param edge - the bspline or bezier edge to modify.
+     * @param knotIndex - 1-based knot index. On a non-periodic curve it must name an interior knot.
+     * @param multiplicity - target multiplicity, 0 to the curve degree.
+     * @throws OcctError if the edge is not a BSpline or Bezier, knotIndex is out of range or names an end knot,
+     *   multiplicity is out of range, or lowering it would change the curve shape.
+     */
+    curveKnotSetMultiplicity(edge: ShapeHandle, knotIndex: number, multiplicity: number): ShapeHandle {
+        return wrap("curveKnotSetMultiplicity", () => handle(this.#raw.curveKnotSetMultiplicity(edge, knotIndex, multiplicity)));
+    }
+
+    /**
+     * Reduce the degree of a bspline to `targetDegree` using approximation.
+     * The result is an approximation: its deviation from the original curve
+     * stays within `tolerance`, or the call throws. Segments meet with C0
+     * continuity only. Only the input edge's parameter range is approximated,
+     * and the result keeps the edge's orientation.
+     * @param edge - the bspline or bezier edge to reduce.
+     * @param targetDegree - target degree (must be >= 1 and < current degree).
+     * @param tolerance - maximum allowed deviation from the original curve (positive, finite).
+     * @throws OcctError if the edge is not a BSpline or Bezier, targetDegree or tolerance is invalid,
+     *   or the approximation fails.
+     */
+    curveDegreeReduce(edge: ShapeHandle, targetDegree: number, tolerance: number): ShapeHandle {
+        return wrap("curveDegreeReduce", () => handle(this.#raw.curveDegreeReduce(edge, targetDegree, tolerance)));
     }
 
     liftCurve2dToPlane(

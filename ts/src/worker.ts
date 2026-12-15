@@ -153,6 +153,8 @@ export interface OcctWorkerProxy {
     curveDegreeElevate(edge: ShapeHandle, elevateBy: number): Promise<ShapeHandle>;
     curveKnotInsert(edge: ShapeHandle, knot: number, times: number): Promise<ShapeHandle>;
     curveKnotRemove(edge: ShapeHandle, knot: number, tolerance: number): Promise<ShapeHandle>;
+    curveKnotSetMultiplicity(edge: ShapeHandle, knotIndex: number, multiplicity: number): Promise<ShapeHandle>;
+    curveDegreeReduce(edge: ShapeHandle, targetDegree: number, tolerance: number): Promise<ShapeHandle>;
     curveSplit(edge: ShapeHandle, param: number): Promise<[ShapeHandle, ShapeHandle]>;
 
     // Projection
