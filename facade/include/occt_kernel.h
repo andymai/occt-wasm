@@ -699,6 +699,10 @@ class OcctKernel {
     uint32_t threadGroove(double px, double py, double pz, double dx, double dy, double dz,
                           double pitch, double length, double coverRadius, double rootRadius,
                           double coverHalfWidth, double rootHalfWidth, double phase);
+    uint32_t threadGrooveWithTolerance(double px, double py, double pz, double dx, double dy,
+                                       double dz, double pitch, double length, double coverRadius,
+                                       double rootRadius, double coverHalfWidth,
+                                       double rootHalfWidth, double phase, double tolerance);
     uint32_t makeWire(std::vector<uint32_t> edgeIds);
     uint32_t makeFace(uint32_t wireId);
     uint32_t makeNonPlanarFace(uint32_t wireId);
