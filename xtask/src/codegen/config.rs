@@ -2463,6 +2463,39 @@ return store(occtwasm::buildThreadGroove(frame, spec));",
         return_type: ReturnType::ShapeId,
     },
     MethodSpec {
+        name: "threadGrooveWithTolerance",
+        kind: MethodKind::CustomBody,
+        params: &[
+            FacadeParam::Double("px"), FacadeParam::Double("py"), FacadeParam::Double("pz"),
+            FacadeParam::Double("dx"), FacadeParam::Double("dy"), FacadeParam::Double("dz"),
+            FacadeParam::Double("pitch"), FacadeParam::Double("length"),
+            FacadeParam::Double("coverRadius"), FacadeParam::Double("rootRadius"),
+            FacadeParam::Double("coverHalfWidth"), FacadeParam::Double("rootHalfWidth"),
+            FacadeParam::Double("phase"), FacadeParam::Double("tolerance"),
+        ],
+        occt_class: "",
+        ctor_args: "",
+        // threadGroove within a tolerance: its helices take as few spans as keep
+        // them within a tenth of it, and its edges and vertices carry it. A
+        // non-positive tolerance builds what threadGroove builds. threadGroove
+        // stays as it is: its Embind arity is load-bearing for callers that bind
+        // the raw kernel rather than the TS wrapper.
+        setup_code: "\
+for (double value : {px, py, pz, dx, dy, dz}) {
+    if (!std::isfinite(value)) throw std::runtime_error(\"threadGroove: every value must be finite\");
+}
+// gp_Dir's own zero-length check is compiled out of OCCT release builds.
+if (gp_Vec(dx, dy, dz).Magnitude() <= gp::Resolution()) {
+    throw std::runtime_error(\"threadGroove: the axis is zero\");
+}
+gp_Ax3 frame(gp_Pnt(px, py, pz), gp_Dir(dx, dy, dz));
+occtwasm::ThreadGrooveSpec spec{pitch, length, coverRadius, rootRadius, coverHalfWidth, rootHalfWidth, phase, tolerance};
+return store(occtwasm::buildThreadGroove(frame, spec));",
+        includes: &["gp.hxx", "gp_Ax3.hxx", "gp_Pnt.hxx", "gp_Dir.hxx", "gp_Vec.hxx", "thread_groove.h", "cmath"],
+        category: "construction",
+        return_type: ReturnType::ShapeId,
+    },
+    MethodSpec {
         name: "makeNonPlanarFace",
         kind: MethodKind::CustomBody,
         params: &[FacadeParam::ShapeId("wireId")],

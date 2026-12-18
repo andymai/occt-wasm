@@ -1264,14 +1264,18 @@ export class OcctKernel {
      *
      * Faces come in order: cover, lower flank, root, upper flank, in patches
      * of under a turn, then the end at `origin` and the end at `length`.
+     *
+     * `groove.tolerance` trades accuracy for a lighter solid: see
+     * {@link ThreadGroove.tolerance}.
      */
     threadGroove(origin: Vec3, axis: Vec3, groove: ThreadGroove): ShapeHandle {
         return wrap("threadGroove", () =>
-            handle(this.#raw.threadGroove(
+            handle(this.#raw.threadGrooveWithTolerance(
                 origin.x, origin.y, origin.z,
                 axis.x, axis.y, axis.z,
                 groove.pitch, groove.length, groove.coverRadius, groove.rootRadius,
                 groove.coverHalfWidth, groove.rootHalfWidth, groove.phase ?? 0,
+                groove.tolerance ?? 0,
             )),
         );
     }

@@ -18,6 +18,10 @@ struct ThreadGrooveSpec {
     double rootHalfWidth;
     /// Where along the axis the profile's centre sits at angle 0.
     double phase;
+    /// How far the groove's curves may lie from the true helical groove, the
+    /// tolerance its edges and vertices carry. Zero or less keeps the default,
+    /// 1e-6, with its helices drawn as finely as before.
+    double tolerance = 0;
 };
 
 /// The solid a right-handed thread removes from a cylinder of `coverRadius`

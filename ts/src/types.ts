@@ -395,6 +395,20 @@ export interface ThreadGroove {
     rootHalfWidth: number;
     /** Where along the axis the groove's centre sits at angle 0. Defaults to 0. */
     phase?: number;
+    /**
+     * How far the groove may lie from the true helical groove, which its edges
+     * and vertices carry as their tolerance. Defaults to `1e-6`. A coarser one
+     * draws the helices with fewer spans, so the groove, any cut or fuse with
+     * it, and its STEP export all come out lighter: an M5 × 0.8 groove 100
+     * long cuts from its rod twice as fast at `1e-4` as at the default, and
+     * its rod exports at half the size, with the groove's volume within 1e-5
+     * of exact.
+     *
+     * At least `1e-7`, and under a hundredth of the root's width and of the
+     * groove's depth: coarser than that, the cut checks valid but no longer
+     * removes what it should.
+     */
+    tolerance?: number;
 }
 
 /** Profile-orientation mode for {@link OcctKernel.sweepOriented}. */
