@@ -24,6 +24,7 @@
 #include <Geom_Plane.hxx>
 #include <NCollection_Array1.hxx>
 #include <NCollection_Array2.hxx>
+#include <Precision.hxx>
 #include <TopLoc_Location.hxx>
 #include <TopoDS.hxx>
 #include <TopoDS_Edge.hxx>
@@ -52,11 +53,13 @@ namespace occtwasm {
 namespace {
 
 constexpr double kTwoPi = 2.0 * M_PI;
+// The tolerance a groove carries unless it is given one.
 constexpr double kTolerance = 1.0e-6;
 // Quintic Hermite pieces a 24th of a turn long follow a helix within 1e-8 of
 // its radius. Their error grows with the radius and falls with the sixth power
 // of their length, so wider grooves get more spans to stay within a tenth of
-// kTolerance. Pcurves get as many spans, as BRepGProp integrates along them
+// kTolerance, and a groove given a tolerance takes as many as keep it within a
+// tenth of that. Pcurves get as many spans, as BRepGProp integrates along them
 // span by span.
 constexpr int kMinSpansPerTurn = 24;
 // More turns than any real thread has; it bounds the work a bad length asks for.
@@ -64,6 +67,22 @@ constexpr double kMaxTurns = 10000;
 // Faces stay under a turn: a face on a cylinder must not overlap itself in u,
 // and BRepGProp loses accuracy over a long face.
 constexpr double kLongestPatch = 1.75 * M_PI;
+
+// A coarser tolerance stays under a hundredth of the groove's narrowest
+// feature, its root's width or its depth: an M5 groove cut at 1e-2 still checks
+// valid, yet its volumes no longer add up.
+constexpr double kCoarsestShare = 0.01;
+// Spans no coarser than this, whatever the tolerance allows.
+constexpr int kFewestSpansPerTurn = 4;
+
+// How many spans per turn a helix of the radius takes at the tolerance: the
+// fewest that keep it within a tenth of the tolerance, as a quintic Hermite
+// piece of angle h strays at most radius * (h / 2)^6 / 6! from the helix. A
+// double, as a fine tolerance on a wide thread asks for more than an int holds.
+double spansPerTurnWithin(double radius, double tolerance) {
+    const double piece = std::pow(4608 * tolerance / radius, 1.0 / 6);
+    return std::max<double>(kFewestSpansPerTurn, std::ceil(kTwoPi / piece));
+}
 
 int spansPerTurn(double radius) {
     return std::max(kMinSpansPerTurn, static_cast<int>(std::ceil(
@@ -130,7 +149,11 @@ class GrooveBuilder {
   public:
     explicit GrooveBuilder(const ThreadGrooveSpec& spec)
         : length_(spec.length), rise_(spec.pitch / kTwoPi),
-          perTurn_(spansPerTurn(std::max(spec.coverRadius, spec.rootRadius))) {
+          tolerance_(spec.tolerance > 0 ? spec.tolerance : kTolerance),
+          perTurn_(spec.tolerance > 0
+                       ? static_cast<int>(spansPerTurnWithin(
+                             std::max(spec.coverRadius, spec.rootRadius), spec.tolerance))
+                       : spansPerTurn(std::max(spec.coverRadius, spec.rootRadius))) {
         radius_[0] = radius_[3] = spec.coverRadius;
         radius_[1] = radius_[2] = spec.rootRadius;
         height_[0] = spec.phase - spec.coverHalfWidth;
@@ -167,7 +190,7 @@ class GrooveBuilder {
     }
 
   private:
-    double length_, rise_;
+    double length_, rise_, tolerance_;
     int perTurn_;
     double sampleStep_ = 0;
     double radius_[4], height_[4], start_[4], end_[4];
@@ -237,7 +260,7 @@ class GrooveBuilder {
                 return known.second;
         }
         TopoDS_Vertex v;
-        BRep_Builder().MakeVertex(v, p, kTolerance);
+        BRep_Builder().MakeVertex(v, p, tolerance_);
         vertices_.emplace_back(p, v);
         return v;
     }
@@ -246,7 +269,7 @@ class GrooveBuilder {
                          double first, double last) {
         BRep_Builder builder;
         TopoDS_Edge edge;
-        builder.MakeEdge(edge, curve, TopLoc_Location(), kTolerance);
+        builder.MakeEdge(edge, curve, TopLoc_Location(), tolerance_);
         builder.Add(edge, vertexAt(a).Oriented(TopAbs_FORWARD));
         builder.Add(edge, vertexAt(b).Oriented(TopAbs_REVERSED));
         builder.Range(edge, first, last);
@@ -365,10 +388,10 @@ class GrooveBuilder {
         out.insert(out.end(), part.begin(), part.end());
     }
 
-    static void addPcurve(const Edge& e, const Handle(Geom_Surface) & surface,
-                          const Handle(Geom2d_Curve) & curve) {
+    void addPcurve(const Edge& e, const Handle(Geom_Surface) & surface,
+                   const Handle(Geom2d_Curve) & curve) {
         BRep_Builder builder;
-        builder.UpdateEdge(e.shape, curve, surface, TopLoc_Location(), kTolerance);
+        builder.UpdateEdge(e.shape, curve, surface, TopLoc_Location(), tolerance_);
         builder.Range(e.shape, surface, TopLoc_Location(), e.first, e.last);
     }
 
@@ -535,7 +558,7 @@ class GrooveBuilder {
 
 TopoDS_Shape buildThreadGroove(const gp_Ax3& frame, const ThreadGrooveSpec& spec) {
     for (double value : {spec.pitch, spec.length, spec.coverRadius, spec.rootRadius,
-                         spec.coverHalfWidth, spec.rootHalfWidth, spec.phase}) {
+                         spec.coverHalfWidth, spec.rootHalfWidth, spec.phase, spec.tolerance}) {
         if (!std::isfinite(value))
             throw std::runtime_error("threadGroove: every value must be finite");
     }
@@ -555,15 +578,29 @@ TopoDS_Shape buildThreadGroove(const gp_Ax3& frame, const ThreadGrooveSpec& spec
     // is shallow for its radius would ask for an unbounded number of points.
     const double depth = std::abs(spec.coverRadius - spec.rootRadius);
     const double widest = std::max(spec.coverRadius, spec.rootRadius);
-    if (depth < std::max(10 * kTolerance, 1.0e-6 * widest)) {
+    const bool given = spec.tolerance > 0;
+    if (given && spec.tolerance < Precision::Confusion()) {
+        throw std::runtime_error("threadGroove: the tolerance must be at least 1e-7");
+    }
+    if (given && !(spec.tolerance < kCoarsestShare * std::min(2 * spec.rootHalfWidth, depth))) {
+        throw std::runtime_error(
+            "threadGroove: the tolerance must stay under a hundredth of the root's width "
+            "and of the groove's depth");
+    }
+    const double tolerance = given ? spec.tolerance : kTolerance;
+    if (depth < std::max(10 * tolerance, 1.0e-6 * widest)) {
         throw std::runtime_error("threadGroove: the groove is too shallow for its radius");
     }
-    // The helices take more spans per turn on a wide thread, so it gets fewer turns.
-    // The helices and end curves cover up to a turn beyond the length, and the
-    // count stays a double until it is known to fit an int.
-    const double perTurn = kMinSpansPerTurn * std::max(1.0, std::pow(widest / 10.0, 1.0 / 6));
-    if ((spec.length / spec.pitch + 1) * perTurn > (kMaxTurns + 1) * kMinSpansPerTurn) {
-        throw std::runtime_error("threadGroove: at most 10000 turns, and fewer on a wide thread");
+    // The helices take more spans per turn on a wide thread or at a fine tolerance,
+    // so it gets fewer turns. The helices and end curves cover up to a turn beyond
+    // the length, and the count stays a double until it is known to fit an int.
+    const double perTurn = given
+                               ? spansPerTurnWithin(widest, spec.tolerance)
+                               : kMinSpansPerTurn * std::max(1.0, std::pow(widest / 10.0, 1.0 / 6));
+    if (spec.length / spec.pitch > kMaxTurns ||
+        (spec.length / spec.pitch + 1) * perTurn > (kMaxTurns + 1) * kMinSpansPerTurn) {
+        throw std::runtime_error(
+            "threadGroove: at most 10000 turns, and fewer on a wide thread or at a fine tolerance");
     }
     TopoDS_Shape groove = GrooveBuilder(spec).build();
     gp_Trsf place;

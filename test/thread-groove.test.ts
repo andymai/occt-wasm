@@ -61,11 +61,11 @@ function plateWithBore(radius: number, length: number): ShapeHandle {
     return kernel.cut(box, kernel.translate(kernel.makeCylinder(radius, length + 2), 0, 0, -1));
 }
 
-function expectCut(body: ShapeHandle, tool: ShapeHandle, exact: number): void {
+function expectCut(body: ShapeHandle, tool: ShapeHandle, exact: number, digits = 4): void {
     const result = kernel.cut(body, tool);
     expect(kernel.isValid(result)).toBe(true);
     expect(kernel.getSubShapes(result, "solid")).toHaveLength(1);
-    expect((kernel.getVolume(body) - kernel.getVolume(result)) / exact).toBeCloseTo(1, 4);
+    expect((kernel.getVolume(body) - kernel.getVolume(result)) / exact).toBeCloseTo(1, digits);
 }
 
 describe("threadGroove", () => {
@@ -152,5 +152,54 @@ describe("threadGroove", () => {
             expect(kernel.isValid(tool)).toBe(true);
             expect(kernel.getVolume(tool) / exactVolume(groove)).toBeCloseTo(1, 5);
         }
+    });
+
+    it("builds the raw threadGroove's groove where it is given no tolerance", () => {
+        const groove = iso(6, 1, 10);
+        const raw = kernel.getRawKernel().threadGroove(
+            0, 0, 0, 0, 0, 1,
+            groove.pitch, groove.length, groove.coverRadius, groove.rootRadius,
+            groove.coverHalfWidth, groove.rootHalfWidth, groove.phase ?? 0,
+        ) as ShapeHandle;
+        for (const tolerance of [undefined, 0, -1]) {
+            const tool = kernel.threadGroove(origin, up, { ...groove, tolerance });
+            expect(kernel.getVolume(tool)).toBe(kernel.getVolume(raw));
+            expect(kernel.exportStep(tool).length).toBe(kernel.exportStep(raw).length);
+        }
+    });
+
+    it("draws a lighter groove within a coarser tolerance, for a shaft and a tapped hole", () => {
+        // An M5 x 0.8 rod and tapped hole, and an M3 x 0.5 rod: the default, then
+        // 1e-4, then nine tenths of the coarsest each allows, each cut valid and
+        // its volume within the tolerance's reach.
+        for (const groove of [iso(5, 0.8, 20), iso(5, 0.8, 10, 4.2), iso(3, 0.5, 8)]) {
+            const depth = Math.abs(groove.coverRadius - groove.rootRadius);
+            const coarsest = 0.009 * Math.min(2 * groove.rootHalfWidth, depth);
+            let size = kernel.exportStep(kernel.threadGroove(origin, up, groove)).length;
+            for (const [tolerance, digits] of [[1e-4, 4], [coarsest, 3]] as const) {
+                const tool = kernel.threadGroove(origin, up, { ...groove, tolerance });
+                expect(kernel.isValid(tool)).toBe(true);
+                expect(kernel.getVolume(tool) / exactVolume(groove)).toBeCloseTo(1, digits);
+                const body = groove.rootRadius > groove.coverRadius
+                    ? plateWithBore(groove.coverRadius, groove.length)
+                    : kernel.makeCylinder(groove.coverRadius, groove.length);
+                expectCut(body, tool, exactVolume(groove), digits);
+                const lighter = kernel.exportStep(tool).length;
+                expect(lighter).toBeLessThan(size);
+                size = lighter;
+            }
+        }
+    });
+
+    it("refuses a tolerance finer than OCCT holds, or too coarse for the groove", () => {
+        const m5 = iso(5, 0.8, 10);
+        expect(() => kernel.threadGroove(origin, up, { ...m5, tolerance: 1e-8 })).toThrow(/at least 1e-7/);
+        // the root is 0.2 wide: 2e-3 is a hundredth of it
+        expect(() => kernel.threadGroove(origin, up, { ...m5, tolerance: 2e-3 })).toThrow(/hundredth/);
+        expect(() => kernel.threadGroove(origin, up, { ...m5, tolerance: 1e-2 })).toThrow(/hundredth/);
+        expect(() => kernel.threadGroove(origin, up, { ...m5, tolerance: NaN })).toThrow(/finite/);
+        expect(() => kernel.threadGroove(origin, up, { ...m5, tolerance: Infinity })).toThrow(/finite/);
+        // 9000 turns pass at the default, but a fine tolerance asks for more spans per turn
+        expect(() => kernel.threadGroove(origin, up, { ...iso(6, 1, 9000), tolerance: 1e-7 })).toThrow(/fine tolerance/);
     });
 });

@@ -1760,6 +1760,37 @@ fn thread_groove_is_a_valid_solid_of_the_exact_volume() {
         (volume / exact - 1.0).abs() < 1e-4,
         "volume {volume}, exact {exact}"
     );
+
+    // Within 1e-4 its helices take fewer spans, and the groove stays valid and
+    // as exact; a non-positive tolerance builds the groove above, and one too
+    // coarse for the groove's root is refused.
+    let coarse = kernel
+        .thread_groove_with_tolerance(
+            0.0, 0.0, 0.0, 0.0, 0.0, 1.0, pitch, length, cover, root, cover_half, root_half, 0.137,
+            1e-4,
+        )
+        .unwrap();
+    assert!(kernel.is_valid(coarse).unwrap());
+    let coarse_volume = kernel.get_volume(coarse).unwrap();
+    assert!(
+        (coarse_volume / exact - 1.0).abs() < 1e-4,
+        "volume {coarse_volume}, exact {exact}"
+    );
+    let default = kernel
+        .thread_groove_with_tolerance(
+            0.0, 0.0, 0.0, 0.0, 0.0, 1.0, pitch, length, cover, root, cover_half, root_half, 0.137,
+            0.0,
+        )
+        .unwrap();
+    assert!((kernel.get_volume(default).unwrap() - volume).abs() < f64::EPSILON * volume);
+    assert!(
+        kernel
+            .thread_groove_with_tolerance(
+                0.0, 0.0, 0.0, 0.0, 0.0, 1.0, pitch, length, cover, root, cover_half, root_half,
+                0.137, 1e-2,
+            )
+            .is_err()
+    );
 }
 
 #[test]
