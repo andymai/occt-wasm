@@ -679,8 +679,9 @@ class OcctKernel {
                               double majorRadius, double minorRadius, double startParam,
                               double endParam);
     uint32_t makeHyperbolaArcOriented(double cx, double cy, double cz, double nx, double ny,
-                                      double nz, double xx, double xy, double xz, double majorRadius,
-                                      double minorRadius, double startParam, double endParam);
+                                      double nz, double xx, double xy, double xz,
+                                      double majorRadius, double minorRadius, double startParam,
+                                      double endParam);
     uint32_t makeParabolaArc(double vx, double vy, double vz, double nx, double ny, double nz,
                              double focal, double startParam, double endParam);
     uint32_t makeParabolaArcOriented(double vx, double vy, double vz, double nx, double ny,
