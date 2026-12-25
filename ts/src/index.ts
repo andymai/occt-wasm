@@ -57,6 +57,8 @@ export {
     type NurbsSurfaceInput,
     type OcctModuleFactory,
     type OffsetFacesOptions,
+    type ShellFaceThickness,
+    type ShellOptions,
     type ShapeQueryResult,
     type PointClassification,
     type ProjectionData,
@@ -142,6 +144,7 @@ import type {
     ShapeQueryResult,
     ShapeOrientation,
     ShapeType,
+    ShellOptions,
     StepExportOptions,
     SurfaceData,
     SurfaceFrame,
@@ -687,10 +690,31 @@ export class OcctKernel {
      *     meet and keeps the edges sharp. OCCT's 3D offsets do not implement
      *     `JoinType.Tangent`, so the type excludes it, and the method throws
      *     for it.
+     * @param options - `faceThicknesses` gives walls their own thickness, as
+     *     the "other thickness" faces of a CAD shell feature do. Each must
+     *     have the sign of `thickness`, and the face must be a face of the
+     *     solid that is not removed. A wall's thickness also applies to every
+     *     face tangent to it, so walls of one tangent chain must have the same
+     *     thickness. With walls of their own thickness the outward fallback
+     *     above does not apply: an outward shell that OCCT cannot build throws.
+     * @throws OcctError naming two walls of one tangent chain with different
+     *     thicknesses
      */
     shell(solid: ShapeHandle, facesToRemove: ShapeHandle[], thickness: number,
-          tolerance: number, joinType: JoinType.Arc | JoinType.Intersection = JoinType.Arc): ShapeHandle {
+          tolerance: number, joinType: JoinType.Arc | JoinType.Intersection = JoinType.Arc,
+          options: ShellOptions = {}): ShapeHandle {
         return wrap("shell", () => {
+            const walls = options.faceThicknesses ?? [];
+            if (walls.length > 0) {
+                return this.#withU32(facesToRemove, (vec) =>
+                    this.#withU32(walls.map((wall) => wall.face), (wallVec) =>
+                        this.#withF64(walls.map((wall) => wall.thickness), (thicknessVec) =>
+                            handle(this.#raw.shellWithThicknesses(solid, vec, thickness, tolerance,
+                                solidJoinCode(joinType), wallVec, thicknessVec)),
+                        ),
+                    ),
+                );
+            }
             return this.#withU32(facesToRemove, (vec) => handle(joinType === JoinType.Arc
                 ? this.#raw.shell(solid, vec, thickness, tolerance)
                 : this.#raw.shellWithJoin(solid, vec, thickness, tolerance, solidJoinCode(joinType))));

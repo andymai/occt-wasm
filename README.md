@@ -229,6 +229,12 @@ kernel.offsetWire2D(wire, 2.0, JoinType.Arc);
 // at concave edges sharp where Arc would round them
 kernel.shell(shape, [face], 2.0, 1e-6, JoinType.Intersection);
 
+// Give some walls their own thickness, as a CAD shell feature's
+// "other thickness" faces do; every other wall stays 2.0 thick
+kernel.shell(shape, [face], 2.0, 1e-6, JoinType.Arc, {
+    faceThicknesses: [{ face: base, thickness: 4.0 }],
+});
+
 // Boolean pipeline
 kernel.booleanPipeline(base, [BooleanOp.Cut, BooleanOp.Fuse], [tool1, tool2]);
 
@@ -416,7 +422,7 @@ To generate the full docs locally, run `cd ts && npm run docs` (TypeDoc output).
 | ---------------- | -------------------------------------------------------------------------------------------------------------- |
 | **Primitives**   | Box, cylinder, sphere, cone, torus, ellipsoid, rectangle, half-space                                           |
 | **Booleans**     | Fuse, cut, common, intersect, section (by shape or plane) + multi-shape variants, intersection cells           |
-| **Modeling**     | Extrude, revolve, fillet and chamfer (per-edge radii/distances, tapered fillets), concave fillet, shell, offset, offset of selected faces, stretch at a plane or behind a face, multi-face draft |
+| **Modeling**     | Extrude, revolve, fillet and chamfer (per-edge radii/distances, tapered fillets), concave fillet, shell (with per-wall thicknesses), offset, offset of selected faces, stretch at a plane or behind a face, multi-face draft |
 | **Sweeps**       | Pipe, loft, sweep, oriented sweep (fixed/Frenet/up-axis/auxiliary), draft prism, extrusion laws                |
 | **Construction** | Vertices, edges (line/arc/circle/ellipse/bezier/helix), wires, faces, solids, compounds, sewing                |
 | **Transforms**   | Translate, rotate, scale, mirror, align to bounding box, 3x4 matrix, linear/circular patterns                  |

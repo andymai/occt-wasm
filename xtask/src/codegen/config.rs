@@ -926,6 +926,39 @@ return store(normalizeSolidOrientation(thickSolid(soleMember(get(solidId)), face
         category: "modeling",
         return_type: ReturnType::ShapeId,
     },
+    // `shellWithJoin` where some walls have their own thickness, as a CAD shell
+    // feature's "other thickness" faces do. Wall i is `wallThicknesses[i]`
+    // thick, and every other wall `thickness`; `thickSolidByWall` in
+    // facade/src/kernel.cpp does the work.
+    MethodSpec {
+        name: "shellWithThicknesses",
+        kind: MethodKind::CustomBody,
+        params: &[
+            FacadeParam::ShapeId("solidId"), FacadeParam::VectorShapeIds("faceIds"),
+            FacadeParam::Double("thickness"), FacadeParam::Double("tolerance"),
+            FacadeParam::Int("joinType"), FacadeParam::VectorShapeIds("wallIds"),
+            FacadeParam::VectorDouble("wallThicknesses"),
+        ],
+        occt_class: "",
+        ctor_args: "",
+        setup_code: "\
+const GeomAbs_JoinType jt = solidJoinType(joinType, \"shellWithThicknesses\");
+NCollection_List<TopoDS_Shape> facesToRemove;
+for (uint32_t fid : faceIds) {
+    facesToRemove.Append(get(fid));
+}
+std::vector<TopoDS_Shape> walls;
+walls.reserve(wallIds.size());
+for (uint32_t wid : wallIds) {
+    walls.push_back(get(wid));
+}
+return store(normalizeSolidOrientation(thickSolidByWall(soleMember(get(solidId)), facesToRemove,
+                                                        thickness, wallIds, walls, wallThicknesses,
+                                                        tolerance, jt, \"shellWithThicknesses\")));",
+        includes: &["NCollection_List.hxx", "GeomAbs_JoinType.hxx"],
+        category: "modeling",
+        return_type: ReturnType::ShapeId,
+    },
     MethodSpec {
         name: "offsetWithJoin",
         kind: MethodKind::CustomBody,

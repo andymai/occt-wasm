@@ -268,6 +268,8 @@ export interface OcctRawKernel {
     shell(solidId: number, faceIds: EmbindVectorU32, thickness: number, tolerance: number): number;
     offset(solidId: number, distance: number, tolerance: number): number;
     shellWithJoin(solidId: number, faceIds: EmbindVectorU32, thickness: number, tolerance: number, joinType: number): number;
+    /** `shellWithJoin` where wall i is `wallThicknesses[i]` thick, and every other wall `thickness`. */
+    shellWithThicknesses(solidId: number, faceIds: EmbindVectorU32, thickness: number, tolerance: number, joinType: number, wallIds: EmbindVectorU32, wallThicknesses: EmbindVectorF64): number;
     offsetWithJoin(solidId: number, distance: number, tolerance: number, joinType: number): number;
     /** Move face i by `distances[i]`, and every other face by `others`, with the Intersection join. */
     offsetFaces(solidId: number, faceIds: EmbindVectorU32, distances: EmbindVectorF64, others: number, tolerance: number): number;

@@ -58,6 +58,7 @@ pub(crate) struct GeneratedFuncs {
     fn_shell: TypedFunc<(u32, i32, i32, f64, f64), u32>,
     fn_offset: TypedFunc<(u32, f64, f64), u32>,
     fn_shell_with_join: TypedFunc<(u32, i32, i32, f64, f64, i32), u32>,
+    fn_shell_with_thicknesses: TypedFunc<(u32, i32, i32, f64, f64, i32, i32, i32, i32, i32), u32>,
     fn_offset_with_join: TypedFunc<(u32, f64, f64, i32), u32>,
     fn_offset_faces: TypedFunc<(u32, i32, i32, i32, i32, f64, f64), u32>,
     fn_stretch: TypedFunc<(u32, f64, f64, f64, f64, f64, f64, f64), u32>,
@@ -500,6 +501,8 @@ impl GeneratedFuncs {
             fn_shell: instance.get_typed_func(&mut store, "occt_shell")?,
             fn_offset: instance.get_typed_func(&mut store, "occt_offset")?,
             fn_shell_with_join: instance.get_typed_func(&mut store, "occt_shell_with_join")?,
+            fn_shell_with_thicknesses: instance
+                .get_typed_func(&mut store, "occt_shell_with_thicknesses")?,
             fn_offset_with_join: instance.get_typed_func(&mut store, "occt_offset_with_join")?,
             fn_offset_faces: instance.get_typed_func(&mut store, "occt_offset_faces")?,
             fn_stretch: instance.get_typed_func(&mut store, "occt_stretch")?,
@@ -1585,6 +1588,67 @@ impl crate::kernel::OcctKernel {
         self.check_error("shell_with_join")?;
         if result == 0 {
             return Err(self.read_last_error("shell_with_join"));
+        }
+        Ok(ShapeHandle(result))
+    }
+
+    pub fn shell_with_thicknesses(
+        &mut self,
+        solid_id: ShapeHandle,
+        face_ids: &[ShapeHandle],
+        thickness: f64,
+        tolerance: f64,
+        join_type: i32,
+        wall_ids: &[ShapeHandle],
+        wall_thicknesses: &[f64],
+    ) -> OcctResult<ShapeHandle> {
+        let face_ids_bytes: Vec<u8> = face_ids.iter().flat_map(|h| h.0.to_le_bytes()).collect();
+        let face_ids_ptr = self.write_bytes(&face_ids_bytes)?;
+        let face_ids_len = face_ids.len() as u32;
+        let wall_ids_bytes: Vec<u8> = wall_ids.iter().flat_map(|h| h.0.to_le_bytes()).collect();
+        let wall_ids_ptr = match self.write_bytes(&wall_ids_bytes) {
+            Ok(ptr) => ptr,
+            Err(e) => {
+                let _ = self.free_bytes(face_ids_ptr);
+                return Err(e);
+            }
+        };
+        let wall_ids_len = wall_ids.len() as u32;
+        let wall_thicknesses_bytes: Vec<u8> = wall_thicknesses
+            .iter()
+            .flat_map(|v| v.to_le_bytes())
+            .collect();
+        let wall_thicknesses_ptr = match self.write_bytes(&wall_thicknesses_bytes) {
+            Ok(ptr) => ptr,
+            Err(e) => {
+                let _ = self.free_bytes(face_ids_ptr);
+                let _ = self.free_bytes(wall_ids_ptr);
+                return Err(e);
+            }
+        };
+        let wall_thicknesses_len = wall_thicknesses.len() as u32;
+        let result = self.generated.fn_shell_with_thicknesses.call(
+            &mut self.store,
+            (
+                solid_id.0,
+                face_ids_ptr as i32,
+                face_ids_len as i32,
+                thickness,
+                tolerance,
+                join_type,
+                wall_ids_ptr as i32,
+                wall_ids_len as i32,
+                wall_thicknesses_ptr as i32,
+                wall_thicknesses_len as i32,
+            ),
+        );
+        self.free_bytes(face_ids_ptr)?;
+        self.free_bytes(wall_ids_ptr)?;
+        self.free_bytes(wall_thicknesses_ptr)?;
+        let result = result?;
+        self.check_error("shell_with_thicknesses")?;
+        if result == 0 {
+            return Err(self.read_last_error("shell_with_thicknesses"));
         }
         Ok(ShapeHandle(result))
     }
