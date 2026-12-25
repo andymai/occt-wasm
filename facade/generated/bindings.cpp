@@ -180,6 +180,7 @@ EMSCRIPTEN_BINDINGS(occt_wasm) {
         .function("booleanOp", &OcctKernel::booleanOp)
         .function("booleanPipeline", &OcctKernel::booleanPipeline)
         .function("split", &OcctKernel::split)
+        .function("splitWithOptions", &OcctKernel::splitWithOptions)
 
         // modeling
         .function("extrude", &OcctKernel::extrude)
