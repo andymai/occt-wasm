@@ -658,7 +658,7 @@ pub fn emit_rust_host(methods: &[&MethodSpec]) -> String {
     // several of them outgrows the line limit without being complex.
     let _ = writeln!(
         buf,
-        "#[allow(missing_docs, clippy::too_many_arguments, clippy::too_many_lines)]"
+        "#[allow(missing_docs, clippy::too_many_arguments, clippy::too_many_lines, clippy::fn_params_excessive_bools)]"
     );
     let _ = writeln!(buf, "impl crate::kernel::OcctKernel {{");
 
