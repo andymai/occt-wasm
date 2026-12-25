@@ -45,13 +45,17 @@ describe("split options", () => {
         expect(kernel.getVolume(empty)).toBeCloseTo(1000, 6);
     });
 
-    it("forwards fuzzyValue so a nearly coincident tool cuts the shape", () => {
+    it("forwards fuzzyValue so a nearly coincident tool merges", () => {
         const box = kernel.makeBox(10, 10, 10);
-        const nearlyTouching = kernel.translate(kernel.makeBox(5, 20, 20), 10 + 1e-5, -5, -5);
-        const apart = kernel.split(box, [nearlyTouching]);
-        const merged = kernel.split(box, [nearlyTouching], { fuzzyValue: 1e-4 });
-        expect(splitSolids(apart)).toBe(1);
-        expect(splitSolids(merged)).toBe(2);
+        // The tool overlaps the box by only 1e-5, just outside OCCT's default
+        // tolerance; without fuzzy it leaves a thin sliver, with 1e-4 it does
+        // not split the box at all.
+        const nearlyCoincident = kernel.translate(kernel.makeBox(5, 20, 20), 10 - 1e-5, -5, -5);
+        const plain = kernel.split(box, [nearlyCoincident]);
+        const merged = kernel.split(box, [nearlyCoincident], { fuzzyValue: 1e-4 });
+        expect(splitSolids(plain)).toBe(2);
+        expect(splitSolids(merged)).toBe(1);
+        expect(kernel.getSubShapes(merged, "face").length).toBe(6);
         expect(kernel.getVolume(merged)).toBeCloseTo(1000, 6);
     });
 
@@ -84,23 +88,26 @@ describe("split options", () => {
     });
 
     it("simplifies same-domain faces when simplify is enabled", () => {
-        const box = kernel.makeBox(10, 10, 10);
-        // Two adjacent tools whose shared face cuts the base along y = 5; the
-        // plain result keeps that split edge on the split surfaces, while the
-        // simplifier unifies the coplanar pieces.
-        const toolA = kernel.translate(kernel.makeBox(2, 10, 20), 4, -5, -5);
-        const toolB = kernel.translate(kernel.makeBox(2, 10, 20), 4, 5, -5);
-        const plain = kernel.split(box, [toolA, toolB]);
-        const simplified = kernel.split(box, [toolA, toolB], {
+        const a = kernel.makeBox(10, 10, 10);
+        const b = kernel.translate(kernel.makeBox(10, 10, 10), 0, 10, 0);
+        const fused = kernel.fuse(a, b);
+        const tool = kernel.translate(kernel.makeBox(5, 5, 20), 8, 5, -5);
+        const plain = kernel.split(fused, [tool]);
+        const simplified = kernel.split(fused, [tool], {
             simplify: true,
             simplifyAngularTolerance: 1e-3,
         });
+        const disabled = kernel.split(fused, [tool], {
+            simplify: true,
+            simplifyEdges: false,
+            simplifyFaces: false,
+        });
         expect(kernel.getVolume(simplified)).toBeCloseTo(kernel.getVolume(plain), 6);
-        expect(kernel.getSubShapes(simplified, "face").length).toBeLessThan(
-            kernel.getSubShapes(plain, "face").length,
-        );
+        expect(kernel.getSubShapes(plain, "face").length).toBe(16);
+        expect(kernel.getSubShapes(simplified, "face").length).toBe(13);
+        expect(kernel.getSubShapes(disabled, "face").length).toBe(16);
         // SimplifyResult must not mutate the stored argument shape.
-        expect(kernel.getSubShapes(box, "face").length).toBe(6);
+        expect(kernel.getSubShapes(fused, "face").length).toBe(10);
     });
 
     it("rejects an unknown glue value", () => {
