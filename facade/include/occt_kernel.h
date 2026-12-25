@@ -594,6 +594,11 @@ class OcctKernel {
                             int glue, double fuzzyValue, double simplifyAngularTolerance,
                             std::vector<int> inputFaceHashes, int hashUpperBound);
     uint32_t split(uint32_t shapeId, std::vector<uint32_t> toolIds);
+    uint32_t splitWithOptions(uint32_t shapeId, std::vector<uint32_t> toolIds,
+                              double fuzzyValue, int glue, bool nonDestructive, bool runParallel,
+                              bool useOBB, bool checkInverted, bool fillHistory, bool simplify,
+                              bool simplifyEdges, bool simplifyFaces,
+                              double simplifyAngularTolerance);
     uint32_t intersectionCells(std::vector<uint32_t> shapeIds);
 
     // --- Modeling operations ---
