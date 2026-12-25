@@ -848,7 +848,8 @@ const char* offsetErrorText(BRepOffset_Error error) {
                                                   const std::vector<uint32_t>& faceIds,
                                                   const std::vector<TopoDS_Shape>& faces,
                                                   const std::vector<double>& distances,
-                                                  double others, double tolerance, const char* op) {
+                                                  double others, double tolerance, const char* op,
+                                                  const char* noun = "distance") {
     const BRepOffset_Analyse analyse(solid, tangentAngle(solid, others, tolerance));
     for (size_t i = 0; i < faces.size(); ++i) {
         TopoDS_Compound chain;
@@ -863,11 +864,11 @@ const char* offsetErrorText(BRepOffset_Error error) {
             const std::string first = std::to_string(faceIds[i]);
             if (faces[j].IsSame(faces[i])) {
                 throw std::runtime_error(std::string(op) + ": face " + first +
-                                         " is given twice with different distances");
+                                         " is given twice with different " + noun + "s");
             }
             throw std::runtime_error(std::string(op) + ": faces " + first + " and " +
                                      std::to_string(faceIds[j]) +
-                                     " are in one tangent chain and need the same distance");
+                                     " are in one tangent chain and need the same " + noun);
         }
     }
 }
@@ -939,6 +940,77 @@ FaceOffset::FaceOffset(const TopoDS_Shape& solid, const std::vector<uint32_t>& f
     }
     myShape = requireInwardResult(result, solid, highest <= 0.0 ? -lowest : 0.0, op);
     Done();
+}
+
+TopoDS_Shape thickSolidByWall(const TopoDS_Shape& solid,
+                              const NCollection_List<TopoDS_Shape>& openFaces, double thickness,
+                              const std::vector<uint32_t>& wallIds,
+                              const std::vector<TopoDS_Shape>& walls,
+                              const std::vector<double>& wallThicknesses, double tolerance,
+                              GeomAbs_JoinType join, const char* op) {
+    const std::string prefix = std::string(op) + ": ";
+    if (solid.IsNull() || solid.ShapeType() != TopAbs_SOLID) {
+        throw std::runtime_error(prefix + "the shape is not a solid");
+    }
+    if (!std::isfinite(thickness) || thickness == 0.0) {
+        throw std::runtime_error(prefix + "the thickness must be a finite number other than 0");
+    }
+    if (!std::isfinite(tolerance) || !(tolerance > 0.0)) {
+        throw std::runtime_error(prefix + "the tolerance must be a positive number");
+    }
+    if (wallIds.size() != walls.size() || wallThicknesses.size() != walls.size()) {
+        throw std::runtime_error(prefix + "thicknesses need one entry per wall");
+    }
+    NCollection_IndexedMap<TopoDS_Shape, TopTools_ShapeMapHasher> solidFaces;
+    TopExp::MapShapes(solid, TopAbs_FACE, solidFaces);
+    NCollection_Map<TopoDS_Shape, TopTools_ShapeMapHasher> open;
+    for (const TopoDS_Shape& face : openFaces) {
+        open.Add(face);
+    }
+    // The offsets OCCT takes: a positive thickness moves a wall into the material.
+    std::vector<double> offsets;
+    offsets.reserve(walls.size());
+    double thinnest = thickness;
+    for (size_t i = 0; i < walls.size(); ++i) {
+        const TopoDS_Shape& wall = walls[i];
+        const std::string name = "face " + std::to_string(wallIds[i]);
+        // BRepOffset_MakeOffset ignores a face that is not on the shape, with no error.
+        if (wall.IsNull() || wall.ShapeType() != TopAbs_FACE || !solidFaces.Contains(wall)) {
+            throw std::runtime_error(prefix + name + " is not a face of the solid");
+        }
+        if (open.Contains(wall)) {
+            throw std::runtime_error(prefix + name + " is a face to remove and has no wall");
+        }
+        const double wallThickness = wallThicknesses[i];
+        if (!std::isfinite(wallThickness) || wallThickness == 0.0) {
+            throw std::runtime_error(prefix + "the thickness of " + name +
+                                     " must be a finite number other than 0");
+        }
+        if ((wallThickness > 0.0) != (thickness > 0.0)) {
+            throw std::runtime_error(prefix + "the thickness of " + name +
+                                     " must have the sign of the thickness of the other walls");
+        }
+        thinnest =
+            thickness > 0.0 ? std::min(thinnest, wallThickness) : std::max(thinnest, wallThickness);
+        offsets.push_back(-wallThickness);
+    }
+    requireOneDistancePerChain(solid, wallIds, walls, offsets, -thickness, tolerance, op,
+                               "thickness");
+    BRepOffset_MakeOffset maker;
+    maker.Initialize(solid, -thickness, tolerance, BRepOffset_Skin, false, false, join);
+    for (const TopoDS_Shape& face : openFaces) {
+        maker.AddFace(TopoDS::Face(face));
+    }
+    for (size_t i = 0; i < walls.size(); ++i) {
+        maker.SetOffsetOnFace(TopoDS::Face(walls[i]), offsets[i]);
+    }
+    maker.MakeThickSolid();
+    if (!maker.IsDone()) {
+        throw std::runtime_error(prefix + "operation failed" + offsetErrorText(maker.Error()));
+    }
+    // The checks for an inward shell hold at the thinnest wall, which every wall reaches.
+    return requireInwardResult(requireShape(maker.Shape(), op), solid,
+                               thickness > 0.0 ? thinnest : thickness, op);
 }
 
 FaceOffset::~FaceOffset() = default;

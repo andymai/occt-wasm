@@ -140,6 +140,18 @@ void buildThickSolid(BRepOffsetAPI_MakeThickSolid& maker, const TopoDS_Shape& so
 // and no other face lies on it. Throws for a result that is not valid.
 TopoDS_Shape thickSolid(const TopoDS_Shape& solid, const NCollection_List<TopoDS_Shape>& openFaces,
                         double thickness, double tolerance, GeomAbs_JoinType join, const char* op);
+// The shell of `solid` less `openFaces`, as `thickSolid` builds it, with the wall of each face of
+// `walls` `wallThicknesses[i]` thick and every other wall `thickness` thick. The walls grow inward
+// (outward when negative), and every thickness must have the sign of `thickness`. A wall's
+// thickness spreads to the faces tangent to it, so walls of one tangent chain must have the same
+// thickness. There is no outward fallback around a concave edge. Errors name `op`, and name a wall
+// by its entry in `wallIds`.
+TopoDS_Shape thickSolidByWall(const TopoDS_Shape& solid,
+                              const NCollection_List<TopoDS_Shape>& openFaces, double thickness,
+                              const std::vector<uint32_t>& wallIds,
+                              const std::vector<TopoDS_Shape>& walls,
+                              const std::vector<double>& wallThicknesses, double tolerance,
+                              GeomAbs_JoinType join, const char* op);
 
 // Moves `faces` of `solid` along their outward normals, each by its entry in `distances`, and
 // every other face by `others`. A negative distance moves a face into the material. The faces
@@ -619,6 +631,9 @@ class OcctKernel {
     uint32_t offset(uint32_t solidId, double distance, double tolerance);
     uint32_t shellWithJoin(uint32_t solidId, std::vector<uint32_t> faceIds, double thickness,
                            double tolerance, int joinType);
+    uint32_t shellWithThicknesses(uint32_t solidId, std::vector<uint32_t> faceIds, double thickness,
+                                  double tolerance, int joinType, std::vector<uint32_t> wallIds,
+                                  std::vector<double> wallThicknesses);
     uint32_t offsetWithJoin(uint32_t solidId, double distance, double tolerance, int joinType);
     uint32_t offsetFaces(uint32_t solidId, std::vector<uint32_t> faceIds,
                          std::vector<double> distances, double others, double tolerance);

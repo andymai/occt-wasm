@@ -2181,6 +2181,26 @@ uint32_t OcctKernel::shellWithJoin(uint32_t solidId, std::vector<uint32_t> faceI
     }
 }
 
+uint32_t OcctKernel::shellWithThicknesses(uint32_t solidId, std::vector<uint32_t> faceIds, double thickness, double tolerance, int joinType, std::vector<uint32_t> wallIds, std::vector<double> wallThicknesses) {
+    try {
+        const GeomAbs_JoinType jt = solidJoinType(joinType, "shellWithThicknesses");
+        NCollection_List<TopoDS_Shape> facesToRemove;
+        for (uint32_t fid : faceIds) {
+            facesToRemove.Append(get(fid));
+        }
+        std::vector<TopoDS_Shape> walls;
+        walls.reserve(wallIds.size());
+        for (uint32_t wid : wallIds) {
+            walls.push_back(get(wid));
+        }
+        return store(normalizeSolidOrientation(thickSolidByWall(soleMember(get(solidId)), facesToRemove,
+                                                                thickness, wallIds, walls, wallThicknesses,
+                                                                tolerance, jt, "shellWithThicknesses")));
+    } catch (const Standard_Failure& e) {
+        throw std::runtime_error(failureMessage("shellWithThicknesses", e));
+    }
+}
+
 uint32_t OcctKernel::offsetWithJoin(uint32_t solidId, double distance, double tolerance, int joinType) {
     try {
         const GeomAbs_JoinType jt = solidJoinType(joinType, "offsetWithJoin");

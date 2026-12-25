@@ -106,6 +106,23 @@ export interface OffsetFacesOptions {
     others?: number;
 }
 
+/** A wall of a shell with its own thickness, for `ShellOptions.faceThicknesses`. */
+export interface ShellFaceThickness {
+    /** A face of the solid that is not removed. */
+    face: ShapeHandle;
+    /** The thickness of the wall at `face`, in place of the shell's `thickness`. */
+    thickness: number;
+}
+
+/** Options for `shell`. */
+export interface ShellOptions {
+    /**
+     * Walls with their own thickness. Every other wall is `thickness` thick.
+     * Each thickness must have the sign of `thickness`.
+     */
+    faceThicknesses?: readonly ShellFaceThickness[];
+}
+
 /**
  * Length unit of a STEP file, or of an `XCAFDocument`. The kernel's own shapes
  * and its STEP imports are in millimeters.

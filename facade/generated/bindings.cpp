@@ -194,6 +194,7 @@ EMSCRIPTEN_BINDINGS(occt_wasm) {
         .function("shell", &OcctKernel::shell)
         .function("offset", &OcctKernel::offset)
         .function("shellWithJoin", &OcctKernel::shellWithJoin)
+        .function("shellWithThicknesses", &OcctKernel::shellWithThicknesses)
         .function("offsetWithJoin", &OcctKernel::offsetWithJoin)
         .function("offsetFaces", &OcctKernel::offsetFaces)
         .function("stretch", &OcctKernel::stretch)
