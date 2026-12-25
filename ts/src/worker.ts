@@ -17,7 +17,7 @@
 
 import * as Comlink from "comlink";
 import type { InitOptions, ShapeHandle, Mesh, BoundingBox, BoundingBoxOptions, Vec3, TessellateOptions, WireframeOptions, ShapeType, EdgeData, MeshBatchData, ProjectionData, NurbsCurveData, CurvatureData, UVBounds, ShapeOrientation, PointClassification, SurfaceData, SurfaceKind, CurveData, CurveKind, ShapeQueryResult, IndexedAncestors } from "./types.js";
-import type { BooleanOp, BooleanOpOptions, ChamferDistance, EvolutionData, FilletRadius, JoinType, NeutralPlane, OffsetFacesOptions, StepExportOptions, TransitionMode } from "./types.js";
+import type { BooleanOp, BooleanOpOptions, ChamferDistance, EvolutionData, FilletRadius, JoinType, NeutralPlane, OffsetFacesOptions, SplitOptions, StepExportOptions, TransitionMode } from "./types.js";
 
 /**
  * Async proxy to an OcctKernel running in a Web Worker.
@@ -50,7 +50,7 @@ export interface OcctWorkerProxy {
     sectionPlane(shape: ShapeHandle, origin: Vec3, normal: Vec3): Promise<ShapeHandle>;
     fuseAll(shapes: ShapeHandle[]): Promise<ShapeHandle>;
     cutAll(shape: ShapeHandle, tools: ShapeHandle[]): Promise<ShapeHandle>;
-    split(shape: ShapeHandle, tools: ShapeHandle[]): Promise<ShapeHandle>;
+    split(shape: ShapeHandle, tools: ShapeHandle[], options?: SplitOptions): Promise<ShapeHandle>;
 
     // Modeling
     extrude(shape: ShapeHandle, dx: number, dy: number, dz: number): Promise<ShapeHandle>;

@@ -238,6 +238,21 @@ export interface OcctRawKernel {
         hashUpperBound: number,
     ): RawEvolutionData;
     split(shapeId: number, toolIds: EmbindVectorU32): number;
+    splitWithOptions(
+        shapeId: number,
+        toolIds: EmbindVectorU32,
+        fuzzyValue: number,
+        glue: number,
+        nonDestructive: boolean,
+        runParallel: boolean,
+        useOBB: boolean,
+        checkInverted: boolean,
+        fillHistory: boolean,
+        simplify: boolean,
+        simplifyEdges: boolean,
+        simplifyFaces: boolean,
+        simplifyAngularTolerance: number,
+    ): number;
     intersectionCells(shapeIds: EmbindVectorU32): number;
 
     // Modeling

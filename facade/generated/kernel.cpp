@@ -1933,6 +1933,46 @@ uint32_t OcctKernel::split(uint32_t shapeId, std::vector<uint32_t> toolIds) {
     }
 }
 
+uint32_t OcctKernel::splitWithOptions(uint32_t shapeId, std::vector<uint32_t> toolIds, double fuzzyValue, int glue, bool nonDestructive, bool runParallel, bool useOBB, bool checkInverted, bool fillHistory, bool simplify, bool simplifyEdges, bool simplifyFaces, double simplifyAngularTolerance) {
+    try {
+        NCollection_List<TopoDS_Shape> args;
+        args.Append(get(shapeId));
+        NCollection_List<TopoDS_Shape> tools;
+        for (uint32_t tid : toolIds) {
+            tools.Append(get(tid));
+        }
+        BRepAlgoAPI_Splitter splitter;
+        splitter.SetArguments(args);
+        splitter.SetTools(tools);
+        if (fuzzyValue > 0.0) splitter.SetFuzzyValue(fuzzyValue);
+        switch (glue) {
+        case 0: break;
+        case 1: splitter.SetGlue(BOPAlgo_GlueShift); break;
+        case 2: splitter.SetGlue(BOPAlgo_GlueFull); break;
+        default: throw std::runtime_error("splitWithOptions: glue must be 0 (off), 1 (shift) or 2 (full)");
+        }
+        splitter.SetNonDestructive(nonDestructive);
+        splitter.SetRunParallel(runParallel);
+        splitter.SetUseOBB(useOBB);
+        splitter.SetCheckInverted(checkInverted);
+        splitter.SetToFillHistory(fillHistory);
+        splitter.Build();
+        if (!splitter.IsDone() || splitter.HasErrors()) {
+            throw std::runtime_error("splitWithOptions: operation failed");
+        }
+        if (simplify) {
+            if (simplifyAngularTolerance > 0.0) {
+                splitter.SimplifyResult(simplifyEdges, simplifyFaces, simplifyAngularTolerance);
+            } else {
+                splitter.SimplifyResult(simplifyEdges, simplifyFaces);
+            }
+        }
+        return store(splitter.Shape());
+    } catch (const Standard_Failure& e) {
+        throw std::runtime_error(failureMessage("splitWithOptions", e));
+    }
+}
+
 // === modeling ===
 
 uint32_t OcctKernel::extrude(uint32_t shapeId, double dx, double dy, double dz) {

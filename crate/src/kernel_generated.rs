@@ -46,6 +46,25 @@ pub(crate) struct GeneratedFuncs {
     fn_boolean_op: TypedFunc<(i32, i32, i32, i32, i32, i32, f64, f64, i32, i32, i32), i32>,
     fn_boolean_pipeline: TypedFunc<(u32, i32, i32, i32, i32), u32>,
     fn_split: TypedFunc<(u32, i32, i32), u32>,
+    fn_split_with_options: TypedFunc<
+        (
+            u32,
+            i32,
+            i32,
+            f64,
+            i32,
+            i32,
+            i32,
+            i32,
+            i32,
+            i32,
+            i32,
+            i32,
+            i32,
+            f64,
+        ),
+        u32,
+    >,
     fn_extrude: TypedFunc<(u32, f64, f64, f64), u32>,
     fn_revolve: TypedFunc<(u32, f64, f64, f64, f64, f64, f64, f64), u32>,
     fn_fillet: TypedFunc<(u32, i32, i32, f64), u32>,
@@ -485,6 +504,8 @@ impl GeneratedFuncs {
             fn_boolean_op: instance.get_typed_func(&mut store, "occt_boolean_op")?,
             fn_boolean_pipeline: instance.get_typed_func(&mut store, "occt_boolean_pipeline")?,
             fn_split: instance.get_typed_func(&mut store, "occt_split")?,
+            fn_split_with_options: instance
+                .get_typed_func(&mut store, "occt_split_with_options")?,
             fn_extrude: instance.get_typed_func(&mut store, "occt_extrude")?,
             fn_revolve: instance.get_typed_func(&mut store, "occt_revolve")?,
             fn_fillet: instance.get_typed_func(&mut store, "occt_fillet")?,
@@ -1173,6 +1194,53 @@ impl crate::kernel::OcctKernel {
         self.check_error("split")?;
         if result == 0 {
             return Err(self.read_last_error("split"));
+        }
+        Ok(ShapeHandle(result))
+    }
+
+    pub fn split_with_options(
+        &mut self,
+        shape_id: ShapeHandle,
+        tool_ids: &[ShapeHandle],
+        fuzzy_value: f64,
+        glue: i32,
+        non_destructive: bool,
+        run_parallel: bool,
+        use_obb: bool,
+        check_inverted: bool,
+        fill_history: bool,
+        simplify: bool,
+        simplify_edges: bool,
+        simplify_faces: bool,
+        simplify_angular_tolerance: f64,
+    ) -> OcctResult<ShapeHandle> {
+        let tool_ids_bytes: Vec<u8> = tool_ids.iter().flat_map(|h| h.0.to_le_bytes()).collect();
+        let tool_ids_ptr = self.write_bytes(&tool_ids_bytes)?;
+        let tool_ids_len = tool_ids.len() as u32;
+        let result = self.generated.fn_split_with_options.call(
+            &mut self.store,
+            (
+                shape_id.0,
+                tool_ids_ptr as i32,
+                tool_ids_len as i32,
+                fuzzy_value,
+                glue,
+                i32::from(non_destructive),
+                i32::from(run_parallel),
+                i32::from(use_obb),
+                i32::from(check_inverted),
+                i32::from(fill_history),
+                i32::from(simplify),
+                i32::from(simplify_edges),
+                i32::from(simplify_faces),
+                simplify_angular_tolerance,
+            ),
+        );
+        self.free_bytes(tool_ids_ptr)?;
+        let result = result?;
+        self.check_error("split_with_options")?;
+        if result == 0 {
+            return Err(self.read_last_error("split_with_options"));
         }
         Ok(ShapeHandle(result))
     }
