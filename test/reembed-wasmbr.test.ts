@@ -38,7 +38,7 @@ beforeEach(() => {
     executable(
         join(root, "bin/gh"),
         `if [[ $2 == list ]]; then
-    echo "[{\\"databaseId\\":7,\\"headSha\\":\\"$(git rev-parse HEAD)\\",\\"status\\":\\"completed\\",\\"conclusion\\":\\"failure\\",\\"createdAt\\":\\"2026-01-01\\"}]"
+    [[ "$*" == *"$(git rev-parse HEAD)"* ]] && echo "7 completed failure"
 else
     cp "${join(root, "fresh.br")}" "$7/occt-wasm.wasm.br"
 fi`,
@@ -69,14 +69,30 @@ describe("reembed-wasmbr.sh", () => {
         expect(git("show", "--name-only", "--format=", "HEAD")).toBe(BLOB);
     });
 
-    it("refuses a blob that the branch replaced with a symlink", () => {
-        const victim = join(root, "victim");
+    it("puts back a blob that the branch deleted", () => {
+        writeFileSync(join(repo, "crate/src/lib.rs"), "");
+        commitAll();
+        const { status, stderr } = reembed();
+        expect(stderr).toBe("");
+        expect(status).toBe(0);
+        expect(readFileSync(join(repo, BLOB))).toEqual(readFileSync(join(root, "fresh.br")));
+    });
+
+    it.each(["blob", "folder"])("refuses a %s that the branch replaced with a symlink", (kind) => {
+        const outside = join(root, "outside");
+        const victim = join(outside, "occt-wasm.wasm.br");
+        mkdirSync(outside);
         writeFileSync(victim, "untouched");
-        symlinkSync(victim, join(repo, BLOB));
+        if (kind === "blob") {
+            symlinkSync(victim, join(repo, BLOB));
+        } else {
+            rmSync(join(repo, "crate/src"), { recursive: true });
+            symlinkSync(outside, join(repo, "crate/src"));
+        }
         commitAll();
         const { status, stderr } = reembed();
         expect(readFileSync(victim, "utf8")).toBe("untouched");
-        expect(stderr).toContain("is not a regular file");
+        expect(stderr).toContain("symlink");
         expect(status).toBe(1);
     });
 });

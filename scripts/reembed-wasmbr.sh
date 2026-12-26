@@ -61,9 +61,9 @@ if [[ -n "$pr" ]]; then
     gh pr checkout "$pr" || die "gh pr checkout $pr failed"
 fi
 
-# A PR can replace the blob with a symlink, and `cp` below would then write
-# through it to a file outside the repository.
-[[ "$(git ls-files -s -- "$BLOB")" == "100644 "* ]] || die "$BLOB is not a regular file on this branch"
+# A PR can replace the blob or its folder with a symlink, and `cp` below would
+# then write through it to a file outside the repository.
+[[ "$(realpath -m "$BLOB")" == "$(pwd -P)/$BLOB" ]] || die "$BLOB is a symlink, or is in a folder that is one"
 
 branch=$(git rev-parse --abbrev-ref HEAD)
 head=$(git rev-parse HEAD)
@@ -72,16 +72,13 @@ echo "Branch $branch is at $head"
 # Find the newest Build WASI run for exactly this commit. Matching the SHA (not
 # just the branch) guarantees the artifact was built from the sources at HEAD,
 # not an earlier push whose blob would land stale again.
-run_json=$(gh run list --workflow "$WORKFLOW" -L 40 \
-    --json databaseId,headSha,status,conclusion,createdAt 2>/dev/null) \
-    || die "could not list $WORKFLOW runs"
-
-read -r run_id status conclusion < <(
-    echo "$run_json" | jq -r --arg sha "$head" '
-        [.[] | select(.headSha == $sha)]
+run=$(gh run list --workflow "$WORKFLOW" -L 40 \
+    --json databaseId,headSha,status,conclusion,createdAt \
+    --jq "[.[] | select(.headSha == \"$head\")]
         | sort_by(.createdAt) | reverse | .[0]
-        | if . == null then "" else "\(.databaseId) \(.status) \(.conclusion)" end'
-)
+        | if . == null then \"\" else \"\(.databaseId) \(.status) \(.conclusion)\" end" 2>/dev/null) \
+    || die "could not list $WORKFLOW runs"
+read -r run_id status conclusion <<<"$run"
 
 [[ -n "$run_id" ]] || die "no $WORKFLOW run found for $head. Push the branch and let CI run first."
 

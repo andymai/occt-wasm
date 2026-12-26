@@ -20,6 +20,11 @@
  * share one code path), and the median would then take that slowdown as the
  * speed of the runner.
  *
+ * The price is the opposite case: when a change speeds up a quarter of the
+ * benchmarks or more, the others look slower. The ratios cannot tell a faster half
+ * from a slower half, so the check fails and a person looks at the raw values. A PR
+ * that makes benchmarks faster refreshes the baseline.
+ *
  * The blind spot is a change that slows more than three quarters of the
  * benchmarks by the same factor: normalization absorbs it. The factor is printed
  * on every run so that case stays visible in the log.
@@ -176,6 +181,7 @@ for (const [name, raw] of Object.entries(results)) {
 
 if (regressions > 0) {
     console.log(`\n${regressions} benchmark(s) regressed >${THRESHOLD * 100}% AND >${MIN_ABSOLUTE_MS}ms. Failing.`);
+    if (normalizing) console.log('If this change made the other benchmarks faster, refresh benchmarks/baseline.json in the same PR.');
     process.exit(1);
 } else {
     console.log('\nNo performance regressions detected.');
