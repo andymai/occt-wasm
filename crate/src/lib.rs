@@ -41,7 +41,8 @@
 //! call; [`OcctKernel::compile()`] and [`OcctKernel::from_module()`] split
 //! that so one compiled module serves many kernels. Shape data lives in an
 //! arena inside the WASM sandbox, referenced by opaque [`ShapeHandle`] values.
-//! [`OcctKernel::from_module_with_limiter()`] caps how far that memory grows.
+//! [`OcctKernel::from_module_with_limiter()`] caps how far that memory grows,
+//! and [`OcctKernel::set_epoch_deadline()`] how long a call runs.
 //!
 //! The crate re-exports [`wasmtime`], so engines, modules and store limits
 //! you build come from the same version the kernel links against.

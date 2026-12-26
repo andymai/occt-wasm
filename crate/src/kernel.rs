@@ -22,6 +22,10 @@ use crate::types::{
 /// [`OcctKernel::compile()`] decompresses it.
 static WASM_BINARY: &[u8] = include_bytes!("occt-wasm.wasm.br");
 
+/// wasmtime adds the deadline to the current epoch without an overflow check,
+/// so `u64::MAX` itself would wrap to a deadline in the past.
+const NO_DEADLINE: u64 = u64::MAX / 2;
+
 /// The OCCT CAD kernel, backed by a sandboxed WASM module.
 ///
 /// Create an instance with [`OcctKernel::new()`], then call methods to
@@ -221,6 +225,52 @@ impl OcctKernel {
         config
     }
 
+    /// Stop any call that is still running `ticks` epochs from now.
+    ///
+    /// The engine must have
+    /// [`epoch_interruption`](wasmtime::Config::epoch_interruption) on, and
+    /// your program moves the epoch with [`Engine::increment_epoch`], usually
+    /// from a timer thread. On other engines this has no effect. One tick
+    /// counts for every kernel of the engine.
+    ///
+    /// The deadline stays until you set the next one, so set it before each
+    /// call that you want to limit. A new kernel has no deadline, and
+    /// `u64::MAX` removes one.
+    ///
+    /// A call that passes the deadline returns [`OcctError::Interrupted`].
+    /// After that error the kernel's state is undefined: drop it, and
+    /// instantiate a new one from the same module.
+    ///
+    /// # Example
+    ///
+    /// ```no_run
+    /// use std::time::Duration;
+    ///
+    /// use occt_wasm::{OcctError, OcctKernel};
+    /// use occt_wasm::wasmtime::Engine;
+    ///
+    /// let mut config = OcctKernel::engine_config();
+    /// config.epoch_interruption(true);
+    /// let engine = Engine::new(&config)?;
+    /// let ticker = engine.clone();
+    /// std::thread::spawn(move || loop {
+    ///     std::thread::sleep(Duration::from_millis(100));
+    ///     ticker.increment_epoch();
+    /// });
+    ///
+    /// let mut kernel = OcctKernel::from_module(&OcctKernel::compile(&engine)?)?;
+    /// # let step = String::new();
+    /// kernel.set_epoch_deadline(50);
+    /// match kernel.import_step(&step) {
+    ///     Err(OcctError::Interrupted) => eprintln!("took more than 5 seconds"),
+    ///     other => { other?; }
+    /// }
+    /// # Ok::<(), occt_wasm::OcctError>(())
+    /// ```
+    pub fn set_epoch_deadline(&mut self, ticks: u64) {
+        self.store.set_epoch_deadline(ticks.min(NO_DEADLINE));
+    }
+
     /// Decompress the embedded WASM binary and compile it for `engine`.
     ///
     /// One [`Module`] creates any number of kernels through
@@ -287,6 +337,8 @@ impl OcctKernel {
         let engine = module.engine();
         let mut store = Store::new(engine, HostState::new(Box::new(limiter)));
         store.limiter(|state| state);
+        // A store starts with a deadline that already passed.
+        store.set_epoch_deadline(NO_DEADLINE);
         let mut linker = Linker::new(engine);
         crate::host::define_imports(&mut linker)?;
         // An import a future build adds instantiates as a trap instead of

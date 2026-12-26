@@ -155,6 +155,48 @@ fn memory_limit_stops_the_call_that_exceeds_it() {
     }
 }
 
+/// Compiles a module of its own, because epoch checks are part of the
+/// generated code and [`shared_module`] has none.
+#[test]
+fn epoch_deadline_stops_a_call() {
+    if shared_module().is_none() {
+        return;
+    }
+    let mut config = OcctKernel::engine_config();
+    config.epoch_interruption(true);
+    let engine = Engine::new(&config).unwrap();
+    let module = OcctKernel::compile(&engine).unwrap();
+    engine.increment_epoch();
+
+    let mut unlimited = OcctKernel::from_module(&module).unwrap();
+    let shape = unlimited.make_box(1.0, 2.0, 3.0).unwrap();
+    engine.increment_epoch();
+    assert!((unlimited.get_volume(shape).unwrap() - 6.0).abs() < 1e-9);
+
+    let mut kernel = OcctKernel::from_module(&module).unwrap();
+    kernel.set_epoch_deadline(1);
+    let sphere = kernel.make_sphere(10.0).unwrap();
+    let ticker = std::thread::spawn({
+        let engine = engine.clone();
+        move || {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+            engine.increment_epoch();
+        }
+    });
+    let stopped = kernel.tessellate(sphere, 0.0005, 0.01);
+    ticker.join().unwrap();
+    match stopped {
+        Err(OcctError::Interrupted) => {}
+        Err(e) => panic!("expected an interruption, got {e:?}"),
+        Ok(mesh) => panic!("{} triangles before the tick", mesh.indices.len() / 3),
+    }
+
+    unlimited.set_epoch_deadline(1);
+    unlimited.set_epoch_deadline(u64::MAX);
+    engine.increment_epoch();
+    assert!((unlimited.get_volume(shape).unwrap() - 6.0).abs() < 1e-9);
+}
+
 #[test]
 fn make_box() {
     let Some(mut kernel) = try_kernel() else {
