@@ -155,7 +155,7 @@ match kernel.import_step(&step) {
 # Ok::<(), Box<dyn std::error::Error>>(())
 ```
 
-A new kernel has no deadline. A deadline stays until the next `set_epoch_deadline`, and `u64::MAX` removes it. It stops only the WebAssembly code: the copy of a finished result into Rust, such as a large mesh, runs to its end.
+A new kernel has no deadline. A deadline stays until the next `set_epoch_deadline`, and `u64::MAX` removes it. It stops only WebAssembly code. The Rust code that copies a result, such as a large mesh, does not stop, so a call can end later than its deadline.
 
 ## Errors
 
