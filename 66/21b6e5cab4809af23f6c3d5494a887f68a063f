@@ -1,0 +1,21 @@
+test/classify-point.test.ts
+  s_7a36596305f54d::t_78d87c6204b22d 84
+ts/src/worker.ts
+  s_7a36596305f54d::t_78d87c6204b22d 146
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6621b6e5cab4809af23f6c3d5494a887f68a063f",
+  "prompts": {},
+  "sessions": {
+    "s_7a36596305f54d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "08756a42-5d0b-4570-b98d-469e1e225896",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
