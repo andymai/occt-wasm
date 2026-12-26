@@ -1,8 +1,8 @@
 /**
  * A shell that OCCT cannot build is an error that says why, or a shell built another way. An
- * inward shell deeper than the solid allows says the depth is too large. An outward shell around a
- * concave edge, which OCCT returns as the input with a result that is not valid, is the offset
- * of the solid less the solid, cut at the plane of each open face.
+ * inward shell deeper than the solid allows says the depth is too large, or the solid too thin. An
+ * outward shell around a concave edge, which OCCT returns as the input with a result that is not
+ * valid, is the offset of the solid less the solid, cut at the plane of each open face.
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, beforeAll, afterEach, afterAll } from "vitest";
@@ -86,30 +86,37 @@ const outwardShellVolume = (t: number, join: "arc" | "intersection") => {
 describe("an inward shell deeper than the solid allows", () => {
     // The walls of a cylinder with radius 5 meet in the middle at thickness 5.
     const cylinder = () => kernel.makeCylinder(5, 20);
-    const failure = /operation failed, the depth is too large for this solid/;
 
     it.each([
-        ["shell", () => kernel.shell(cylinder(), flatFacesAt(cylinder(), 20), 5, TOLERANCE)],
+        [
+            "shell",
+            "the depth is too large for this solid",
+            (solid: number, open: number[]) => kernel.shell(solid, open, 5, TOLERANCE),
+        ],
+        // OCCT reports success for this join, with a result that is no smaller than the solid.
         [
             "shellWithJoin",
-            () => kernel.shell(cylinder(), flatFacesAt(cylinder(), 20), 5, TOLERANCE, JoinType.Intersection),
+            "the solid is too thin for this depth",
+            (solid: number, open: number[]) => kernel.shell(solid, open, 5, TOLERANCE, JoinType.Intersection),
         ],
         [
             "shellWithHistory",
-            () => {
-                const solid = cylinder();
-                return kernel.shellWithHistory(solid, flatFacesAt(solid, 20), 5, TOLERANCE, [], 1000);
-            },
+            "the depth is too large for this solid",
+            (solid: number, open: number[]) => kernel.shellWithHistory(solid, open, 5, TOLERANCE, [], 1000),
         ],
-    ])("%s says the depth is too large", (operation, call) => {
+    ])("%s says that %s", (operation, cause, call) => {
+        const solid = cylinder();
+        const open = flatFacesAt(solid, 20);
+        expect(open).toHaveLength(1);
+
         let error: any;
         try {
-            call();
+            call(solid, open);
         } catch (e) {
             error = e;
         }
         expect(error?.operation).toBe(operation === "shellWithJoin" ? "shell" : operation);
-        expect(error.message).toMatch(failure);
+        expect(error.message).toContain(`${operation}: operation failed, ${cause}`);
         expect(error.code).toBe(OcctErrorCode.ConstructionFailed);
     });
 
