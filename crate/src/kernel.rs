@@ -1144,6 +1144,10 @@ mod tests {
     #[test]
     fn a_deadline_that_passes_during_the_error_lookup_is_an_interruption() {
         if cfg!(debug_assertions) || WASM_BINARY.len() < 1024 {
+            assert!(
+                std::env::var_os("OCCT_WASM_REQUIRE_KERNEL").is_none(),
+                "OCCT_WASM_REQUIRE_KERNEL needs a release build with the real kernel"
+            );
             return;
         }
         let mut config = OcctKernel::engine_config();
