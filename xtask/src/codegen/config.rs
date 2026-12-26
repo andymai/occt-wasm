@@ -560,6 +560,58 @@ return store(splitter.Shape());",
         category: "booleans",
         return_type: ReturnType::ShapeId,
     },
+    // The core option setters of BRepAlgoAPI_Splitter (and its
+    // BRepAlgoAPI_BuilderAlgo / BOPAlgo_Options bases) that the wrapper can
+    // actually honour. Kept alongside split so the existing raw entry point
+    // keeps its arity; the TS wrapper dispatches between the two from its
+    // options argument. Post-build simplification is composed by callers from
+    // unifySameDomainWithin; parallel/OBB switches and history flags do not
+    // belong here because this build is single-threaded, OBB changes results
+    // on unbounded shapes, and split returns no history.
+    MethodSpec {
+        name: "splitWithOptions",
+        kind: MethodKind::CustomBody,
+        params: &[
+            FacadeParam::ShapeId("shapeId"),
+            FacadeParam::VectorShapeIds("toolIds"),
+            FacadeParam::Double("fuzzyValue"),
+            FacadeParam::Int("glue"),
+            FacadeParam::Bool("nonDestructive"),
+            FacadeParam::Bool("checkInverted"),
+        ],
+        occt_class: "",
+        ctor_args: "",
+        setup_code: "\
+NCollection_List<TopoDS_Shape> args;
+args.Append(get(shapeId));
+NCollection_List<TopoDS_Shape> tools;
+for (uint32_t tid : toolIds) {
+    tools.Append(get(tid));
+}
+BRepAlgoAPI_Splitter splitter;
+splitter.SetArguments(args);
+splitter.SetTools(tools);
+if (fuzzyValue > 0.0) splitter.SetFuzzyValue(fuzzyValue);
+switch (glue) {
+case 0: break;
+case 1: splitter.SetGlue(BOPAlgo_GlueShift); break;
+case 2: splitter.SetGlue(BOPAlgo_GlueFull); break;
+default: throw std::runtime_error(\"splitWithOptions: glue must be 0 (off), 1 (shift) or 2 (full)\");
+}
+splitter.SetNonDestructive(nonDestructive);
+splitter.SetCheckInverted(checkInverted);
+splitter.Build();
+if (!splitter.IsDone() || splitter.HasErrors()) {
+    throw std::runtime_error(\"splitWithOptions: operation failed\");
+}
+return store(splitter.Shape());",
+        includes: &[
+            "BRepAlgoAPI_Splitter.hxx", "BOPAlgo_GlueEnum.hxx",
+            "NCollection_List.hxx", "TopoDS_Shape.hxx",
+        ],
+        category: "booleans",
+        return_type: ReturnType::ShapeId,
+    },
     // ── Modeling ────────────────────────────────────────────────────
     MethodSpec {
         name: "extrude",
