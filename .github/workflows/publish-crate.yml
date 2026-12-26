@@ -106,7 +106,7 @@ jobs:
       - name: Run crate integration tests against the embedded WASM
         env:
           OCCT_WASM_REQUIRE_KERNEL: "1"
-        run: cargo test --release -p occt-wasm --test integration -- --test-threads=4
+        run: cargo test --release -p occt-wasm --lib --test integration -- --test-threads=4
 
       - name: Authenticate with crates.io (OIDC)
         id: auth

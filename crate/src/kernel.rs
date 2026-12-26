@@ -605,23 +605,27 @@ impl OcctKernel {
         Ok(())
     }
 
-    /// Read the last error message from the WASM module.
+    /// The error of a call that failed in OCCT, or the trap that stopped the
+    /// lookup of its message.
     #[cold]
     pub(crate) fn read_last_error(&mut self, operation: &str) -> OcctError {
-        let ptr = self.fn_get_error.call(&mut self.store, ()).unwrap_or(0);
-        let len = self.fn_get_error_len.call(&mut self.store, ()).unwrap_or(0);
-        let message = if ptr != 0 && len > 0 {
-            self.read_bytes(ptr as u32, len)
-                .ok()
-                .and_then(|b| String::from_utf8(b).ok())
-                .unwrap_or_else(|| "unknown error".to_owned())
-        } else {
-            "unknown error".to_owned()
-        };
-        OcctError::Operation {
-            operation: operation.to_owned(),
-            message,
+        match self.last_error_message() {
+            Ok(message) => OcctError::Operation {
+                operation: operation.to_owned(),
+                message: message.unwrap_or_else(|| "unknown error".to_owned()),
+            },
+            Err(trap) => trap,
         }
+    }
+
+    fn last_error_message(&mut self) -> OcctResult<Option<String>> {
+        let ptr = self.fn_get_error.call(&mut self.store, ())?;
+        let len = self.fn_get_error_len.call(&mut self.store, ())?;
+        if ptr == 0 || len == 0 {
+            return Ok(None);
+        }
+        let bytes = self.read_bytes(ptr as u32, len).ok();
+        Ok(bytes.and_then(|b| String::from_utf8(b).ok()))
     }
 
     // === Result buffer readers ===
@@ -1128,4 +1132,31 @@ fn decode_surface_data(
         _ => SurfaceData::Other { kind, bspline },
     };
     Ok(data)
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_deadline_that_passes_during_the_error_lookup_is_an_interruption() {
+        if cfg!(debug_assertions) || WASM_BINARY.len() < 1024 {
+            return;
+        }
+        let mut config = OcctKernel::engine_config();
+        config.epoch_interruption(true);
+        let engine = Engine::new(&config).unwrap();
+        let mut kernel = OcctKernel::from_module(&OcctKernel::compile(&engine).unwrap()).unwrap();
+        assert!(matches!(
+            kernel.read_last_error("fuse"),
+            OcctError::Operation { .. }
+        ));
+        kernel.set_epoch_deadline(1);
+        engine.increment_epoch();
+        assert!(matches!(
+            kernel.read_last_error("fuse"),
+            OcctError::Interrupted
+        ));
+    }
 }
