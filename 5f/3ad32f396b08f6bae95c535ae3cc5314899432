@@ -1,0 +1,23 @@
+test/reembed-wasmbr.test.ts
+  s_16e4c3aefa66e5::t_449de371b985b5 41,72-84,86-91,95
+scripts/bench-check.js
+  s_16e4c3aefa66e5::t_449de371b985b5 23-27,184
+scripts/reembed-wasmbr.sh
+  s_16e4c3aefa66e5::t_cf0681fbafdf25 64-66,75-77,79-81
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5f3ad32f396b08f6bae95c535ae3cc5314899432",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
