@@ -1,0 +1,16 @@
+scripts/reembed-wasmbr.sh
+  h_b755e1950659f4 64-66,68,123
+test/reembed-wasmbr.test.ts
+  h_b755e1950659f4 4,81-85,90-92,96
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c9a1954522ebb1e4970f9e1fd129d312e4831947",
+  "prompts": {},
+  "humans": {
+    "h_b755e1950659f4": {
+      "author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
