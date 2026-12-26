@@ -74,6 +74,7 @@ export {
     type ThreadGroove,
     type StepExportOptions,
     type StepSchema,
+    type SplitOptions,
     type SweepToleranceOptions,
     type TessellateOptions,
     type UVBounds,
@@ -143,6 +144,7 @@ import type {
     ShapeOrientation,
     ShapeType,
     StepExportOptions,
+    SplitOptions,
     SurfaceData,
     SurfaceFrame,
     SurfaceKind,
@@ -498,12 +500,33 @@ export class OcctKernel {
         });
     }
 
-    /** Split a shape using tool shapes as splitting surfaces (BOPAlgo_Splitter).
+    /**
+     * Split a shape using tool shapes as splitting surfaces
+     * (`BRepAlgoAPI_Splitter`). With no options this calls the plain `split`
+     * entry point; with options it forwards the splitter's fuzzy, glue,
+     * non-destructive and check-inverted setters.
      * @returns A compound of the split fragments
      * @throws OcctError */
-    split(shape: ShapeHandle, tools: ShapeHandle[]): ShapeHandle {
+    split(shape: ShapeHandle, tools: ShapeHandle[], options: SplitOptions = {}): ShapeHandle {
+        const { fuzzyValue, glue, nonDestructive, checkInverted } = options;
+        const hasOptions = [fuzzyValue, glue, nonDestructive, checkInverted]
+            .some((value) => value !== undefined);
         return wrap("split", () => {
-            return this.#withU32(tools, (vec) => handle(this.#raw.split(shape, vec)));
+            return this.#withU32(tools, (vec) => {
+                if (!hasOptions) {
+                    return handle(this.#raw.split(shape, vec));
+                }
+                return handle(
+                    this.#raw.splitWithOptions(
+                        shape,
+                        vec,
+                        fuzzyValue ?? 0,
+                        glue ?? BooleanGlue.Off,
+                        nonDestructive ?? false,
+                        checkInverted ?? true,
+                    ),
+                );
+            });
         });
     }
 

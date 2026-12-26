@@ -640,9 +640,10 @@ export enum BooleanOp {
 }
 
 /**
- * OCCT's gluing option for {@link OcctKernel.booleanOp}. It skips face/face
- * intersection where the operands only touch along coinciding faces, which is
- * faster but wrong if those faces actually cross.
+ * OCCT's gluing option for {@link OcctKernel.booleanOp} and
+ * {@link OcctKernel.split}. It skips face/face intersection where the
+ * operands only touch along coinciding faces, which is faster but wrong if
+ * those faces actually cross.
  */
 export enum BooleanGlue {
     /** Full intersection (the default). */
@@ -669,6 +670,30 @@ export interface BooleanOpOptions {
      * face hashes collects edge history alone. Left at 0, no history is collected.
      */
     hashUpperBound?: number;
+}
+
+/**
+ * Options for {@link OcctKernel.split}. They mirror the option setters of
+ * OCCT's `BRepAlgoAPI_Splitter` (including its `BRepAlgoAPI_BuilderAlgo` and
+ * `BOPAlgo_Options` bases) that change the splitter's geometry behavior.
+ * Defaults match the OCCT constructor defaults.
+ *
+ * Post-build simplification is not included: callers can compose it from
+ * {@link OcctKernel.unifySameDomainWithin} on the returned shape.
+ */
+export interface SplitOptions {
+    /** Fuzzy tolerance in model units; 0 (default) keeps OCCT's default tolerance. */
+    fuzzyValue?: number;
+    /** Gluing mode. Default `BooleanGlue.Off`. */
+    glue?: BooleanGlue;
+    /**
+     * Non-destructive mode: argument shapes are not modified, and a copy of a
+     * sub-shape is created in the result when it needs to be updated.
+     * Default `false`.
+     */
+    nonDestructive?: boolean;
+    /** Check input solids for inverted status. Default `true`. */
+    checkInverted?: boolean;
 }
 
 /** UV parameter bounds of a face surface. */
@@ -1061,7 +1086,7 @@ function parseFaultyEdges(message: string): ShapeHandle[] | undefined {
 }
 
 /** Operation categories used to infer error codes from context. */
-const BOOLEAN_OPS = new Set(["fuse", "cut", "common", "intersect", "section", "sectionPlane", "fuseAll", "cutAll", "split", "booleanPipeline", "fuseWithHistory", "cutWithHistory", "intersectWithHistory"]);
+const BOOLEAN_OPS = new Set(["fuse", "cut", "common", "intersect", "section", "sectionPlane", "fuseAll", "cutAll", "split", "splitWithOptions", "booleanPipeline", "fuseWithHistory", "cutWithHistory", "intersectWithHistory"]);
 const TESSELLATION_OPS = new Set(["tessellate", "wireframe", "meshShape", "meshBatch"]);
 const IO_OPS = new Set(["importStep", "exportStep", "importStl", "exportStl", "toBREP", "fromBREP", "toBREPBinary", "fromBREPBinary", "xcafExportSTEP", "xcafImportSTEP", "xcafExportGLTF", "xcafExportGLB", "xcafExportGLBWithOptions"]);
 const HEALING_OPS = new Set(["fixShape", "unifySameDomain", "unifySameDomainWithHistory", "healSolid", "healFace", "healWire", "fixFaceOrientations", "removeDegenerateEdges", "fixWireOnFace", "buildCurves3d"]);
