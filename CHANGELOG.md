@@ -1,5 +1,19 @@
 # Changelog
 
+## [5.29.0](https://github.com/andymai/occt-wasm/compare/v5.28.0...v5.29.0) (2026-12-26)
+
+
+### Features
+
+* **booleans:** add split options for BRepAlgoAPI_Splitter ([#648](https://github.com/andymai/occt-wasm/issues/648)) ([8c238f5](https://github.com/andymai/occt-wasm/commit/8c238f5abcecbcde9d8b40a8b534823312a4f9ad))
+* **facade:** add threadGrooveWithTolerance to build a thread's groove within a tolerance ([#635](https://github.com/andymai/occt-wasm/issues/635)) ([25e6d44](https://github.com/andymai/occt-wasm/commit/25e6d44e8a5d5b876d4e83d0b50fa8f0fecbc552))
+* **query:** add classifyPoint wrapping BRepClass3d_SolidClassifier ([#644](https://github.com/andymai/occt-wasm/issues/644)) ([41374de](https://github.com/andymai/occt-wasm/commit/41374dec0f9f9bbad7e3deb36929acf73d3e0e8a))
+
+
+### Bug Fixes
+
+* **crate:** require wasmtime 48.0.12 ([#637](https://github.com/andymai/occt-wasm/issues/637)) ([d5c250e](https://github.com/andymai/occt-wasm/commit/d5c250e9f3ae90b070baabd6a8ee0e5795bf589c))
+
 ## [5.28.0](https://github.com/andymai/occt-wasm/compare/v5.27.1...v5.28.0) (2026-12-15)
 
 
