@@ -81,7 +81,7 @@ describe("classifyPoint", () => {
         expect(kernel.classifyPoint(box, { x: 10 + 1e-8, y: 5, z: 5 }, 1e-7)).toBe("on");
     });
 
-    it("classifies a point in the hole of a compound through two cylinders", () => {
+    it("classifies points in and between the two boxes of a compound", () => {
         // Compound is classified as a whole: a point inside a solid of the
         // compound is "in", a point in the gap between them is "out".
         const a = kernel.makeBox(4, 4, 4);

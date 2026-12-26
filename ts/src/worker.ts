@@ -143,6 +143,7 @@ export interface OcctWorkerProxy {
     surfaceNormal(face: ShapeHandle, u: number, v: number): Promise<Vec3>;
     uvBounds(face: ShapeHandle): Promise<UVBounds>;
     classifyPointOnFace(face: ShapeHandle, u: number, v: number): Promise<PointClassification>;
+    classifyPoint(shape: ShapeHandle, point: Vec3, tolerance: number): Promise<PointClassification>;
 
     // Curves
     curveType(edge: ShapeHandle): Promise<CurveKind>;
