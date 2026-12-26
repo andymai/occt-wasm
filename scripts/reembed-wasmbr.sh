@@ -61,6 +61,10 @@ if [[ -n "$pr" ]]; then
     gh pr checkout "$pr" || die "gh pr checkout $pr failed"
 fi
 
+# A PR can replace the blob with a symlink, and `cp` below would then write
+# through it to a file outside the repository.
+[[ "$(git ls-files -s -- "$BLOB")" == "100644 "* ]] || die "$BLOB is not a regular file on this branch"
+
 branch=$(git rev-parse --abbrev-ref HEAD)
 head=$(git rev-parse HEAD)
 echo "Branch $branch is at $head"
