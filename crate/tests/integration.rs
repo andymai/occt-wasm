@@ -11,7 +11,7 @@
 
 use std::sync::OnceLock;
 
-use occt_wasm::wasmtime::{Engine, Module, StoreLimitsBuilder};
+use occt_wasm::wasmtime::{Engine, Module, ResourceLimiter, StoreLimitsBuilder};
 use occt_wasm::{
     CurveGeometry, DocumentHandle, OcctError, OcctKernel, ShapeHandle, SurfaceData, Vec3,
 };
@@ -153,6 +153,66 @@ fn memory_limit_stops_the_call_that_exceeds_it() {
         Err(e) => panic!("expected a memory limit error, got {e:?}"),
         Ok(mesh) => panic!("{} triangles fit under the cap", mesh.indices.len() / 3),
     }
+}
+
+/// Moves the epoch when the guest asks for memory, so always during a call.
+struct TickOnGrowth(Engine);
+
+impl ResourceLimiter for TickOnGrowth {
+    fn memory_growing(
+        &mut self,
+        current: usize,
+        _desired: usize,
+        _maximum: Option<usize>,
+    ) -> occt_wasm::wasmtime::Result<bool> {
+        if current > 0 {
+            self.0.increment_epoch();
+        }
+        Ok(true)
+    }
+
+    fn table_growing(
+        &mut self,
+        _current: usize,
+        _desired: usize,
+        _maximum: Option<usize>,
+    ) -> occt_wasm::wasmtime::Result<bool> {
+        Ok(true)
+    }
+}
+
+/// Compiles a module of its own, because epoch checks are part of the
+/// generated code and [`shared_module`] has none.
+#[test]
+fn epoch_deadline_stops_a_call() {
+    if shared_module().is_none() {
+        return;
+    }
+    let mut config = OcctKernel::engine_config();
+    config.epoch_interruption(true);
+    let engine = Engine::new(&config).unwrap();
+    let module = OcctKernel::compile(&engine).unwrap();
+    engine.increment_epoch();
+
+    let mut unlimited = OcctKernel::from_module(&module).unwrap();
+    let shape = unlimited.make_box(1.0, 2.0, 3.0).unwrap();
+    engine.increment_epoch();
+    assert!((unlimited.get_volume(shape).unwrap() - 6.0).abs() < 1e-9);
+
+    let mut kernel =
+        OcctKernel::from_module_with_limiter(&module, TickOnGrowth(engine.clone())).unwrap();
+    let sphere = kernel.make_sphere(10.0).unwrap();
+    kernel.set_epoch_deadline(1);
+    match kernel.tessellate(sphere, 0.0005, 0.01) {
+        Err(OcctError::Interrupted) => {}
+        Err(e) => panic!("expected an interruption, got {e:?}"),
+        Ok(mesh) => panic!("{} triangles past the deadline", mesh.indices.len() / 3),
+    }
+
+    unlimited.set_epoch_deadline(1);
+    unlimited.set_epoch_deadline(u64::MAX);
+    engine.increment_epoch();
+    assert!((unlimited.get_volume(shape).unwrap() - 6.0).abs() < 1e-9);
 }
 
 #[test]

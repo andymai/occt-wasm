@@ -123,7 +123,39 @@ match kernel.import_step(&std::fs::read_to_string("part.step")?) {
 # Ok::<(), Box<dyn std::error::Error>>(())
 ```
 
-The module starts with 128 MiB of linear memory, so a smaller cap fails instantiation. After a `MemoryLimit` or `Runtime` error the kernel's state is undefined: drop it and create a new one from the same module.
+The module starts with 128 MiB of linear memory, so a smaller cap fails instantiation. After a `MemoryLimit`, `Interrupted` or `Runtime` error the kernel's state is undefined: drop it and create a new one from the same module.
+
+## Time limits
+
+Turn on wasmtime's epoch interruption, move the epoch from a timer thread, and set a deadline before each call that you want to limit. A call that passes the deadline stops with `OcctError::Interrupted`:
+
+```rust,no_run
+use std::time::Duration;
+
+use occt_wasm::{OcctError, OcctKernel};
+use occt_wasm::wasmtime::Engine;
+
+let mut config = OcctKernel::engine_config();
+config.epoch_interruption(true);
+let engine = Engine::new(&config)?;
+let ticker = engine.clone();
+std::thread::spawn(move || loop {
+    std::thread::sleep(Duration::from_millis(100));
+    ticker.increment_epoch();
+});
+
+let mut kernel = OcctKernel::from_module(&OcctKernel::compile(&engine)?)?;
+let step = std::fs::read_to_string("part.step")?;
+kernel.set_epoch_deadline(50);
+match kernel.import_step(&step) {
+    Ok(shape) => { /* ... */ }
+    Err(OcctError::Interrupted) => eprintln!("part.step took more than 5 seconds"),
+    Err(e) => return Err(e.into()),
+}
+# Ok::<(), Box<dyn std::error::Error>>(())
+```
+
+A new kernel has no deadline. A deadline stays until the next `set_epoch_deadline`, and `u64::MAX` removes it. It stops only WebAssembly code. The Rust code that copies a result, such as a large mesh, does not stop, so a call can end later than its deadline.
 
 ## Errors
 

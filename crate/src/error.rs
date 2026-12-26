@@ -27,6 +27,15 @@ pub enum OcctError {
         requested: usize,
     },
 
+    /// The epoch deadline set with
+    /// [`OcctKernel::set_epoch_deadline()`](crate::OcctKernel::set_epoch_deadline)
+    /// passed during a call.
+    ///
+    /// The call stopped partway through, so the kernel's state is undefined:
+    /// drop it and instantiate a new one.
+    #[error("interrupted: the epoch deadline passed")]
+    Interrupted,
+
     /// The WASM runtime encountered an error.
     ///
     /// A trap inside OCCT ends up here too. It stops the call partway
@@ -42,11 +51,12 @@ pub enum OcctError {
 
 impl From<wasmtime::Error> for OcctError {
     fn from(error: wasmtime::Error) -> Self {
-        match error.downcast_ref::<MemoryLimitExceeded>() {
-            Some(&MemoryLimitExceeded { current, requested }) => {
-                Self::MemoryLimit { current, requested }
-            }
-            None => Self::Runtime(error),
+        if let Some(&MemoryLimitExceeded { current, requested }) = error.downcast_ref() {
+            return Self::MemoryLimit { current, requested };
+        }
+        match error.downcast_ref() {
+            Some(wasmtime::Trap::Interrupt) => Self::Interrupted,
+            _ => Self::Runtime(error),
         }
     }
 }
