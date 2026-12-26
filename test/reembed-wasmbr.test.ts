@@ -75,8 +75,8 @@ describe("reembed-wasmbr.sh", () => {
         symlinkSync(victim, join(repo, BLOB));
         commitAll();
         const { status, stderr } = reembed();
-        expect(status).toBe(1);
-        expect(stderr).toContain("is not a regular file");
         expect(readFileSync(victim, "utf8")).toBe("untouched");
+        expect(stderr).toContain("is not a regular file");
+        expect(status).toBe(1);
     });
 });
