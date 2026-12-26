@@ -437,6 +437,13 @@ export interface OcctRawKernel {
     getFaceCylinderData(faceId: number): EmbindVectorF64;
     projectPointOnFace(faceId: number, x: number, y: number, z: number): EmbindVectorF64;
     classifyPointOnFace(faceId: number, u: number, v: number): string;
+    classifyPoint(
+        id: number,
+        x: number,
+        y: number,
+        z: number,
+        tolerance: number,
+    ): string;
     bsplineSurface(flatPoints: EmbindVectorF64, rows: number, cols: number): number;
     nurbsSurface(flatPoles: EmbindVectorF64, weights: EmbindVectorF64, knotsU: EmbindVectorF64, knotsV: EmbindVectorF64, multsU: EmbindVectorI32, multsV: EmbindVectorI32, layout: EmbindVectorI32): number;
 

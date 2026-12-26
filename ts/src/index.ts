@@ -2347,6 +2347,25 @@ export class OcctKernel {
         );
     }
 
+    /**
+     * Classify a point relative to a shape's solid interior
+     * (BRepClass3d_SolidClassifier): `"in"`, `"on"` (boundary within
+     * `tolerance`) or `"out"`.
+     */
+    classifyPoint(
+        shape: ShapeHandle,
+        point: Vec3,
+        tolerance: number,
+    ): PointClassification {
+        return wrap("classifyPoint", () =>
+            asEnum<PointClassification>(
+                this.#raw.classifyPoint(shape, point.x, point.y, point.z, tolerance),
+                POINT_CLASSIFICATION_VALUES,
+                "point classification",
+            ),
+        );
+    }
+
     /** Create a BSpline surface from a grid of control points. */
     bsplineSurface(controlPoints: Vec3[], rows: number, cols: number): ShapeHandle {
         return wrap("bsplineSurface", () => {

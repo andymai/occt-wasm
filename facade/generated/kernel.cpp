@@ -4490,6 +4490,25 @@ std::string OcctKernel::classifyPointOnFace(uint32_t faceId, double u, double v)
     }
 }
 
+std::string OcctKernel::classifyPoint(uint32_t id, double x, double y, double z, double tolerance) {
+    try {
+        BRepClass3d_SolidClassifier classifier(get(id));
+        classifier.Perform(gp_Pnt(x, y, z), tolerance);
+        switch (classifier.State()) {
+        case TopAbs_IN:
+            return "in";
+        case TopAbs_OUT:
+            return "out";
+        case TopAbs_ON:
+            return "on";
+        default:
+            return "unknown";
+        }
+    } catch (const Standard_Failure& e) {
+        throw std::runtime_error(failureMessage("classifyPoint", e));
+    }
+}
+
 bool OcctKernel::hasTriangulation(uint32_t id) {
     try {
         for (TopExp_Explorer ex(get(id), TopAbs_FACE); ex.More(); ex.Next()) {

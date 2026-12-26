@@ -825,6 +825,7 @@ class OcctKernel {
     std::vector<double> getFaceCylinderData(uint32_t faceId);
     std::vector<double> projectPointOnFace(uint32_t faceId, double x, double y, double z);
     std::string classifyPointOnFace(uint32_t faceId, double u, double v);
+    std::string classifyPoint(uint32_t id, double x, double y, double z, double tolerance);
 
     // --- Curve ops ---
     std::string curveType(uint32_t edgeId);

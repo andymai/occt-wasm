@@ -311,6 +311,7 @@ EMSCRIPTEN_BINDINGS(occt_wasm) {
         .function("uvFromPoint", &OcctKernel::uvFromPoint)
         .function("projectPointOnFace", &OcctKernel::projectPointOnFace)
         .function("classifyPointOnFace", &OcctKernel::classifyPointOnFace)
+        .function("classifyPoint", &OcctKernel::classifyPoint)
         .function("hasTriangulation", &OcctKernel::hasTriangulation)
         .function("queryBatch", &OcctKernel::queryBatch)
 
