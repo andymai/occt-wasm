@@ -76,29 +76,34 @@ describe("split options", () => {
         expect(kernel.getVolume(merged)).toBeCloseTo(1000, 6);
     });
 
-    it("forwards glue and changes how coincident faces are intersected", () => {
-        const a = kernel.makeBox(10, 10, 10);
-        const b = kernel.translate(kernel.makeBox(10, 10, 10), 0, 10, 0);
-        const fused = kernel.fuse(a, b);
-        const tool = kernel.translate(kernel.makeBox(5, 5, 20), 8, 5, -5);
+    // Gluing is for operands that only touch: Shift where the faces overlap in
+    // part, Full where they coincide. The result is then that of Off.
+    for (const [mode, shift, faces] of [["Shift", 5, 7], ["Full", 0, 6]] as const) {
+        it(`gives the result of Off with glue ${mode} where the shapes only touch`, () => {
+            const box = kernel.makeBox(10, 10, 10);
+            const tool = kernel.translate(kernel.makeBox(10, 10, 10), 10, shift, 0);
+            for (const glue of [mod.BooleanGlue.Off, mod.BooleanGlue[mode]]) {
+                const result = kernel.split(box, [tool], { glue });
+                expect(kernel.isValid(result)).toBe(true);
+                expect(splitSolids(result)).toBe(1);
+                expect(kernel.getSubShapes(result, "face").length).toBe(faces);
+                expect(kernel.getVolume(result)).toBeCloseTo(1000, 6);
+            }
+        });
+    }
 
-        const off = kernel.split(fused, [tool], { glue: mod.BooleanGlue.Off });
-        const shift = kernel.split(fused, [tool], { glue: mod.BooleanGlue.Shift });
-        const full = kernel.split(fused, [tool], { glue: mod.BooleanGlue.Full });
+    it("forwards glue, which skips the intersection of faces that cross", () => {
+        expect(splitSolids(freshSplit({ glue: mod.BooleanGlue.Off }).result)).toBe(2);
+        expect(splitSolids(freshSplit({ glue: mod.BooleanGlue.Full }).result)).toBe(1);
+    });
 
-        expect(splitSolids(off)).toBe(2);
-        expect(kernel.getSubShapes(off, "face").length).toBe(16);
-        expect(splitSolids(shift)).toBe(1);
-        expect(kernel.getSubShapes(shift, "face").length).toBe(10);
-        expect(kernel.getSubShapes(shift, "edge").length).toBe(24);
-        expect(splitSolids(full)).toBe(1);
-        expect(kernel.getSubShapes(full, "face").length).toBe(10);
-        expect(kernel.getSubShapes(full, "edge").length).toBe(22);
-
-        for (const result of [off, shift, full]) {
-            expect(kernel.isValid(result)).toBe(true);
-            expect(kernel.getVolume(result)).toBeCloseTo(2000, 6);
+    it("reads options from getters on a class instance", () => {
+        class Options {
+            get glue() {
+                return 99;
+            }
         }
+        expect(() => freshSplit(new Options() as unknown as Record<string, unknown>)).toThrow(/glue/);
     });
 
     it("accepts all supported options in one call", () => {

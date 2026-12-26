@@ -508,26 +508,22 @@ export class OcctKernel {
      * @returns A compound of the split fragments
      * @throws OcctError */
     split(shape: ShapeHandle, tools: ShapeHandle[], options: SplitOptions = {}): ShapeHandle {
-        const hasOptions = Object.keys(options).length > 0;
+        const { fuzzyValue, glue, nonDestructive, checkInverted } = options;
+        const hasOptions = [fuzzyValue, glue, nonDestructive, checkInverted]
+            .some((value) => value !== undefined);
         return wrap("split", () => {
             return this.#withU32(tools, (vec) => {
                 if (!hasOptions) {
                     return handle(this.#raw.split(shape, vec));
                 }
-                const {
-                    fuzzyValue = 0,
-                    glue = BooleanGlue.Off,
-                    nonDestructive = false,
-                    checkInverted = true,
-                } = options;
                 return handle(
                     this.#raw.splitWithOptions(
                         shape,
                         vec,
-                        fuzzyValue,
-                        glue,
-                        nonDestructive,
-                        checkInverted,
+                        fuzzyValue ?? 0,
+                        glue ?? BooleanGlue.Off,
+                        nonDestructive ?? false,
+                        checkInverted ?? true,
                     ),
                 );
             });
