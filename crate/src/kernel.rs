@@ -238,7 +238,9 @@ impl OcctKernel {
     /// `u64::MAX` removes one.
     ///
     /// A call that passes the deadline returns [`OcctError::Interrupted`].
-    /// After that error the kernel's state is undefined: drop it, and
+    /// The deadline stops only WebAssembly code. The copy of a finished result
+    /// into Rust, such as a large mesh, runs to its end and returns `Ok`.
+    /// After an interruption the kernel's state is undefined: drop it, and
     /// instantiate a new one from the same module.
     ///
     /// # Example

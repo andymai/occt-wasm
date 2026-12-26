@@ -145,8 +145,9 @@ std::thread::spawn(move || loop {
 });
 
 let mut kernel = OcctKernel::from_module(&OcctKernel::compile(&engine)?)?;
+let step = std::fs::read_to_string("part.step")?;
 kernel.set_epoch_deadline(50);
-match kernel.import_step(&std::fs::read_to_string("part.step")?) {
+match kernel.import_step(&step) {
     Ok(shape) => { /* ... */ }
     Err(OcctError::Interrupted) => eprintln!("part.step took more than 5 seconds"),
     Err(e) => return Err(e.into()),
@@ -154,7 +155,7 @@ match kernel.import_step(&std::fs::read_to_string("part.step")?) {
 # Ok::<(), Box<dyn std::error::Error>>(())
 ```
 
-A new kernel has no deadline. A deadline stays until the next `set_epoch_deadline`, and `u64::MAX` removes it.
+A new kernel has no deadline. A deadline stays until the next `set_epoch_deadline`, and `u64::MAX` removes it. It stops only the WebAssembly code: the copy of a finished result into Rust, such as a large mesh, runs to its end.
 
 ## Errors
 

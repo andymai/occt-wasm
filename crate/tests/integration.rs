@@ -11,7 +11,7 @@
 
 use std::sync::OnceLock;
 
-use occt_wasm::wasmtime::{Engine, Module, StoreLimitsBuilder};
+use occt_wasm::wasmtime::{Engine, Module, ResourceLimiter, StoreLimitsBuilder};
 use occt_wasm::{
     CurveGeometry, DocumentHandle, OcctError, OcctKernel, ShapeHandle, SurfaceData, Vec3,
 };
@@ -155,6 +155,32 @@ fn memory_limit_stops_the_call_that_exceeds_it() {
     }
 }
 
+/// Moves the epoch when the guest asks for memory, so always during a call.
+struct TickOnGrowth(Engine);
+
+impl ResourceLimiter for TickOnGrowth {
+    fn memory_growing(
+        &mut self,
+        current: usize,
+        _desired: usize,
+        _maximum: Option<usize>,
+    ) -> occt_wasm::wasmtime::Result<bool> {
+        if current > 0 {
+            self.0.increment_epoch();
+        }
+        Ok(true)
+    }
+
+    fn table_growing(
+        &mut self,
+        _current: usize,
+        _desired: usize,
+        _maximum: Option<usize>,
+    ) -> occt_wasm::wasmtime::Result<bool> {
+        Ok(true)
+    }
+}
+
 /// Compiles a module of its own, because epoch checks are part of the
 /// generated code and [`shared_module`] has none.
 #[test]
@@ -173,22 +199,14 @@ fn epoch_deadline_stops_a_call() {
     engine.increment_epoch();
     assert!((unlimited.get_volume(shape).unwrap() - 6.0).abs() < 1e-9);
 
-    let mut kernel = OcctKernel::from_module(&module).unwrap();
-    kernel.set_epoch_deadline(1);
+    let mut kernel =
+        OcctKernel::from_module_with_limiter(&module, TickOnGrowth(engine.clone())).unwrap();
     let sphere = kernel.make_sphere(10.0).unwrap();
-    let ticker = std::thread::spawn({
-        let engine = engine.clone();
-        move || {
-            std::thread::sleep(std::time::Duration::from_millis(50));
-            engine.increment_epoch();
-        }
-    });
-    let stopped = kernel.tessellate(sphere, 0.0005, 0.01);
-    ticker.join().unwrap();
-    match stopped {
+    kernel.set_epoch_deadline(1);
+    match kernel.tessellate(sphere, 0.0005, 0.01) {
         Err(OcctError::Interrupted) => {}
         Err(e) => panic!("expected an interruption, got {e:?}"),
-        Ok(mesh) => panic!("{} triangles before the tick", mesh.indices.len() / 3),
+        Ok(mesh) => panic!("{} triangles past the deadline", mesh.indices.len() / 3),
     }
 
     unlimited.set_epoch_deadline(1);
