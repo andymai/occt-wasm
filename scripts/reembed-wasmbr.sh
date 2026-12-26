@@ -64,7 +64,9 @@ fi
 # A PR can put a symlink in place of the blob or its folder, or a folder with a
 # symlink in it in place of the blob. `cp` below would then write through the link
 # to a file outside the repository.
-[[ "$(realpath -m "$BLOB")" == "$(pwd -P)/$BLOB" ]] || die "$BLOB is a symlink, or is in a folder that is one"
+for path in crate crate/src "$BLOB"; do
+    [[ ! -L "$path" ]] || die "$path is a symlink"
+done
 [[ ! -d "$BLOB" ]] || die "$BLOB is a folder"
 
 branch=$(git rev-parse --abbrev-ref HEAD)
@@ -105,7 +107,7 @@ fresh="$tmp/occt-wasm.wasm.br"
 # module, of a plausible size. Mirrors the publish-crate.yml sanity checks so a
 # truncated or placeholder blob never reaches a commit.
 brotli -t "$fresh" 2>/dev/null || die "downloaded blob is not valid brotli"
-size=$(stat -c%s "$fresh")
+size=$(wc -c <"$fresh" | tr -d ' ')
 ((size > 1000000)) || die "blob is suspiciously small ($size bytes) — likely a placeholder"
 # Check the WASM magic on the decompressed bytes. Decompress to a file rather
 # than piping brotli into `head`, which closes the pipe after 4 bytes and would
@@ -120,7 +122,7 @@ if [[ -f "$BLOB" ]] && cmp -s "$fresh" "$BLOB"; then
     exit 0
 fi
 
-cp -T "$fresh" "$BLOB"
+cp "$fresh" "$BLOB"
 git add "$BLOB"
 git commit -q -m "build(crate): re-embed occt-wasm.wasm.br
 
