@@ -105,6 +105,16 @@ describe("bench-check", () => {
         expect(stdout).toContain("REGRESSION: gridfinity plate cutAll 3×3");
     });
 
+    it("fails a change that slows half of the benchmarks at once", () => {
+        const results = scale(1);
+        const booleans = Object.keys(BASELINE).filter((name) => /fuse|cut|boolean|translate/i.test(name));
+        expect(booleans).toHaveLength(6);
+        for (const name of booleans) results[name] *= 1.2;
+        const { status, stdout } = check(results);
+        expect(status).toBe(1);
+        for (const name of booleans) expect(stdout).toContain(`REGRESSION: ${name}`);
+    });
+
     it("ignores a large relative move that is under the sub-millisecond floor", () => {
         const results = scale(1);
         results["mesh sphere (tol=0.01)"] *= 1.5; // 0.47ms -> 0.71ms, +50% but +0.24ms

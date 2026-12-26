@@ -13,13 +13,16 @@
  * ubuntu-latest runners, and the difference is uniform: a slow runner is slow on
  * every benchmark at once. Comparing raw medians against raw medians therefore
  * measures which machine drew the job, not the code, and no baseline value makes
- * the gate both quiet and sensitive. Dividing every result by the median of the
- * per-benchmark result/baseline ratios cancels the machine, so a single
- * benchmark moving against the trend is what trips the gate.
+ * the gate both quiet and sensitive. Dividing every result by the lower
+ * quartile of the per-benchmark result/baseline ratios cancels the machine, so
+ * the benchmarks that move against the trend trip the gate. The lower quartile,
+ * not the median: a change can slow half of the benchmarks at once (all booleans
+ * share one code path), and the median would then take that slowdown as the
+ * speed of the runner.
  *
- * The blind spot is a change that slows every benchmark by the same factor:
- * normalization absorbs it. The factor is printed on every run so that case
- * stays visible in the log.
+ * The blind spot is a change that slows more than three quarters of the
+ * benchmarks by the same factor: normalization absorbs it. The factor is printed
+ * on every run so that case stays visible in the log.
  *
  * Reads results from benchmarks/last-run.json, which test/bench.test.ts writes
  * directly via fs. (It used to parse the markdown table from vitest's stdout,
@@ -55,8 +58,8 @@ const THRESHOLD = 0.15; // 15% relative regression threshold
 // is that a real sub-1ms regression on a fast benchmark reads as noise, but on a
 // shared runner it is not separable from noise anyway.
 const MIN_ABSOLUTE_MS = 1.0;
-// Below this many shared benchmarks the median ratio is too easily swung by a
-// real regression, so normalization is skipped rather than trusted.
+// Below this many shared benchmarks the factor is too easily swung by a real
+// regression, so normalization is skipped rather than trusted.
 const MIN_SHARED_FOR_NORMALIZATION = 5;
 
 if (!existsSync(RESULTS_PATH)) {
@@ -110,10 +113,9 @@ if (missing.length > 0) {
     process.exit(1);
 }
 
-const medianOf = (values) => {
+const lowerQuartileOf = (values) => {
     const sorted = [...values].sort((a, b) => a - b);
-    const mid = sorted.length >> 1;
-    return sorted.length % 2 === 0 ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid];
+    return sorted[(sorted.length - 1) >> 2];
 };
 
 const sharedRatios = Object.entries(results)
@@ -121,16 +123,16 @@ const sharedRatios = Object.entries(results)
     .map(([name, value]) => value / baseline[name]);
 
 const normalizing = sharedRatios.length >= MIN_SHARED_FOR_NORMALIZATION;
-const runnerFactor = normalizing ? medianOf(sharedRatios) : 1;
+const runnerFactor = normalizing ? lowerQuartileOf(sharedRatios) : 1;
 
 if (!normalizing) {
     console.log(`\nOnly ${sharedRatios.length} benchmark(s) shared with the baseline; comparing raw medians.`);
 } else {
-    console.log(`\nRunner speed factor: ${runnerFactor.toFixed(2)}× (median of ${sharedRatios.length} result/baseline ratios).`);
+    console.log(`\nRunner speed factor: ${runnerFactor.toFixed(2)}× (lower quartile of ${sharedRatios.length} result/baseline ratios).`);
     console.log('Results are divided by it, so comparisons are against baseline-equivalent hardware.');
     if (Math.abs(runnerFactor - 1) > THRESHOLD) {
-        console.log(`NOTE: every benchmark moved ~${((runnerFactor - 1) * 100).toFixed(0)}% together. That is normally runner speed,`);
-        console.log('but a change that shifts all benchmarks uniformly would look identical. Check the raw values below.');
+        console.log(`NOTE: most benchmarks moved ~${((runnerFactor - 1) * 100).toFixed(0)}% together. That is normally runner speed,`);
+        console.log('but a change that shifts them uniformly would look identical. Check the raw values below.');
     }
 }
 
