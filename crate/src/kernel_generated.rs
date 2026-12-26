@@ -290,6 +290,7 @@ pub(crate) struct GeneratedFuncs {
     fn_uv_from_point: TypedFunc<(u32, f64, f64, f64), i32>,
     fn_project_point_on_face: TypedFunc<(u32, f64, f64, f64), i32>,
     fn_classify_point_on_face: TypedFunc<(u32, f64, f64), i32>,
+    fn_classify_point: TypedFunc<(u32, f64, f64, f64, f64), i32>,
     fn_curve_type: TypedFunc<(u32,), i32>,
     fn_curve_data: TypedFunc<(u32,), i32>,
     fn_curve_point_at_param: TypedFunc<(u32, f64), i32>,
@@ -626,6 +627,7 @@ impl GeneratedFuncs {
                 .get_typed_func(&mut store, "occt_project_point_on_face")?,
             fn_classify_point_on_face: instance
                 .get_typed_func(&mut store, "occt_classify_point_on_face")?,
+            fn_classify_point: instance.get_typed_func(&mut store, "occt_classify_point")?,
             fn_curve_type: instance.get_typed_func(&mut store, "occt_curve_type")?,
             fn_curve_data: instance.get_typed_func(&mut store, "occt_curve_data")?,
             fn_curve_point_at_param: instance
@@ -4017,6 +4019,24 @@ impl crate::kernel::OcctKernel {
             .call(&mut self.store, (face_id.0, u, v))?;
         if len < 0 {
             return Err(self.read_last_error("classify_point_on_face"));
+        }
+        self.read_string_result()
+    }
+
+    pub fn classify_point(
+        &mut self,
+        id: ShapeHandle,
+        x: f64,
+        y: f64,
+        z: f64,
+        tolerance: f64,
+    ) -> OcctResult<String> {
+        let len = self
+            .generated
+            .fn_classify_point
+            .call(&mut self.store, (id.0, x, y, z, tolerance))?;
+        if len < 0 {
+            return Err(self.read_last_error("classify_point"));
         }
         self.read_string_result()
     }

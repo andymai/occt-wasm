@@ -4022,6 +4022,39 @@ default:
         category: "query",
         return_type: ReturnType::String,
     },
+    MethodSpec {
+        name: "classifyPoint",
+        kind: MethodKind::CustomBody,
+        params: &[
+            FacadeParam::ShapeId("id"),
+            FacadeParam::Double("x"),
+            FacadeParam::Double("y"),
+            FacadeParam::Double("z"),
+            FacadeParam::Double("tolerance"),
+        ],
+        occt_class: "",
+        ctor_args: "",
+        setup_code: "\
+BRepClass3d_SolidClassifier classifier(get(id));
+classifier.Perform(gp_Pnt(x, y, z), tolerance);
+switch (classifier.State()) {
+case TopAbs_IN:
+    return \"in\";
+case TopAbs_OUT:
+    return \"out\";
+case TopAbs_ON:
+    return \"on\";
+default:
+    return \"unknown\";
+}",
+        includes: &[
+            "BRepClass3d_SolidClassifier.hxx",
+            "gp_Pnt.hxx",
+            "TopAbs_State.hxx",
+        ],
+        category: "query",
+        return_type: ReturnType::String,
+    },
     // ── Curve ──────────────────────────────────────────────────────
     MethodSpec {
         name: "curveType",
