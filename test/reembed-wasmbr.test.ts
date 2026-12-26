@@ -1,7 +1,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { brotliCompressSync } from "node:zlib";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -78,21 +78,22 @@ describe("reembed-wasmbr.sh", () => {
         expect(readFileSync(join(repo, BLOB))).toEqual(readFileSync(join(root, "fresh.br")));
     });
 
-    it.each(["blob", "folder"])("refuses a %s that the branch replaced with a symlink", (kind) => {
+    it.each([
+        ["a symlink in place of the blob", BLOB, "symlink"],
+        ["a symlink in place of its folder", "crate/src", "symlink"],
+        ["a folder that holds a symlink", `${BLOB}/occt-wasm.wasm.br`, "is a folder"],
+    ])("refuses %s", (_, link, message) => {
         const outside = join(root, "outside");
         const victim = join(outside, "occt-wasm.wasm.br");
         mkdirSync(outside);
         writeFileSync(victim, "untouched");
-        if (kind === "blob") {
-            symlinkSync(victim, join(repo, BLOB));
-        } else {
-            rmSync(join(repo, "crate/src"), { recursive: true });
-            symlinkSync(outside, join(repo, "crate/src"));
-        }
+        rmSync(join(repo, link), { recursive: true, force: true });
+        mkdirSync(dirname(join(repo, link)), { recursive: true });
+        symlinkSync(link === "crate/src" ? outside : victim, join(repo, link));
         commitAll();
         const { status, stderr } = reembed();
         expect(readFileSync(victim, "utf8")).toBe("untouched");
-        expect(stderr).toContain("symlink");
+        expect(stderr).toContain(message);
         expect(status).toBe(1);
     });
 });

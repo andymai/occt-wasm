@@ -61,9 +61,11 @@ if [[ -n "$pr" ]]; then
     gh pr checkout "$pr" || die "gh pr checkout $pr failed"
 fi
 
-# A PR can replace the blob or its folder with a symlink, and `cp` below would
-# then write through it to a file outside the repository.
+# A PR can put a symlink in place of the blob or its folder, or a folder with a
+# symlink in it in place of the blob. `cp` below would then write through the link
+# to a file outside the repository.
 [[ "$(realpath -m "$BLOB")" == "$(pwd -P)/$BLOB" ]] || die "$BLOB is a symlink, or is in a folder that is one"
+[[ ! -d "$BLOB" ]] || die "$BLOB is a folder"
 
 branch=$(git rev-parse --abbrev-ref HEAD)
 head=$(git rev-parse HEAD)
@@ -118,7 +120,7 @@ if [[ -f "$BLOB" ]] && cmp -s "$fresh" "$BLOB"; then
     exit 0
 fi
 
-cp "$fresh" "$BLOB"
+cp -T "$fresh" "$BLOB"
 git add "$BLOB"
 git commit -q -m "build(crate): re-embed occt-wasm.wasm.br
 
