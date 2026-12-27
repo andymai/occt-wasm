@@ -119,6 +119,8 @@ void unwrapEdgeCurves(const TopoDS_Shape& shape);
 TopoDS_Shape soleMember(const TopoDS_Shape& shape);
 // OCCT's offset builders can report success and hold no shape, or an empty one.
 const TopoDS_Shape& requireShape(const TopoDS_Shape& shape, const char* op);
+// Every hash the facade reports is a remainder by this bound, and a zero divisor traps.
+void requireHashUpperBound(int hashUpperBound);
 // The text of an error that names its operation. OCCT raises some failures with no text, and
 // an error that reads "shell: " says nothing, so the text is then the name of the exception.
 std::string failureMessage(const char* op, const Standard_Failure& failure);

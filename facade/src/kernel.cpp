@@ -561,6 +561,12 @@ const TopoDS_Shape& requireShape(const TopoDS_Shape& shape, const char* op) {
     return shape;
 }
 
+void requireHashUpperBound(int hashUpperBound) {
+    if (hashUpperBound <= 0) {
+        throw std::runtime_error("hashUpperBound must be positive");
+    }
+}
+
 std::string failureMessage(const char* op, const Standard_Failure& failure) {
     const char* what = failure.what();
     return std::string(op) + ": " +

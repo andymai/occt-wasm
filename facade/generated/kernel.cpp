@@ -1134,10 +1134,7 @@ struct EvolutionLists {
 static void appendEvolution(EvolutionData& evo, BRepBuilderAPI_MakeShape& maker,
                             const TopoDS_Shape& inputShape, TopologyIndex& result,
                             const std::unordered_set<int>& tracked, int hashUpperBound) {
-    // Every hash is a remainder by this bound, and a zero divisor traps.
-    if (hashUpperBound <= 0) {
-        throw std::runtime_error("hashUpperBound must be positive");
-    }
+    requireHashUpperBound(hashUpperBound);
     auto hashShape = [&](const TopoDS_Shape& s) -> int {
         return static_cast<int>(TopTools_ShapeMapHasher{}(s) % static_cast<size_t>(hashUpperBound));
     };
@@ -3897,6 +3894,7 @@ int OcctKernel::subShapeCount(uint32_t id, const std::string& shapeType) {
 
 std::vector<int> OcctKernel::subShapeHashes(uint32_t id, const std::string& shapeType, int hashUpperBound) {
     try {
+        requireHashUpperBound(hashUpperBound);
         TopologyIndex scratch(get(id));
         const TopologyIndex::Map& map = topologyFor(id, scratch).of(parseShapeType(shapeType));
         std::vector<int> result;
@@ -3949,6 +3947,7 @@ bool OcctKernel::isNull(uint32_t id) {
 
 int OcctKernel::hashCode(uint32_t id, int upperBound) {
     try {
+        requireHashUpperBound(upperBound);
         return static_cast<int>(TopTools_ShapeMapHasher{}(get(id)) % static_cast<size_t>(upperBound));
     } catch (const Standard_Failure& e) {
         throw std::runtime_error(failureMessage("hashCode", e));
@@ -3988,6 +3987,7 @@ std::vector<uint32_t> OcctKernel::iterShapes(uint32_t id) {
 
 std::vector<int> OcctKernel::edgeToFaceMap(uint32_t id, int hashUpperBound) {
     try {
+        requireHashUpperBound(hashUpperBound);
         const auto& shape = get(id);
         std::vector<int> result;
         auto hashShape = [&](const TopoDS_Shape& s) -> int {

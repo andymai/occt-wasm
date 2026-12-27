@@ -3195,6 +3195,7 @@ return topologyFor(id, scratch).count(parseShapeType(shapeType));",
         // Deduplicated sub-shape hashes with no per-sub-shape arena handle,
         // mirroring edgeToFaceMap's handle-free hash reporting (see issue #206).
         setup_code: "\
+requireHashUpperBound(hashUpperBound);
 TopologyIndex scratch(get(id));
 const TopologyIndex::Map& map = topologyFor(id, scratch).of(parseShapeType(shapeType));
 std::vector<int> result;
@@ -3266,7 +3267,9 @@ return dist.Value();",
         params: &[FacadeParam::ShapeId("id"), FacadeParam::Int("upperBound")],
         occt_class: "",
         ctor_args: "",
-        setup_code: "return static_cast<int>(TopTools_ShapeMapHasher{}(get(id)) % static_cast<size_t>(upperBound));",
+        setup_code: "\
+requireHashUpperBound(upperBound);
+return static_cast<int>(TopTools_ShapeMapHasher{}(get(id)) % static_cast<size_t>(upperBound));",
         includes: &["TopTools_ShapeMapHasher.hxx"],
         category: "topology",
         return_type: ReturnType::Int,
@@ -3317,6 +3320,7 @@ return result.take();",
         occt_class: "",
         ctor_args: "",
         setup_code: "\
+requireHashUpperBound(hashUpperBound);
 const auto& shape = get(id);
 std::vector<int> result;
 auto hashShape = [&](const TopoDS_Shape& s) -> int {
