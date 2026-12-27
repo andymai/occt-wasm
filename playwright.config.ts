@@ -7,7 +7,6 @@ export default defineConfig({
     timeout: 90_000,
     projects: [
         { name: "chromium", use: { ...devices["Desktop Chrome"] } },
-        // Firefox 121+ ships WASM tail calls, the build's binding requirement.
         {
             name: "firefox",
             use: {

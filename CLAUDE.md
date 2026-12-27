@@ -10,7 +10,7 @@ Prerequisites: Rust 1.95 (pinned in `rust-toolchain.toml`), emsdk 5.0.3. Buildin
 
 ```bash
 cargo xtask build-occt           # OCCT static libs (slow; only after an OCCT bump)
-cargo xtask build [--release]    # OCCT (if missing) + facade → dist/occt-wasm.{js,wasm}; --release adds LTO + wasm-opt
+cargo xtask build [--release]    # OCCT (if missing) + facade → dist/occt-wasm.{js,wasm}; --release adds -O3 + wasm-opt
 cargo xtask build-wasi --release # Standalone WASI .wasm → brotli → crate/src/occt-wasm.wasm.br
 cargo xtask codegen              # Regenerate the facade from specs (see "Codegen")
 cargo xtask test                 # Vitest — requires a prior build (loads dist/occt-wasm.wasm)
@@ -60,7 +60,7 @@ That translation has a hard floor: a bad access inside OCCT is a **WASM trap**, 
 - Releases: release-please keeps two components, each with its own release PR. The npm package (path `.`) publishes to npm (OIDC) from `release.yml`. A manual dispatch builds and publishes the tag in its `tag` input. The crate (path `crate`, tag `crate-vX.Y.Z`) bumps `crate/Cargo.toml`, `Cargo.lock`, `html_root_url` and the tag line in `crate/SOURCE.txt`, and `release.yml` then dispatches `publish-crate.yml` (OIDC). A commit counts for the crate when it touches `crate/`, which every facade PR does through its `wasm.br` re-embed. `crate` is in the npm package's `exclude-paths`, so a commit that touches only `crate/` cuts no npm release. Release-please matches an exclude path only as a directory prefix, so the `Cargo.lock` entry has no effect. A crate change that also touches `Cargo.lock`, such as a dependency bump, cuts an npm release too. Leave that npm release PR open until a real npm change joins it. A commit that touches `xtask/` as well still bumps npm, since codegen changes can reach the facade.
 
 ## Conventions
-- Rust edition 2024, brepkit-level lints (deny `unsafe`/`unwrap`/`panic`). C++ clang-format (LLVM, 4-space, 100 col). TS strict, ESM-only, branded `ShapeHandle`.
+- Rust edition 2024, brepkit-level lints (deny `unsafe`/`unwrap`/`panic`). C++ clang-format (LLVM, 4-space, 100 col), but not for `facade/generated`. TS strict, ESM-only, branded `ShapeHandle`.
 - A README fence tagged ` ```typescript check ` is compiled against `ts/src` by `scripts/check-doc-snippets.mjs`. A fragment names the context it assumes — ` ```typescript check kernel,a,b ` — and those are declared for it; unknown names fail with a pointer to the `CONTEXT` map. Mark every sample whose API calls should stay correct. Only samples needing third-party types (e.g. the `vite.config.ts` one) stay unmarked.
 - Conventional Commits; scopes seen in history: `facade`, `xtask`, `ts`, `crate`, `docker`, `ci`, `docs`, `bench`, `test`.
 - RapidJSON headers are isolated in `3rdparty/` (gitignored; fetched by `scripts/fetch-rapidjson.sh`) to avoid Emscripten/glibc conflicts.

@@ -21,7 +21,7 @@ try {
 
     // Mass properties.
     const inertia = kernel.getInertia(box);
-    console.log("Inertia tensor (row-major, about origin):");
+    console.log("Inertia tensor (row-major, about the center of mass):");
     for (let r = 0; r < 3; r++) {
         console.log("  " + inertia.slice(r * 3, r * 3 + 3).map((n) => n.toFixed(1)).join("  "));
     }
