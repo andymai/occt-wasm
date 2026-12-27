@@ -1,0 +1,16 @@
+ts/src/index.ts
+  h_b755e1950659f4 2655,3440,3533,3559
+ts/src/views.ts
+  h_b755e1950659f4 269
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "81275fdb2dcc872d539fbf42a95f7271ec65af05",
+  "prompts": {},
+  "humans": {
+    "h_b755e1950659f4": {
+      "author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
