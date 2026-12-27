@@ -1,0 +1,29 @@
+facade/generated/kernel.cpp
+  s_16e4c3aefa66e5::t_98e505d6bc3e95 1137,3897,3950,3990
+facade/include/occt_kernel.h
+  s_16e4c3aefa66e5::t_cb9fcbfd66a3bc 122-123
+facade/src/kernel.cpp
+  s_16e4c3aefa66e5::t_ba723cc30198bf 564-569
+test/api-coverage.test.ts
+  s_16e4c3aefa66e5::t_fbc6390aa77542 761-768
+xtask/src/codegen/config.rs
+  s_16e4c3aefa66e5::t_bd246cee0bca21 3198,3270-3272,3323
+xtask/src/codegen/emitter.rs
+  s_16e4c3aefa66e5::t_0bdccef17e789d 1497
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "18fefed2f4dd1d9e38c7365d298bb7a028a77a14",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
