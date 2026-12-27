@@ -304,6 +304,13 @@ GltfWriteOptions gltfWriteOptions(const std::string& unit, const std::string& no
                                   const std::string& meshNameFormat, bool forceUVExport,
                                   const char* op);
 
+// Triangulates `shape` in place, and keeps the mesh it holds when that is fine enough. Every
+// method that needs a mesh calls this and not BRepMesh_IncrementalMesh, which compares only the
+// linear deflection of a stored mesh and returns one with a coarser angle as it is. A mesh read
+// from a file does not tell its angle, so it counts as fine enough.
+void triangulate(const TopoDS_Shape& shape, double linearDeflection, double angularDeflection,
+                 bool relative, const char* op);
+
 // GLB bytes for an XCAF document: tessellates its free shapes, then writes the
 // document as `options` asks.
 std::string writeGlb(const Handle(TDocStd_Document) & doc, double linDeflection,

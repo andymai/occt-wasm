@@ -86,6 +86,7 @@
 #include <OSD_FileSystem.hxx>
 #include <Poly_Triangle.hxx>
 #include <Poly_Triangulation.hxx>
+#include <Poly_TriangulationParameters.hxx>
 #include <Precision.hxx>
 #include <Quantity_Color.hxx>
 #include <RWGltf_CafWriter.hxx>
@@ -3194,6 +3195,33 @@ GltfWriteOptions gltfWriteOptions(const std::string& unit, const std::string& no
     return options;
 }
 
+void triangulate(const TopoDS_Shape& shape, double linearDeflection, double angularDeflection,
+                 bool relative, const char* op) {
+    // BRepMesh has the same lower limits, but a NaN passes them and can keep it running forever.
+    if (!std::isfinite(linearDeflection) || linearDeflection < Precision::Confusion() ||
+        !std::isfinite(angularDeflection) || angularDeflection < Precision::Angular()) {
+        throw std::runtime_error(std::string(op) +
+                                 ": the deflections must be finite, the linear one at least 1e-7 "
+                                 "and the angular one at least 1e-12");
+    }
+    for (TopExp_Explorer ex(shape, TopAbs_FACE); ex.More(); ex.Next()) {
+        TopLoc_Location location;
+        const Handle(Poly_Triangulation)& mesh =
+            BRep_Tool::Triangulation(TopoDS::Face(ex.Current()), location);
+        if (!mesh.IsNull() && !mesh->Parameters().IsNull() &&
+            mesh->Parameters()->Angle() > angularDeflection) {
+            // The whole shape: an edge takes its points from the mesh of any face it still has.
+            BRepTools::Clean(shape);
+            break;
+        }
+    }
+    const BRepMesh_IncrementalMesh mesher(shape, linearDeflection, relative, angularDeflection,
+                                          false);
+    if (!mesher.IsDone()) {
+        throw std::runtime_error(std::string(op) + ": meshing failed");
+    }
+}
+
 std::string writeGlb(const Handle(TDocStd_Document) & doc, double linDeflection,
                      double angDeflection, const GltfWriteOptions& options, const char* op) {
     Handle(XCAFDoc_ShapeTool) shapeTool = XCAFDoc_DocumentTool::ShapeTool(doc->Main());
@@ -3202,8 +3230,7 @@ std::string writeGlb(const Handle(TDocStd_Document) & doc, double linDeflection,
     for (int i = 1; i <= labels.Length(); ++i) {
         TopoDS_Shape shape;
         if (shapeTool->GetShape(labels.Value(i), shape)) {
-            BRepMesh_IncrementalMesh mesh(shape, linDeflection, Standard_False, angDeflection,
-                                          Standard_True);
+            triangulate(shape, linDeflection, angDeflection, false, op);
         }
     }
 
@@ -3535,10 +3562,7 @@ MeshData OcctKernel::buildMeshData(uint32_t id, double linearDeflection, double 
     const TopoDS_Shape& shape = get(id);
     TopologyIndex scratch(shape);
     TopologyIndex& index = topologyFor(id, scratch);
-    BRepMesh_IncrementalMesh mesher(shape, linearDeflection, relative, angularDeflection, false);
-    if (!mesher.IsDone()) {
-        throw std::runtime_error("tessellate: meshing failed");
-    }
+    triangulate(shape, linearDeflection, angularDeflection, relative, "tessellate");
 
     // Cache each face's triangulation during this single traversal so the fill
     // pass below reuses it instead of re-exploring the shape and re-fetching

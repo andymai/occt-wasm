@@ -4578,6 +4578,7 @@ std::vector<double> OcctKernel::queryBatch(std::vector<uint32_t> ids) {
               result.push_back(com.X()); result.push_back(com.Y()); result.push_back(com.Z()); }
             result.push_back(static_cast<double>(shape.ShapeType()));
             { BRepCheck_Analyzer checker(shape); result.push_back(checker.IsValid() ? 1.0 : 0.0); }
+            // Reserved: the crate and raw callers read rows of 14 values.
             result.push_back(0.0);
         }
         return result;
@@ -5623,9 +5624,7 @@ std::string OcctKernel::exportStepWithOptions(uint32_t id, const std::string& un
 std::string OcctKernel::exportStl(uint32_t id, double linearDeflection, bool ascii) {
     try {
         const auto& shape = get(id);
-        
-        // Mesh the shape first
-        BRepMesh_IncrementalMesh mesher(shape, linearDeflection, false, 0.5, false);
+        triangulate(shape, linearDeflection, 0.5, false, "exportStl");
         
         StlAPI_Writer writer;
         writer.ASCIIMode() = ascii;
@@ -6495,7 +6494,6 @@ MeshBatchData OcctKernel::meshBatch(std::vector<uint32_t> ids, double linearDefl
             Handle(Poly_Triangulation) tri;
             gp_Trsf trsf;
             TopoDS_Face face;
-            size_t shapeIdx;
         };
         
         struct ShapeMesh {
@@ -6509,10 +6507,9 @@ MeshBatchData OcctKernel::meshBatch(std::vector<uint32_t> ids, double linearDefl
         int totalTris = 0;
         
         // First pass: mesh all shapes, cache face data, count totals
-        for (size_t si = 0; si < ids.size(); si++) {
-            const auto& shape = get(ids[si]);
-            BRepMesh_IncrementalMesh mesher(shape, linearDeflection, false, angularDeflection,
-                                            false);
+        for (uint32_t id : ids) {
+            const auto& shape = get(id);
+            triangulate(shape, linearDeflection, angularDeflection, false, "meshBatch");
         
             int shapeNodes = 0;
             int shapeTris = 0;
@@ -6524,7 +6521,7 @@ MeshBatchData OcctKernel::meshBatch(std::vector<uint32_t> ids, double linearDefl
                     continue;
                 shapeNodes += tri->NbNodes();
                 shapeTris += tri->NbTriangles();
-                faceCache.push_back({tri, loc.Transformation(), face, si});
+                faceCache.push_back({tri, loc.Transformation(), face});
             }
             shapeMeshes.push_back({totalNodes * 3, shapeNodes * 3, totalTris * 3, shapeTris * 3});
             totalNodes += shapeNodes;
