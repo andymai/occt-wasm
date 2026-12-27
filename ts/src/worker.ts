@@ -17,7 +17,7 @@
 
 import * as Comlink from "comlink";
 import type { InitOptions, ShapeHandle, Mesh, BoundingBox, BoundingBoxOptions, Vec3, TessellateOptions, WireframeOptions, ShapeType, EdgeData, MeshBatchData, ProjectionData, NurbsCurveData, CurvatureData, UVBounds, ShapeOrientation, PointClassification, SurfaceData, SurfaceKind, CurveData, CurveKind, ShapeQueryResult, IndexedAncestors } from "./types.js";
-import type { BooleanOp, BooleanOpOptions, ChamferDistance, EvolutionData, FilletRadius, JoinType, NeutralPlane, OffsetFacesOptions, SplitOptions, StepExportOptions, TransitionMode } from "./types.js";
+import type { BooleanOp, BooleanOpOptions, ChamferDistance, EvolutionData, FilletRadius, JoinType, NeutralPlane, OffsetFacesOptions, SplitOptions, StepExportOptions, SubShapeType, TransitionMode } from "./types.js";
 
 /**
  * Async proxy to an OcctKernel running in a Web Worker.
@@ -101,11 +101,11 @@ export interface OcctWorkerProxy {
     isWire(shape: ShapeHandle): Promise<boolean>;
     isVertex(shape: ShapeHandle): Promise<boolean>;
     isShell(shape: ShapeHandle): Promise<boolean>;
-    getSubShapes(shape: ShapeHandle, type: "vertex" | "edge" | "wire" | "face" | "shell" | "solid"): Promise<ShapeHandle[]>;
-    subShapeCount(shape: ShapeHandle, type: "vertex" | "edge" | "wire" | "face" | "shell" | "solid"): Promise<number>;
-    subShapeHashes(shape: ShapeHandle, type: "vertex" | "edge" | "wire" | "face" | "shell" | "solid", hashUpperBound: number): Promise<number[]>;
-    subShapesIndexed(shape: ShapeHandle, part: ShapeHandle, type: "vertex" | "edge" | "wire" | "face" | "shell" | "solid"): Promise<number[]>;
-    ancestorsIndexed(shape: ShapeHandle, subType: "vertex" | "edge" | "wire" | "face" | "shell", ancestorType: "edge" | "wire" | "face" | "shell" | "solid"): Promise<IndexedAncestors>;
+    getSubShapes(shape: ShapeHandle, type: SubShapeType): Promise<ShapeHandle[]>;
+    subShapeCount(shape: ShapeHandle, type: SubShapeType): Promise<number>;
+    subShapeHashes(shape: ShapeHandle, type: SubShapeType, hashUpperBound: number): Promise<number[]>;
+    subShapesIndexed(shape: ShapeHandle, part: ShapeHandle, type: SubShapeType): Promise<number[]>;
+    ancestorsIndexed(shape: ShapeHandle, subType: Exclude<SubShapeType, "compound">, ancestorType: Exclude<SubShapeType, "vertex">): Promise<IndexedAncestors>;
     distanceBetween(a: ShapeHandle, b: ShapeHandle): Promise<number>;
     isSame(a: ShapeHandle, b: ShapeHandle): Promise<boolean>;
     isNull(shape: ShapeHandle): Promise<boolean>;

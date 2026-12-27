@@ -352,6 +352,12 @@ export const SHAPE_TYPES = [
 /** TopAbs_ShapeEnum value returned by getShapeType. */
 export type ShapeType = (typeof SHAPE_TYPES)[number];
 
+/**
+ * A kind of sub-shape to look for. The search does not look inside a shape that
+ * it finds, so `"compound"` gives the outer compound and not the ones in it.
+ */
+export type SubShapeType = Exclude<ShapeType, "shape">;
+
 /** TopAbs_Orientation values returned by shapeOrientation. */
 export const SHAPE_ORIENTATIONS = ["forward", "reversed", "internal", "external"] as const;
 /** TopAbs_Orientation value returned by shapeOrientation. */

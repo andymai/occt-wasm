@@ -146,6 +146,14 @@ describe("ancestorsIndexed", () => {
         expect(runs(kernel.ancestorsIndexed(both, "vertex", "edge"))).toEqual(expected(both, "vertex", "edge"));
     });
 
+    it("names the outer compound as the holder of each solid", () => {
+        const inner = kernel.makeCompound([kernel.makeBox(1, 1, 1), kernel.makeBox(2, 2, 2)]);
+        const outer = kernel.makeCompound([inner, kernel.makeBox(3, 3, 3)]);
+        expect(kernel.getSubShapes(outer, "compound")).toHaveLength(1);
+        expect(runs(kernel.ancestorsIndexed(outer, "solid", "compound"))).toEqual([[0], [0], [0]]);
+        expect(runs(kernel.ancestorsIndexed(outer, "solid", "compsolid"))).toEqual([[], [], []]);
+    });
+
     it("refuses a holder kind that does not hold the sub-shape kind", () => {
         const box = kernel.makeBox(1, 1, 1);
         const before = raw.topologyIndexCount();
