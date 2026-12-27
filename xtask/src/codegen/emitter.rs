@@ -303,6 +303,7 @@ fn collect_includes(methods: &[&MethodSpec]) -> BTreeSet<String> {
         .iter()
         .any(|m| matches!(m.return_type, ReturnType::EvolutionData))
     {
+        includes.insert("BRepBuilderAPI_MakeShape.hxx".to_owned());
         includes.insert("TopExp.hxx".to_owned());
         includes.insert("TopExp_Explorer.hxx".to_owned());
         includes.insert("NCollection_IndexedMap.hxx".to_owned());
@@ -1991,13 +1992,6 @@ pub fn emit_kernel(methods: &[&MethodSpec]) -> String {
     buf.trim_end().to_owned() + "\n"
 }
 
-/// Generate the contents of `facade/generated/bindings.cpp` as a reference
-/// file.
-///
-/// This is **not** compiled or linked. It shows the `.function()` lines that
-/// belong in the hand-written `facade/src/bindings.cpp` inside the
-/// `class_<OcctKernel>("OcctKernel")` block.
-/// Close an Embind chain: replace the trailing `)\n` with `);\n`.
 /// Bind a `ReturnType::Bytes` method through a lambda that copies the bytes
 /// into a fresh `Uint8Array`. Binding the member directly would hand Embind a
 /// `std::string`, which it decodes as UTF-8 and so mangles every byte >= 0x80.
@@ -2029,11 +2023,14 @@ fn emit_bytes_binding(buf: &mut String, spec: &MethodSpec) {
     let _ = writeln!(buf, "        }})");
 }
 
+/// Close an Embind chain: replace the trailing `)\n` with `);\n`.
 fn close_embind_chain(buf: &mut String) {
-    if buf.ends_with(")\n") {
-        buf.truncate(buf.len() - 2);
-        buf.push_str(");\n");
-    }
+    assert!(
+        buf.ends_with(")\n"),
+        "the Embind chain must end with `)` and a newline"
+    );
+    buf.truncate(buf.len() - 1);
+    buf.push_str(";\n");
 }
 
 /// Generate the contents of `facade/generated/bindings.cpp`.
@@ -2440,6 +2437,72 @@ mod tests {
         assert!(output.contains("static std::string chamferFailure("));
         assert!(output.contains("[faulty edges: "));
         assert!(output.contains("#include <ChFi3d_ChBuilder.hxx>"));
+    }
+
+    #[test]
+    fn kernel_setup_shape_runs_setup_code_before_the_maker() {
+        static TRANSLATE: MethodSpec = MethodSpec {
+            name: "translate",
+            kind: MethodKind::SetupShape,
+            params: &[FacadeParam::ShapeId("id"), FacadeParam::Double("dx")],
+            return_type: ReturnType::ShapeId,
+            occt_class: "BRepBuilderAPI_Transform",
+            ctor_args: "get(id), trsf, true",
+            setup_code: "gp_Trsf trsf;\ntrsf.SetTranslation(gp_Vec(dx, 0, 0));",
+            includes: &["gp_Trsf.hxx"],
+            category: "transforms",
+        };
+        let output = emit_kernel(&[&TRANSLATE]);
+
+        assert!(output.contains(
+            "\
+uint32_t OcctKernel::translate(uint32_t id, double dx) {
+    try {
+        gp_Trsf trsf;
+        trsf.SetTranslation(gp_Vec(dx, 0, 0));
+        BRepBuilderAPI_Transform maker(get(id), trsf, true);
+        return store(maker.Shape());
+    } catch (const Standard_Failure& e) {
+        throw std::runtime_error(failureMessage(\"translate\", e));
+    }
+}"
+        ));
+        assert!(output.contains("#include <BRepBuilderAPI_Transform.hxx>"));
+        assert!(output.contains("#include <gp_Trsf.hxx>"));
+    }
+
+    #[test]
+    fn history_methods_include_the_class_that_the_helper_takes() {
+        static WITH_HISTORY: MethodSpec = MethodSpec {
+            name: "fuseWithHistory",
+            kind: MethodKind::CustomBody,
+            params: &[FacadeParam::ShapeId("a")],
+            return_type: ReturnType::EvolutionData,
+            occt_class: "",
+            ctor_args: "",
+            setup_code: "return {};",
+            includes: &[],
+            category: "evolution",
+        };
+        let output = emit_kernel(&[&WITH_HISTORY]);
+
+        assert!(
+            output.contains("static EvolutionData buildEvolution(BRepBuilderAPI_MakeShape& maker")
+        );
+        assert!(output.contains("#include <BRepBuilderAPI_MakeShape.hxx>"));
+    }
+
+    #[test]
+    fn closing_an_embind_chain_ends_the_statement() {
+        let mut chain = "        .function(\"fuse\", &OcctKernel::fuse)\n".to_owned();
+        close_embind_chain(&mut chain);
+        assert_eq!(chain, "        .function(\"fuse\", &OcctKernel::fuse);\n");
+    }
+
+    #[test]
+    #[should_panic(expected = "the Embind chain must end with `)`")]
+    fn closing_an_embind_chain_refuses_another_end() {
+        close_embind_chain(&mut "        .function(\"fuse\", &OcctKernel::fuse);\n".to_owned());
     }
 
     #[test]

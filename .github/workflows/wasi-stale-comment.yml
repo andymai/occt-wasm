@@ -33,28 +33,33 @@ jobs:
           REPO: ${{ github.repository }}
           RUN_ID: ${{ github.event.workflow_run.id }}
           SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
           CONCLUSION: ${{ github.event.workflow_run.conclusion }}
         shell: bash
         run: |
           set -euo pipefail
           marker="<!-- wasmbr-stale -->"
 
-          # workflow_run.pull_requests is empty for fork PRs, so resolve the PR
-          # from the head commit instead.
-          pr=$(gh api "repos/$REPO/commits/$SHA/pulls" \
-                 --jq 'map(select(.state == "open")) | .[0].number' 2>/dev/null || true)
-          if [[ -z "$pr" || "$pr" == "null" ]]; then
-            echo "No open PR for $SHA; nothing to do."
+          # workflow_run.pull_requests and commits/$SHA/pulls are both empty for
+          # fork PRs, so find the PR by its branch. A run for an older commit of
+          # the branch says nothing about the blob at the head.
+          pr=$(gh api -X GET "repos/$REPO/pulls" -f state=open -f head="$HEAD_OWNER:$HEAD_BRANCH" \
+                 --jq 'map(select(.head.sha == env.SHA)) | .[0].number // empty' 2>/dev/null || true)
+          if [[ -z "$pr" ]]; then
+            echo "No open PR with $SHA at its head; nothing to do."
             exit 0
           fi
 
+          # --jq runs on each page, so print one id for each match and keep the first.
           existing=$(gh api "repos/$REPO/issues/$pr/comments" --paginate \
-                       --jq "map(select(.body | contains(\"$marker\"))) | .[0].id" 2>/dev/null || true)
+                       --jq ".[] | select(.body | contains(\"$marker\")) | .id" 2>/dev/null || true)
+          existing=${existing%%$'\n'*}
 
           if [[ "$CONCLUSION" == "success" ]]; then
             # Keep a prior hint honest once the blob is fresh again; never create
             # a comment on success.
-            if [[ -n "$existing" && "$existing" != "null" ]]; then
+            if [[ -n "$existing" ]]; then
               gh api -X PATCH "repos/$REPO/issues/comments/$existing" \
                 -f body="$marker"$'\n'"✓ The embedded WASI blob is back in sync — **Build WASI** passed on the latest commit." >/dev/null
               echo "Marked PR #$pr hint resolved."
@@ -85,7 +90,7 @@ jobs:
 
           It takes CI's freshly-built blob (a local rebuild isn't byte-identical) and commits it here. Nothing for the PR author to do."
 
-          if [[ -n "$existing" && "$existing" != "null" ]]; then
+          if [[ -n "$existing" ]]; then
             gh api -X PATCH "repos/$REPO/issues/comments/$existing" -f body="$body" >/dev/null
             echo "Updated hint on PR #$pr."
           else

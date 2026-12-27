@@ -405,10 +405,10 @@ pub fn build(release: bool, size: bool) -> Result<()> {
         eprintln!("Step 1: OCCT static libs found, skipping.");
     }
 
-    // Step 1b: Run codegen if generated facade is missing
+    // Step 1c: Run codegen if generated facade is missing
     let gen_kernel = root.join("facade/generated/kernel.cpp");
     if !gen_kernel.exists() {
-        eprintln!("Step 1b: Generated facade not found, running codegen...");
+        eprintln!("Step 1c: Generated facade not found, running codegen...");
         crate::codegen::run::run()?;
     }
 

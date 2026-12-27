@@ -78,4 +78,13 @@ describe("two-operand boolean results", () => {
         const result = kernel.booleanPipeline(a, [0, 1], [b, hole]);
         expect(kernel.getVolume(result)).toBeCloseTo(1875 - 2 * 2 * 10, 6);
     });
+
+    it("booleanPipeline with no operations gives a new handle to its base", () => {
+        const base = kernel.makeBox(10, 10, 10);
+        const result = kernel.booleanPipeline(base, [], []);
+        expect(result).not.toBe(base);
+        expect(kernel.isSame(result, base)).toBe(true);
+        kernel.release(base);
+        expect(kernel.getVolume(result)).toBeCloseTo(1000, 6);
+    });
 });
