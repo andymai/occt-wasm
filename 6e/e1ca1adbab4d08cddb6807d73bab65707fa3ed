@@ -1,0 +1,21 @@
+test/api-coverage.test.ts
+  s_16e4c3aefa66e5::t_0076cd1883f5af 1120-1128,1131-1134,1136-1138
+test/classify-point.test.ts
+  s_16e4c3aefa66e5::t_10833df814c000 33-43
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6ee1ca1adbab4d08cddb6807d73bab65707fa3ed",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
