@@ -4959,11 +4959,6 @@ uint32_t OcctKernel::approximatePointsWithOptions(std::vector<double> flatPoints
             throw std::runtime_error(
                 "approximatePointsWithOptions: the tolerance must be positive and finite");
         }
-        // OCCT does not return when the minimum degree is above the maximum degree.
-        if (minDegree < 1 || minDegree > maxDegree || maxDegree > Geom_BSplineCurve::MaxDegree()) {
-            throw std::runtime_error(
-                "approximatePointsWithOptions: the degrees must be 1 <= minDegree <= maxDegree <= 25");
-        }
         
         NCollection_Array1<gp_Pnt> pts(1, nPts);
         for (int i = 0; i < nPts; i++) {
@@ -4993,6 +4988,11 @@ uint32_t OcctKernel::approximatePointsWithOptions(std::vector<double> flatPoints
             approx.Init(pts, smoothingWeights[0], smoothingWeights[1], smoothingWeights[2], maxDegree,
                         GeomAbs_C2, tolerance);
         } else {
+            // OCCT does not return when the minimum degree is above the maximum degree.
+            if (minDegree < 1 || minDegree > maxDegree || maxDegree > Geom_BSplineCurve::MaxDegree()) {
+                throw std::runtime_error(
+                    "approximatePointsWithOptions: the degrees must be 1 <= minDegree <= maxDegree <= 25");
+            }
             approx.Init(pts, minDegree, maxDegree, GeomAbs_C2, tolerance);
         }
         if (!approx.IsDone()) {

@@ -67,6 +67,23 @@ describe("approximatePoints", () => {
         expect(range).toEqual(plain);
     });
 
+    it.each<[ApproximatePointsOptions, number]>([
+        [{ maxDegree: 2 }, 2],
+        [{ minDegree: 10 }, 10],
+    ])("moves the default of the other end for %o", (options, degree) => {
+        const edge = kernel.approximatePoints(wave(12), { tolerance: 0.1, ...options });
+        expect(kernel.getNurbsCurveData(edge).degree).toBe(degree);
+    });
+
+    it("does not use a minimum degree with smoothing", () => {
+        const options: ApproximatePointsOptions = { tolerance: 0.1, smoothing: [1, 1, 1] };
+        const plain = kernel.getNurbsCurveData(kernel.approximatePoints(wave(12), options));
+        for (const minDegree of [0, 9, 20]) {
+            const edge = kernel.approximatePoints(wave(12), { ...options, minDegree });
+            expect(kernel.getNurbsCurveData(edge)).toEqual(plain);
+        }
+    });
+
     it("smooths a curve with weights and stays near the points", () => {
         const points = wave(12);
         const plain = kernel.approximatePoints(points, { tolerance: 0.1, maxDegree: 6 });
@@ -81,6 +98,11 @@ describe("approximatePoints", () => {
         ["a minimum degree above the maximum degree", 12, { minDegree: 6, maxDegree: 4 }, /minDegree <= maxDegree/],
         ["a minimum degree of 0", 12, { minDegree: 0 }, /1 <= minDegree/],
         ["a maximum degree of 26", 12, { maxDegree: 26 }, /maxDegree <= 25/],
+        ["a range that is above 25", 12, { minDegree: 26 }, /maxDegree <= 25/],
+        ["degrees with a fraction", 12, { minDegree: 3.9, maxDegree: 3.1 }, /must be integers, got 3.9/],
+        ["a maximum degree with a fraction", 12, { maxDegree: 25.5 }, /must be integers, got 25.5/],
+        ["a minimum degree that is not a number", 12, { minDegree: NaN }, /must be integers, got NaN/],
+        ["a maximum degree that is not finite", 12, { maxDegree: Infinity }, /must be integers, got Infinity/],
         ["a tolerance of 0", 12, { tolerance: 0, maxDegree: 6 }, /tolerance must be positive/],
         ["a tolerance that is not a number", 12, { tolerance: NaN, maxDegree: 6 }, /tolerance must be positive/],
         ["one point", 1, { maxDegree: 6 }, /at least 2 points/],

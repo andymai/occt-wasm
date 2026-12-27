@@ -2575,12 +2575,19 @@ export class OcctKernel {
             typeof options === "number" ? { tolerance: options } : options;
         const hasOptions = [minDegree, maxDegree, smoothing].some((value) => value !== undefined);
         return wrap("approximatePoints", () => {
+            for (const degree of [minDegree, maxDegree]) {
+                if (degree !== undefined && !Number.isInteger(degree)) {
+                    throw new Error(`minDegree and maxDegree must be integers, got ${degree}`);
+                }
+            }
+            const lowest = minDegree ?? Math.min(3, maxDegree ?? 3);
+            const highest = maxDegree ?? (smoothing ? 8 : Math.max(8, lowest));
             const flat = this.#flattenPoints(points);
             try {
                 if (!hasOptions) return handle(this.#raw.approximatePoints(flat, tolerance));
                 return this.#withF64([...(smoothing ?? [])], (weights) =>
                     handle(this.#raw.approximatePointsWithOptions(
-                        flat, tolerance, minDegree ?? 3, maxDegree ?? 8, weights,
+                        flat, tolerance, lowest, highest, weights,
                     )),
                 );
             } finally {

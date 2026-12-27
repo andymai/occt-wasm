@@ -174,9 +174,15 @@ export interface WireframeOptions {
 export interface ApproximatePointsOptions {
     /** Largest distance from a point to the curve, above 0. Default `1e-3`. */
     tolerance?: number | undefined;
-    /** Smallest degree to try, at least 1. Not used with `smoothing`. Default `3`. */
+    /**
+     * Smallest degree to try, at least 1. Not used with `smoothing`. Default `3`,
+     * or `maxDegree` when that is lower.
+     */
     minDegree?: number | undefined;
-    /** Largest degree to try: up to 25, or from 6 to 14 with `smoothing`. Default `8`. */
+    /**
+     * Largest degree to try: up to 25, or from 6 to 14 with `smoothing`. Default
+     * `8`, or `minDegree` when that is higher.
+     */
     maxDegree?: number | undefined;
     /**
      * Weights of the curve's length, curvature and torsion. OCCT then makes a
