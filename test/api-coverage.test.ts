@@ -1117,6 +1117,21 @@ describe("vertex and surface query", () => {
         result.delete();
     });
 
+    it("classifyPointOnFace takes a tolerance for the boundary", () => {
+        const face = kernel.getSubShapes(kernel.makeBox(10, 10, 10), "face")[0]!;
+        const { uMin, uMax, vMin, vMax } = kernel.uvBounds(face);
+        const [u, v] = [(uMin + uMax) / 2, (vMin + vMax) / 2];
+        expect(kernel.classifyPointOnFace(face, uMin - 1e-3, v)).toBe("out");
+        expect(kernel.classifyPointOnFace(face, uMin + 1e-3, v)).toBe("in");
+        expect(kernel.classifyPointOnFace(face, uMin - 1e-3, v, 1e-2)).toBe("on");
+        expect(kernel.classifyPointOnFace(face, uMin + 1e-3, v, 1e-2)).toBe("on");
+        expect(kernel.classifyPointOnFace(face, uMin - 1, v, 1e-2)).toBe("out");
+        expect(kernel.classifyPointOnFace(face, u, v, 0)).toBe("in");
+        for (const tolerance of [-1, NaN, Infinity]) {
+            expect(() => kernel.classifyPointOnFace(face, u, v, tolerance)).toThrow(/tolerance must be finite/);
+        }
+    });
+
     it("classifyPointOnFace returns inside/outside/on classification", () => {
         const face = makeSquareFace(10);
         const uv = kernel.uvBounds(face);

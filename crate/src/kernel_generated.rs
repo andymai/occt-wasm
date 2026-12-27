@@ -116,6 +116,8 @@ pub(crate) struct GeneratedFuncs {
     fn_make_compound: TypedFunc<(i32, i32), u32>,
     fn_make_line_edge: TypedFunc<(f64, f64, f64, f64, f64, f64), u32>,
     fn_make_circle_edge: TypedFunc<(f64, f64, f64, f64, f64, f64, f64), u32>,
+    fn_make_circle_edge_oriented:
+        TypedFunc<(f64, f64, f64, f64, f64, f64, f64, f64, f64, f64), u32>,
     fn_make_circle_arc: TypedFunc<(f64, f64, f64, f64, f64, f64, f64, f64, f64), u32>,
     fn_make_arc_edge: TypedFunc<(f64, f64, f64, f64, f64, f64, f64, f64, f64), u32>,
     fn_make_ellipse_edge: TypedFunc<(f64, f64, f64, f64, f64, f64, f64, f64), u32>,
@@ -291,6 +293,7 @@ pub(crate) struct GeneratedFuncs {
     fn_uv_from_point: TypedFunc<(u32, f64, f64, f64), i32>,
     fn_project_point_on_face: TypedFunc<(u32, f64, f64, f64), i32>,
     fn_classify_point_on_face: TypedFunc<(u32, f64, f64), i32>,
+    fn_classify_point_on_face_with_tolerance: TypedFunc<(u32, f64, f64, f64), i32>,
     fn_classify_point: TypedFunc<(u32, f64, f64, f64, f64), i32>,
     fn_curve_type: TypedFunc<(u32,), i32>,
     fn_curve_data: TypedFunc<(u32,), i32>,
@@ -304,6 +307,7 @@ pub(crate) struct GeneratedFuncs {
     fn_project_point_on_edge: TypedFunc<(u32, f64, f64, f64), i32>,
     fn_curve_is_periodic: TypedFunc<(u32,), i32>,
     fn_approximate_points: TypedFunc<(i32, i32, f64), u32>,
+    fn_approximate_points_with_options: TypedFunc<(i32, i32, f64, i32, i32, i32, i32), u32>,
     fn_lift_curve2d_to_plane:
         TypedFunc<(i32, i32, f64, f64, f64, f64, f64, f64, f64, f64, f64), u32>,
     fn_get_nurbs_curve_data: TypedFunc<(u32,), i32>,
@@ -544,6 +548,8 @@ impl GeneratedFuncs {
             fn_make_compound: instance.get_typed_func(&mut store, "occt_make_compound")?,
             fn_make_line_edge: instance.get_typed_func(&mut store, "occt_make_line_edge")?,
             fn_make_circle_edge: instance.get_typed_func(&mut store, "occt_make_circle_edge")?,
+            fn_make_circle_edge_oriented: instance
+                .get_typed_func(&mut store, "occt_make_circle_edge_oriented")?,
             fn_make_circle_arc: instance.get_typed_func(&mut store, "occt_make_circle_arc")?,
             fn_make_arc_edge: instance.get_typed_func(&mut store, "occt_make_arc_edge")?,
             fn_make_ellipse_edge: instance.get_typed_func(&mut store, "occt_make_ellipse_edge")?,
@@ -630,6 +636,8 @@ impl GeneratedFuncs {
                 .get_typed_func(&mut store, "occt_project_point_on_face")?,
             fn_classify_point_on_face: instance
                 .get_typed_func(&mut store, "occt_classify_point_on_face")?,
+            fn_classify_point_on_face_with_tolerance: instance
+                .get_typed_func(&mut store, "occt_classify_point_on_face_with_tolerance")?,
             fn_classify_point: instance.get_typed_func(&mut store, "occt_classify_point")?,
             fn_curve_type: instance.get_typed_func(&mut store, "occt_curve_type")?,
             fn_curve_data: instance.get_typed_func(&mut store, "occt_curve_data")?,
@@ -648,6 +656,8 @@ impl GeneratedFuncs {
             fn_curve_is_periodic: instance.get_typed_func(&mut store, "occt_curve_is_periodic")?,
             fn_approximate_points: instance
                 .get_typed_func(&mut store, "occt_approximate_points")?,
+            fn_approximate_points_with_options: instance
+                .get_typed_func(&mut store, "occt_approximate_points_with_options")?,
             fn_lift_curve2d_to_plane: instance
                 .get_typed_func(&mut store, "occt_lift_curve2d_to_plane")?,
             fn_get_nurbs_curve_data: instance
@@ -2513,6 +2523,30 @@ impl crate::kernel::OcctKernel {
         Ok(ShapeHandle(result))
     }
 
+    pub fn make_circle_edge_oriented(
+        &mut self,
+        cx: f64,
+        cy: f64,
+        cz: f64,
+        nx: f64,
+        ny: f64,
+        nz: f64,
+        xx: f64,
+        xy: f64,
+        xz: f64,
+        radius: f64,
+    ) -> OcctResult<ShapeHandle> {
+        let result = self.generated.fn_make_circle_edge_oriented.call(
+            &mut self.store,
+            (cx, cy, cz, nx, ny, nz, xx, xy, xz, radius),
+        )?;
+        self.check_error("make_circle_edge_oriented")?;
+        if result == 0 {
+            return Err(self.read_last_error("make_circle_edge_oriented"));
+        }
+        Ok(ShapeHandle(result))
+    }
+
     pub fn make_circle_arc(
         &mut self,
         cx: f64,
@@ -4059,6 +4093,23 @@ impl crate::kernel::OcctKernel {
         self.read_string_result()
     }
 
+    pub fn classify_point_on_face_with_tolerance(
+        &mut self,
+        face_id: ShapeHandle,
+        u: f64,
+        v: f64,
+        tolerance: f64,
+    ) -> OcctResult<String> {
+        let len = self
+            .generated
+            .fn_classify_point_on_face_with_tolerance
+            .call(&mut self.store, (face_id.0, u, v, tolerance))?;
+        if len < 0 {
+            return Err(self.read_last_error("classify_point_on_face_with_tolerance"));
+        }
+        self.read_string_result()
+    }
+
     pub fn classify_point(
         &mut self,
         id: ShapeHandle,
@@ -4257,6 +4308,51 @@ impl crate::kernel::OcctKernel {
         self.check_error("approximate_points")?;
         if result == 0 {
             return Err(self.read_last_error("approximate_points"));
+        }
+        Ok(ShapeHandle(result))
+    }
+
+    pub fn approximate_points_with_options(
+        &mut self,
+        flat_points: &[f64],
+        tolerance: f64,
+        min_degree: i32,
+        max_degree: i32,
+        smoothing_weights: &[f64],
+    ) -> OcctResult<ShapeHandle> {
+        let flat_points_bytes: Vec<u8> = flat_points.iter().flat_map(|v| v.to_le_bytes()).collect();
+        let flat_points_ptr = self.write_bytes(&flat_points_bytes)?;
+        let flat_points_len = flat_points.len() as u32;
+        let smoothing_weights_bytes: Vec<u8> = smoothing_weights
+            .iter()
+            .flat_map(|v| v.to_le_bytes())
+            .collect();
+        let smoothing_weights_ptr = match self.write_bytes(&smoothing_weights_bytes) {
+            Ok(ptr) => ptr,
+            Err(e) => {
+                let _ = self.free_bytes(flat_points_ptr);
+                return Err(e);
+            }
+        };
+        let smoothing_weights_len = smoothing_weights.len() as u32;
+        let result = self.generated.fn_approximate_points_with_options.call(
+            &mut self.store,
+            (
+                flat_points_ptr as i32,
+                flat_points_len as i32,
+                tolerance,
+                min_degree,
+                max_degree,
+                smoothing_weights_ptr as i32,
+                smoothing_weights_len as i32,
+            ),
+        );
+        self.free_bytes(flat_points_ptr)?;
+        self.free_bytes(smoothing_weights_ptr)?;
+        let result = result?;
+        self.check_error("approximate_points_with_options")?;
+        if result == 0 {
+            return Err(self.read_last_error("approximate_points_with_options"));
         }
         Ok(ShapeHandle(result))
     }

@@ -1957,6 +1957,47 @@ return store(maker.Shape());",
         return_type: ReturnType::ShapeId,
     },
     MethodSpec {
+        name: "makeCircleEdgeOriented",
+        kind: MethodKind::CustomBody,
+        params: &[
+            FacadeParam::Double("cx"), FacadeParam::Double("cy"), FacadeParam::Double("cz"),
+            FacadeParam::Double("nx"), FacadeParam::Double("ny"), FacadeParam::Double("nz"),
+            FacadeParam::Double("xx"), FacadeParam::Double("xy"), FacadeParam::Double("xz"),
+            FacadeParam::Double("radius"),
+        ],
+        occt_class: "",
+        ctor_args: "",
+        setup_code: "\
+for (double value : {cx, cy, cz, nx, ny, nz, xx, xy, xz, radius}) {
+    if (!std::isfinite(value)) throw std::runtime_error(\"makeCircleEdgeOriented: every value must be finite\");
+}
+if (gp_Vec(nx, ny, nz).Magnitude() <= gp::Resolution()) {
+    throw std::runtime_error(\"makeCircleEdgeOriented: the normal is zero\");
+}
+if (gp_Vec(xx, xy, xz).Magnitude() <= gp::Resolution()) {
+    throw std::runtime_error(\"makeCircleEdgeOriented: xDir is zero\");
+}
+if (radius <= 0.0) {
+    throw std::runtime_error(\"makeCircleEdgeOriented: the radius must be positive\");
+}
+gp_Dir normal(nx, ny, nz);
+gp_Dir xDir(xx, xy, xz);
+if (normal.IsParallel(xDir, Precision::Angular())) {
+    throw std::runtime_error(\"makeCircleEdgeOriented: xDir is parallel to the normal\");
+}
+BRepBuilderAPI_MakeEdge maker(gp_Circ(gp_Ax2(gp_Pnt(cx, cy, cz), normal, xDir), radius));
+if (!maker.IsDone()) {
+    throw std::runtime_error(\"makeCircleEdgeOriented: construction failed\");
+}
+return store(maker.Shape());",
+        includes: &[
+            "BRepBuilderAPI_MakeEdge.hxx", "gp_Ax2.hxx", "gp_Pnt.hxx", "gp_Dir.hxx",
+            "gp_Vec.hxx", "gp.hxx", "gp_Circ.hxx", "Precision.hxx",
+        ],
+        category: "construction",
+        return_type: ReturnType::ShapeId,
+    },
+    MethodSpec {
         name: "makeCircleArc",
         kind: MethodKind::CustomBody,
         params: &[
@@ -4075,6 +4116,39 @@ default:
         return_type: ReturnType::String,
     },
     MethodSpec {
+        name: "classifyPointOnFaceWithTolerance",
+        kind: MethodKind::CustomBody,
+        params: &[
+            FacadeParam::ShapeId("faceId"), FacadeParam::Double("u"), FacadeParam::Double("v"),
+            FacadeParam::Double("tolerance"),
+        ],
+        occt_class: "",
+        ctor_args: "",
+        setup_code: "\
+if (!std::isfinite(u) || !std::isfinite(v)) {
+    throw std::runtime_error(\"classifyPointOnFaceWithTolerance: u and v must be finite\");
+}
+if (!std::isfinite(tolerance) || tolerance < 0.0) {
+    throw std::runtime_error(
+        \"classifyPointOnFaceWithTolerance: the tolerance must be finite and not negative\");
+}
+TopoDS_Face face = TopoDS::Face(get(faceId));
+BRepClass_FaceClassifier classifier(face, gp_Pnt2d(u, v), tolerance);
+switch (classifier.State()) {
+case TopAbs_IN:
+    return \"in\";
+case TopAbs_OUT:
+    return \"out\";
+case TopAbs_ON:
+    return \"on\";
+default:
+    return \"unknown\";
+}",
+        includes: &["BRepClass_FaceClassifier.hxx", "TopoDS.hxx", "gp_Pnt2d.hxx", "TopAbs_State.hxx"],
+        category: "query",
+        return_type: ReturnType::String,
+    },
+    MethodSpec {
         name: "classifyPoint",
         kind: MethodKind::CustomBody,
         params: &[
@@ -4498,6 +4572,86 @@ if (!edgeMaker.IsDone()) {
 return store(edgeMaker.Shape());",
         includes: &[
             "BRepBuilderAPI_MakeEdge.hxx", "GeomAPI_PointsToBSpline.hxx",
+            "GeomAbs_Shape.hxx", "NCollection_Array1.hxx", "gp_Pnt.hxx",
+        ],
+        category: "curve",
+        return_type: ReturnType::ShapeId,
+    },
+    MethodSpec {
+        name: "approximatePointsWithOptions",
+        kind: MethodKind::CustomBody,
+        params: &[
+            FacadeParam::VectorDouble("flatPoints"),
+            FacadeParam::Double("tolerance"),
+            FacadeParam::Int("minDegree"),
+            FacadeParam::Int("maxDegree"),
+            FacadeParam::VectorDouble("smoothingWeights"),
+        ],
+        occt_class: "",
+        ctor_args: "",
+        setup_code: "\
+const bool smooth = !smoothingWeights.empty();
+const int nPts = static_cast<int>(flatPoints.size() / 3);
+if (nPts < (smooth ? 3 : 2)) {
+    throw std::runtime_error(
+        \"approximatePointsWithOptions: need at least 2 points, or 3 with smoothing\");
+}
+for (double value : flatPoints) {
+    if (!std::isfinite(value)) {
+        throw std::runtime_error(\"approximatePointsWithOptions: every point must be finite\");
+    }
+}
+if (!std::isfinite(tolerance) || tolerance <= 0.0) {
+    throw std::runtime_error(
+        \"approximatePointsWithOptions: the tolerance must be positive and finite\");
+}
+// OCCT does not return when the minimum degree is above the maximum degree.
+if (minDegree < 1 || minDegree > maxDegree || maxDegree > Geom_BSplineCurve::MaxDegree()) {
+    throw std::runtime_error(
+        \"approximatePointsWithOptions: the degrees must be 1 <= minDegree <= maxDegree <= 25\");
+}
+
+NCollection_Array1<gp_Pnt> pts(1, nPts);
+for (int i = 0; i < nPts; i++) {
+    pts.SetValue(i + 1,
+                 gp_Pnt(flatPoints[i * 3], flatPoints[i * 3 + 1], flatPoints[i * 3 + 2]));
+}
+
+GeomAPI_PointsToBSpline approx;
+if (smooth) {
+    double total = 0.0;
+    for (double weight : smoothingWeights) {
+        if (!std::isfinite(weight) || weight < 0.0) {
+            throw std::runtime_error(
+                \"approximatePointsWithOptions: the smoothing weights must be finite and not negative\");
+        }
+        total += weight;
+    }
+    if (smoothingWeights.size() != 3 || !std::isfinite(total) || total <= 0.0) {
+        throw std::runtime_error(
+            \"approximatePointsWithOptions: smoothing needs 3 weights with a sum above 0\");
+    }
+    // The limits of the C2 Hermite-Jacobi base and of the tables in FEmTool_Linear*.
+    if (maxDegree < 6 || maxDegree > 14) {
+        throw std::runtime_error(
+            \"approximatePointsWithOptions: with smoothing, maxDegree must be from 6 to 14\");
+    }
+    approx.Init(pts, smoothingWeights[0], smoothingWeights[1], smoothingWeights[2], maxDegree,
+                GeomAbs_C2, tolerance);
+} else {
+    approx.Init(pts, minDegree, maxDegree, GeomAbs_C2, tolerance);
+}
+if (!approx.IsDone()) {
+    throw std::runtime_error(\"approximatePointsWithOptions: approximation failed\");
+}
+
+BRepBuilderAPI_MakeEdge edgeMaker(approx.Curve());
+if (!edgeMaker.IsDone()) {
+    throw std::runtime_error(\"approximatePointsWithOptions: edge construction failed\");
+}
+return store(edgeMaker.Shape());",
+        includes: &[
+            "BRepBuilderAPI_MakeEdge.hxx", "GeomAPI_PointsToBSpline.hxx", "Geom_BSplineCurve.hxx",
             "GeomAbs_Shape.hxx", "NCollection_Array1.hxx", "gp_Pnt.hxx",
         ],
         category: "curve",

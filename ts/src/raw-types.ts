@@ -313,6 +313,7 @@ export interface OcctRawKernel {
     makeEdge(v1: number, v2: number): number;
     makeLineEdge(x1: number, y1: number, z1: number, x2: number, y2: number, z2: number): number;
     makeCircleEdge(cx: number, cy: number, cz: number, nx: number, ny: number, nz: number, radius: number): number;
+    makeCircleEdgeOriented(cx: number, cy: number, cz: number, nx: number, ny: number, nz: number, xx: number, xy: number, xz: number, radius: number): number;
     makeCircleArc(cx: number, cy: number, cz: number, nx: number, ny: number, nz: number, radius: number, startAngle: number, endAngle: number): number;
     makeArcEdge(x1: number, y1: number, z1: number, x2: number, y2: number, z2: number, x3: number, y3: number, z3: number): number;
     makeEllipseEdge(cx: number, cy: number, cz: number, nx: number, ny: number, nz: number, majorRadius: number, minorRadius: number): number;
@@ -445,6 +446,7 @@ export interface OcctRawKernel {
     getFaceCylinderData(faceId: number): EmbindVectorF64;
     projectPointOnFace(faceId: number, x: number, y: number, z: number): EmbindVectorF64;
     classifyPointOnFace(faceId: number, u: number, v: number): string;
+    classifyPointOnFaceWithTolerance(faceId: number, u: number, v: number, tolerance: number): string;
     classifyPoint(
         id: number,
         x: number,
@@ -467,6 +469,7 @@ export interface OcctRawKernel {
     interpolatePointsWithTangents(flatPoints: EmbindVectorF64, startTanX: number, startTanY: number, startTanZ: number, endTanX: number, endTanY: number, endTanZ: number): number;
     projectPointOnEdge(edgeId: number, x: number, y: number, z: number): EmbindVectorF64;
     approximatePoints(flatPoints: EmbindVectorF64, tolerance: number): number;
+    approximatePointsWithOptions(flatPoints: EmbindVectorF64, tolerance: number, minDegree: number, maxDegree: number, smoothingWeights: EmbindVectorF64): number;
     getNurbsCurveData(edgeId: number): RawNurbsCurveData;
     curveData(edgeId: number): RawCurveData;
     surfaceData(faceId: number): RawSurfaceData;

@@ -62,6 +62,29 @@ describe("curveData", () => {
         expect(data.last - data.first).toBeCloseTo(2 * Math.PI, 9);
     });
 
+    it("starts a full circle at the given x direction", () => {
+        const edge = kernel.makeCircleEdge(p(1, 2, 3), p(0, 0, 1), 7, p(0, 2, 5));
+        const data = kernel.curveData(edge);
+        if (data.kind !== "circle") throw new Error(data.kind);
+        expectVec(data.center, p(1, 2, 3));
+        expectVec(data.axis, p(0, 0, 1));
+        expectVec(data.xDirection, p(0, 1, 0));
+        expect(data.radius).toBe(7);
+        expect(data.last - data.first).toBeCloseTo(2 * Math.PI, 9);
+        expectVec(kernel.curvePointAtParam(edge, data.first), p(1, 9, 3));
+        expect(kernel.curveIsClosed(edge)).toBe(true);
+    });
+
+    it.each([
+        ["an x direction parallel to the normal", p(0, 0, 1), 7, p(0, 0, -2), /xDir is parallel/],
+        ["a zero x direction", p(0, 0, 1), 7, p(0, 0, 0), /xDir is zero/],
+        ["a zero normal", p(0, 0, 0), 7, p(1, 0, 0), /normal is zero/],
+        ["a radius of 0", p(0, 0, 1), 0, p(1, 0, 0), /radius must be positive/],
+        ["a value that is not finite", p(0, 0, 1), 7, p(1, NaN, 0), /must be finite/],
+    ])("refuses a full circle with %s", (_name, normal, radius, xDir, message) => {
+        expect(() => kernel.makeCircleEdge(p(0, 0, 0), normal, radius, xDir)).toThrow(message);
+    });
+
     it("reads an arc's trimmed range on its circle", () => {
         const data = kernel.curveData(kernel.makeCircleArc(p(0, 0, 0), p(0, 0, 1), 5, 0.5, 2));
         if (data.kind !== "circle") throw new Error(data.kind);

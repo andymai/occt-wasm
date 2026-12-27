@@ -665,6 +665,8 @@ class OcctKernel {
     uint32_t makeLineEdge(double x1, double y1, double z1, double x2, double y2, double z2);
     uint32_t makeCircleEdge(double cx, double cy, double cz, double nx, double ny, double nz,
                             double radius);
+    uint32_t makeCircleEdgeOriented(double cx, double cy, double cz, double nx, double ny,
+                                    double nz, double xx, double xy, double xz, double radius);
     uint32_t makeCircleArc(double cx, double cy, double cz, double nx, double ny, double nz,
                            double radius, double startAngle, double endAngle);
     uint32_t makeArcEdge(double x1, double y1, double z1, double x2, double y2, double z2,
@@ -827,6 +829,8 @@ class OcctKernel {
     std::vector<double> getFaceCylinderData(uint32_t faceId);
     std::vector<double> projectPointOnFace(uint32_t faceId, double x, double y, double z);
     std::string classifyPointOnFace(uint32_t faceId, double u, double v);
+    std::string classifyPointOnFaceWithTolerance(uint32_t faceId, double u, double v,
+                                                 double tolerance);
     std::string classifyPoint(uint32_t id, double x, double y, double z, double tolerance);
 
     // --- Curve ops ---
@@ -844,6 +848,9 @@ class OcctKernel {
                                            double endTanY, double endTanZ);
     std::vector<double> projectPointOnEdge(uint32_t edgeId, double x, double y, double z);
     uint32_t approximatePoints(std::vector<double> flatPoints, double tolerance);
+    uint32_t approximatePointsWithOptions(std::vector<double> flatPoints, double tolerance,
+                                          int minDegree, int maxDegree,
+                                          std::vector<double> smoothingWeights);
 
     // --- Modifier (expanded) ---
     uint32_t thicken(uint32_t shapeId, double thickness, double tolerance);

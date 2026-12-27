@@ -27,6 +27,7 @@ export {
     type AddReferenceOptions,
     type AddShapeOptions,
     type AlignAnchor,
+    type ApproximatePointsOptions,
     type BooleanOpOptions,
     type BoundingBox,
     type BoundingBoxOptions,
@@ -116,6 +117,7 @@ import {
 
 import type {
     AlignAnchor,
+    ApproximatePointsOptions,
     BoundingBox,
     ChamferDistance,
     CurveData,
@@ -1077,7 +1079,23 @@ export class OcctKernel {
         );
     }
 
-    makeCircleEdge(center: Vec3, normal: Vec3, radius: number): ShapeHandle {
+    /**
+     * Create a full circle edge. It starts and ends along `xDir`, projected into
+     * the plane normal to `normal`; without `xDir`, OCCT picks the start from the
+     * normal alone.
+     * @throws OcctError if the radius is not positive or `xDir` is parallel to `normal`
+     */
+    makeCircleEdge(center: Vec3, normal: Vec3, radius: number, xDir?: Vec3): ShapeHandle {
+        if (xDir) {
+            return wrap("makeCircleEdge", () =>
+                handle(this.#raw.makeCircleEdgeOriented(
+                    center.x, center.y, center.z,
+                    normal.x, normal.y, normal.z,
+                    xDir.x, xDir.y, xDir.z,
+                    radius,
+                )),
+            );
+        }
         return wrap("makeCircleEdge", () =>
             handle(this.#raw.makeCircleEdge(
                 center.x, center.y, center.z,
@@ -2359,11 +2377,18 @@ export class OcctKernel {
         });
     }
 
-    /** Classify a UV point relative to a face boundary. */
-    classifyPointOnFace(face: ShapeHandle, u: number, v: number): PointClassification {
+    /**
+     * Classify a UV point relative to a face boundary. A point within `tolerance`
+     * of the boundary is `"on"`. The tolerance is a distance in the face's UV
+     * parameters, which is the same as a length on a plane. Default `1e-6`.
+     * @throws OcctError if `tolerance` is negative or not finite
+     */
+    classifyPointOnFace(face: ShapeHandle, u: number, v: number, tolerance?: number): PointClassification {
         return wrap("classifyPointOnFace", () =>
             asEnum<PointClassification>(
-                this.#raw.classifyPointOnFace(face, u, v),
+                tolerance === undefined
+                    ? this.#raw.classifyPointOnFace(face, u, v)
+                    : this.#raw.classifyPointOnFaceWithTolerance(face, u, v, tolerance),
                 POINT_CLASSIFICATION_VALUES,
                 "point classification",
             ),
@@ -2536,11 +2561,28 @@ export class OcctKernel {
         });
     }
 
-    approximatePoints(points: Vec3[], tolerance = 1e-3): ShapeHandle {
+    /**
+     * Create a B-spline edge near `points`. Pass a number to set the tolerance
+     * alone. When no curve in the degree range is near enough to the points, OCCT
+     * makes a cubic through each point, so the degree can be 3 outside the range.
+     * @throws OcctError if a degree or a weight is out of range
+     */
+    approximatePoints(points: Vec3[], options: number | ApproximatePointsOptions = {}): ShapeHandle {
+        const { tolerance = 1e-3, minDegree, maxDegree, smoothing } =
+            typeof options === "number" ? { tolerance: options } : options;
+        const hasOptions = [minDegree, maxDegree, smoothing].some((value) => value !== undefined);
         return wrap("approximatePoints", () => {
             const flat = this.#flattenPoints(points);
-            try { return handle(this.#raw.approximatePoints(flat, tolerance)); }
-            finally { flat.delete(); }
+            try {
+                if (!hasOptions) return handle(this.#raw.approximatePoints(flat, tolerance));
+                return this.#withF64([...(smoothing ?? [])], (weights) =>
+                    handle(this.#raw.approximatePointsWithOptions(
+                        flat, tolerance, minDegree ?? 3, maxDegree ?? 8, weights,
+                    )),
+                );
+            } finally {
+                flat.delete();
+            }
         });
     }
 
