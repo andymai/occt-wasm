@@ -30,6 +30,17 @@ beforeAll(async () => {
 afterEach(() => kernel.releaseAll());
 afterAll(() => kernel.releaseAll());
 
+describe("classifyPointOnFace", () => {
+    it("takes a tolerance for the boundary", () => {
+        const [face] = kernel.getSubShapes(kernel.makeBox(10, 10, 10), "face");
+        const { uMin, vMin, vMax } = kernel.uvBounds(face);
+        const v = (vMin + vMax) / 2;
+        expect(kernel.classifyPointOnFace(face, uMin - 1e-3, v)).toBe("out");
+        expect(kernel.classifyPointOnFace(face, uMin - 1e-3, v, 1e-2)).toBe("on");
+        expect(kernel.classifyPointOnFace(face, uMin, v, 0)).toBe("on");
+    });
+});
+
 describe("classifyPoint", () => {
     it("classifies interior, face, edge, vertex and exterior points of a box", () => {
         const box = kernel.makeBox(10, 10, 10);
