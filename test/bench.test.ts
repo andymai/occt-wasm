@@ -8,7 +8,7 @@
  *   cargo xtask test               # runs all tests including bench
  *   npx vitest run test/bench.test.ts  # bench only
  */
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, beforeEach, afterEach, afterAll } from "vitest";
 import { resolve } from "node:path";
 import { writeFileSync } from "node:fs";
 
@@ -29,6 +29,12 @@ beforeAll(async () => {
     });
     kernel = new Module.OcctKernel();
 }, 30_000);
+
+let mark = 0;
+beforeEach(() => {
+    mark = kernel.checkpoint();
+});
+afterEach(() => kernel.releaseSince(mark));
 
 afterAll(() => {
     if (kernel) {
@@ -103,17 +109,12 @@ function bench(
         warmupBudgetMs = 1500,
     }: { warmupBlock?: number; iterations?: number; warmupBudgetMs?: number } = {}
 ): BenchResult {
+    warmUntilStable(fn, warmupBlock, warmupBudgetMs);
     const times: number[] = [];
-    const mark = kernel.checkpoint();
-    try {
-        warmUntilStable(fn, warmupBlock, warmupBudgetMs);
-        for (let i = 0; i < iterations; i++) {
-            const start = performance.now();
-            fn();
-            times.push(performance.now() - start);
-        }
-    } finally {
-        kernel.releaseSince(mark);
+    for (let i = 0; i < iterations; i++) {
+        const start = performance.now();
+        fn();
+        times.push(performance.now() - start);
     }
     const sorted = [...times].sort((a, b) => a - b);
     const mid = Math.floor(sorted.length / 2);
