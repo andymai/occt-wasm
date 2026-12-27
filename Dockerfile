@@ -9,10 +9,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ccache \
     && rm -rf /var/lib/apt/lists/*
 
-# Enable ccache for C++ compilation
+# Enable ccache for C++ compilation. emcc does not read CC and CXX.
 ENV CCACHE_DIR=/cache/ccache
-ENV CC="ccache gcc"
-ENV CXX="ccache g++"
+ENV EM_COMPILER_WRAPPER=ccache
 
 # --- Layer 2: Rust toolchain (changes only on toolchain bump) ---
 COPY rust-toolchain.toml /tmp/rust-toolchain.toml
@@ -36,8 +35,7 @@ RUN mkdir -p xtask/src crate/src \
 # --- Layer 4: Node dependency cache (changes only when package.json changes) ---
 COPY package.json package-lock.json* ./
 COPY ts/package.json ts/package-lock.json* ts/
-RUN npm ci --ignore-scripts 2>/dev/null || npm install --ignore-scripts \
-    && cd ts && (npm ci 2>/dev/null || npm install)
+RUN npm ci --ignore-scripts && cd ts && npm ci
 
 # --- Layer 5: RapidJSON fetch + patch (rarely changes) ---
 COPY scripts/fetch-rapidjson.sh scripts/
