@@ -1,0 +1,19 @@
+.github/workflows/wasi-stale-comment.yml
+  s_16e4c3aefa66e5::t_14ec77a0aff4ce 36-37,44-50,54,56-57,62,93
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f6cd83d78a898101382ab189c3cbf16905ab1c5e",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
