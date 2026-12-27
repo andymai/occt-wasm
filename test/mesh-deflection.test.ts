@@ -124,10 +124,12 @@ describe("a deflection that is not finite, or not above zero", () => {
         const angular = { angularDeflection: deflection };
         for (const options of [linear, angular, { ...linear, relative: true }]) {
             expect(() => kernel.tessellate(box(), options)).toThrow(refusal);
+            expect(() => kernel.meshBatch([], options)).toThrow(refusal);
         }
         expect(() => kernel.meshBatch([box()], linear)).toThrow(refusal);
         expect(() => kernel.exportStl(box(), deflection)).toThrow(refusal);
         const doc = kernel.createXCAFDocument();
+        expect(() => doc.exportGLTF(linear)).toThrow(refusal);
         doc.addShape(box());
         expect(() => doc.exportGLTF(linear)).toThrow(refusal);
         doc.close();

@@ -6966,6 +6966,8 @@ return evo;",
         occt_class: "",
         ctor_args: "",
         setup_code: "\
+requireDeflections(linearDeflection, angularDeflection, \"meshBatch\");
+
 // Cache entry: triangulation handle + metadata from first pass
 struct FaceCache {
     Handle(Poly_Triangulation) tri;

@@ -3195,15 +3195,18 @@ GltfWriteOptions gltfWriteOptions(const std::string& unit, const std::string& no
     return options;
 }
 
-void triangulate(const TopoDS_Shape& shape, double linearDeflection, double angularDeflection,
-                 bool relative, const char* op) {
-    // BRepMesh has the same lower limits, but a NaN passes them and can keep it running forever.
+void requireDeflections(double linearDeflection, double angularDeflection, const char* op) {
     if (!std::isfinite(linearDeflection) || linearDeflection < Precision::Confusion() ||
         !std::isfinite(angularDeflection) || angularDeflection < Precision::Angular()) {
         throw std::runtime_error(std::string(op) +
                                  ": the deflections must be finite, the linear one at least 1e-7 "
                                  "and the angular one at least 1e-12");
     }
+}
+
+void triangulate(const TopoDS_Shape& shape, double linearDeflection, double angularDeflection,
+                 bool relative, const char* op) {
+    requireDeflections(linearDeflection, angularDeflection, op);
     for (TopExp_Explorer ex(shape, TopAbs_FACE); ex.More(); ex.Next()) {
         TopLoc_Location location;
         const Handle(Poly_Triangulation)& mesh =
@@ -3224,6 +3227,7 @@ void triangulate(const TopoDS_Shape& shape, double linearDeflection, double angu
 
 std::string writeGlb(const Handle(TDocStd_Document) & doc, double linDeflection,
                      double angDeflection, const GltfWriteOptions& options, const char* op) {
+    requireDeflections(linDeflection, angDeflection, op);
     Handle(XCAFDoc_ShapeTool) shapeTool = XCAFDoc_DocumentTool::ShapeTool(doc->Main());
     NCollection_Sequence<TDF_Label> labels;
     shapeTool->GetFreeShapes(labels);

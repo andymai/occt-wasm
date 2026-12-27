@@ -304,6 +304,10 @@ GltfWriteOptions gltfWriteOptions(const std::string& unit, const std::string& no
                                   const std::string& meshNameFormat, bool forceUVExport,
                                   const char* op);
 
+// BRepMesh has the same lower limits, but a NaN passes them and can keep it running forever. A
+// method that meshes a list calls this first, so that an empty list refuses the same values.
+void requireDeflections(double linearDeflection, double angularDeflection, const char* op);
+
 // Triangulates `shape` in place, and keeps the mesh it holds when that is fine enough. Every
 // method that needs a mesh calls this and not BRepMesh_IncrementalMesh, which compares only the
 // linear deflection of a stored mesh and returns one with a coarser angle as it is. A mesh read

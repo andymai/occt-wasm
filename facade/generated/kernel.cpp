@@ -6489,6 +6489,8 @@ MeshData OcctKernel::meshShape(uint32_t id, double linearDeflection, double angu
 
 MeshBatchData OcctKernel::meshBatch(std::vector<uint32_t> ids, double linearDeflection, double angularDeflection) {
     try {
+        requireDeflections(linearDeflection, angularDeflection, "meshBatch");
+        
         // Cache entry: triangulation handle + metadata from first pass
         struct FaceCache {
             Handle(Poly_Triangulation) tri;
