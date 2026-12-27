@@ -1,0 +1,29 @@
+facade/generated/kernel.cpp
+  s_16e4c3aefa66e5::t_7f36828e9a4d11 4581,5627,6510-6512,6524
+facade/include/occt_kernel.h
+  s_16e4c3aefa66e5::t_7a394235165324 307-313
+facade/src/kernel.cpp
+  s_16e4c3aefa66e5::t_d9987ba6987500 89,3198-3224,3233,3565
+test/mesh-deflection.test.ts
+  s_16e4c3aefa66e5::t_c870f3040bd5c8 1-135
+ts/src/types.ts
+  s_16e4c3aefa66e5::t_1cb497a9f113b6 139-142
+xtask/src/codegen/config.rs
+  s_16e4c3aefa66e5::t_063dfe6c80f2dd 4907,5756,5766,6987-6989,7001,7113-7114
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "89b8aa5c3a63e780fb02aad3702a173f89ecc529",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
