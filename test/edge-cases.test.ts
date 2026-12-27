@@ -416,7 +416,7 @@ describe("empty/null shapes", () => {
         // Sewing nothing yields a null SewedShape(); the facade rejects it rather
         // than storing a null handle the caller would trip over later.
         const shapeVec = new Module.VectorUint32();
-        expectThrows(() => kernel.sew(shapeVec, 0.01), "sew([])");
+        expectCatchableFailure(() => kernel.sew(shapeVec, 0.01), "sew([])");
         shapeVec.delete();
     });
 
@@ -424,7 +424,7 @@ describe("empty/null shapes", () => {
         // Guards the null SewedShape() before ShapeType() is called on it, which
         // would otherwise be a hard WASM trap rather than a catchable error.
         const faceVec = new Module.VectorUint32();
-        expectThrows(() => kernel.sewAndSolidify(faceVec, 0.01), "sewAndSolidify([])");
+        expectCatchableFailure(() => kernel.sewAndSolidify(faceVec, 0.01), "sewAndSolidify([])");
         faceVec.delete();
     });
 
