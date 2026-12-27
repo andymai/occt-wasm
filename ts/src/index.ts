@@ -1627,7 +1627,10 @@ export class OcctKernel {
         );
     }
 
-    /** Chain boolean operations in a single WASM call. */
+    /**
+     * Chain boolean operations in a single WASM call. With no operations it
+     * returns a new handle to `base`.
+     */
     booleanPipeline(base: ShapeHandle, opCodes: BooleanOp[], tools: ShapeHandle[]): ShapeHandle {
         return wrap("booleanPipeline", () =>
             this.#withI32(opCodes, (ops) =>
@@ -2103,9 +2106,9 @@ export class OcctKernel {
      * `BRepBndLib::AddOptimal`'s sampled search can stop short of an extreme,
      * each extreme is pinned down by subdividing the face's control net until
      * its convex hull can no longer exceed the best point found. That
-     * extremum search is what costs time on curved geometry with no mesh: a
-     * filleted box takes a few milliseconds precise versus ~0.06 ms loose. On
-     * planar shapes both take a few microseconds.
+     * extremum search is what costs time on curved geometry with no mesh: on a
+     * filleted box the precise box takes about 100 times as long as the loose
+     * one. On planar shapes both are fast.
      *
      * `{ precise: false }` switches to `BRepBndLib::Add`: analytic extents,
      * BSpline control hulls, plus the shape tolerance. The result always
