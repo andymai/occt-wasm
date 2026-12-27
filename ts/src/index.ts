@@ -2652,7 +2652,7 @@ export class OcctKernel {
         planeX: Vec3,
     ): ShapeHandle {
         return wrap("liftCurve2dToPlane", () => {
-            const flatArr = new Array<number>(points2d.length * 2);
+            const flatArr = new Float64Array(points2d.length * 2);
             let j = 0;
             for (const p of points2d) {
                 flatArr[j++] = p.x;
@@ -3437,7 +3437,7 @@ export class OcctKernel {
 
     #makeVector<T extends { push_back(v: number): void }>(
         ctor: new () => T,
-        values: number[] | ShapeHandle[],
+        values: number[] | ShapeHandle[] | Float64Array,
     ): T {
         const vec = new ctor();
         for (const v of values) {
@@ -3530,7 +3530,7 @@ export class OcctKernel {
         return this.#bulkU32(ids as number[]);
     }
 
-    #makeVectorF64(values: number[]): EmbindVectorF64 {
+    #makeVectorF64(values: number[] | Float64Array): EmbindVectorF64 {
         if (values.length < OcctKernel.#BULK_THRESHOLD) {
             return this.#makeVector(this.#module.VectorDouble, values);
         }
@@ -3556,7 +3556,7 @@ export class OcctKernel {
         }
     }
 
-    #withF64<R>(values: number[], fn: (vec: EmbindVectorF64) => R): R {
+    #withF64<R>(values: number[] | Float64Array, fn: (vec: EmbindVectorF64) => R): R {
         const vec = this.#makeVectorF64(values);
         try {
             return fn(vec);
