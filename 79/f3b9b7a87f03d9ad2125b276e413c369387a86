@@ -1,0 +1,43 @@
+README.md
+  s_16e4c3aefa66e5::t_2743df3543f9cd 428
+crate/src/kernel_generated.rs
+  s_16e4c3aefa66e5::t_fcd8183c64378f 119-120,296,310,551-552,639-640,659-660,2526-2549,4096-4112,4315-4359
+facade/generated/bindings.cpp
+  s_16e4c3aefa66e5::t_836f0142ffdc8d 244,316,334
+facade/generated/kernel.cpp
+  s_16e4c3aefa66e5::t_5a5bb7233dea9b 3015-3043,4552-4577,4945-5011
+facade/include/occt_kernel.h
+  s_16e4c3aefa66e5::t_88e7946c24fa95 668-669,832-833,851-853
+test/api-coverage.test.ts
+  s_16e4c3aefa66e5::t_851cb0b33ba360 1120-1134
+test/approximate-points.test.ts
+  s_16e4c3aefa66e5::t_bcde7390a00bf8 1-101
+test/geometry-data.test.ts
+  s_16e4c3aefa66e5::t_48942805a93e89 65-87
+ts/src/index.ts
+  s_16e4c3aefa66e5::t_5c4fee21c79d3b 30,120,1082-1098,2380-2386,2389-2391,2564-2573,2576-2585
+ts/src/raw-types.ts
+  s_16e4c3aefa66e5::t_57ebfe51478a6b 316,449,472
+ts/src/types.ts
+  s_16e4c3aefa66e5::t_2dfa0284ba500e 173-188
+ts/src/worker.ts
+  s_16e4c3aefa66e5::t_a0ce58fd6223e9 78,145
+xtask/src/codegen/config.rs
+  s_16e4c3aefa66e5::t_64c1361cbfb603 1959-1999,4105-4137,4580-4659
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "79f3b9b7a87f03d9ad2125b276e413c369387a86",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
