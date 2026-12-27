@@ -76,11 +76,10 @@ echo "Branch $branch is at $head"
 # Find the newest Build WASI run for exactly this commit. Matching the SHA (not
 # just the branch) guarantees the artifact was built from the sources at HEAD,
 # not an earlier push whose blob would land stale again.
-run=$(gh run list --workflow "$WORKFLOW" -L 40 \
-    --json databaseId,headSha,status,conclusion,createdAt \
-    --jq "[.[] | select(.headSha == \"$head\")]
-        | sort_by(.createdAt) | reverse | .[0]
-        | if . == null then \"\" else \"\(.databaseId) \(.status) \(.conclusion)\" end" 2>/dev/null) \
+run=$(gh run list --workflow "$WORKFLOW" --commit "$head" -L 40 \
+    --json databaseId,status,conclusion,createdAt \
+    --jq 'sort_by(.createdAt) | reverse | .[0]
+        | if . == null then "" else "\(.databaseId) \(.status) \(.conclusion)" end' 2>/dev/null) \
     || die "could not list $WORKFLOW runs"
 read -r run_id status conclusion <<<"$run"
 
@@ -131,7 +130,18 @@ using the artifact from Build WASI run $run_id. A local rebuild is not
 byte-identical to CI, so this is CI's own output. No source change."
 echo "Committed re-embedded $BLOB ($size bytes)."
 
-if [[ "$push" == 1 ]]; then
+if [[ "$push" == 1 && -n "$pr" ]]; then
+    # The local branch does not always have the name of the PR branch: gh adds the
+    # owner when a fork's branch is called main. A bare `git push` then refuses.
+    read -r head_repo head_ref < <(gh pr view "$pr" \
+        --json headRepository,headRepositoryOwner,headRefName \
+        --jq '"\(.headRepositoryOwner.login)/\(.headRepository.name) \(.headRefName)"') \
+        || die "could not read the branch of PR #$pr"
+    url="https://github.com/$head_repo.git"
+    [[ "$(gh config get git_protocol -h github.com)" != ssh ]] || url="git@github.com:$head_repo.git"
+    echo "Pushing to $head_ref in $head_repo ..."
+    git push "$url" "HEAD:refs/heads/$head_ref"
+elif [[ "$push" == 1 ]]; then
     echo "Pushing to $branch ..."
     git push
 else
