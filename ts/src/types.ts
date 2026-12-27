@@ -136,7 +136,12 @@ export interface StepExportOptions {
     schema?: StepSchema | undefined;
 }
 
-/** Options controlling BRepMesh tessellation quality. */
+/**
+ * Options controlling BRepMesh tessellation quality. A shape keeps its mesh, and
+ * a later call returns that mesh when it is at least as fine as the options ask.
+ * A mesh from a BREP file does not tell its angular deflection, so such a mesh
+ * stays when only the angle asks for a finer one.
+ */
 export interface TessellateOptions {
     /** Maximum chord deviation from the true surface. Default: 0.1 */
     linearDeflection?: number | undefined;

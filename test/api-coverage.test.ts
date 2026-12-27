@@ -758,6 +758,14 @@ describe("topology query (extended)", () => {
         expect(result.size() % 2).toBe(0);
         result.delete();
     });
+
+    it.each([0, -5])("hashes refuse an upper bound of %d", (bound) => {
+        const box = kernel.makeBox(10, 10, 10);
+        const refusal = /hashUpperBound must be positive/;
+        expect(() => kernel.hashCode(box, bound)).toThrow(refusal);
+        expect(() => kernel.subShapeHashes(box, "face", bound)).toThrow(refusal);
+        expect(() => kernel.edgeToFaceMap(box, bound)).toThrow(refusal);
+    });
 });
 
 // ---------------------------------------------------------------------------
