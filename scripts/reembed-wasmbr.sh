@@ -61,6 +61,14 @@ if [[ -n "$pr" ]]; then
     gh pr checkout "$pr" || die "gh pr checkout $pr failed"
 fi
 
+# A PR can put a symlink in place of the blob or its folder, or a folder with a
+# symlink in it in place of the blob. `cp` below would then write through the link
+# to a file outside the repository.
+for path in crate crate/src "$BLOB"; do
+    [[ ! -L "$path" ]] || die "$path is a symlink"
+done
+[[ ! -d "$BLOB" ]] || die "$BLOB is a folder"
+
 branch=$(git rev-parse --abbrev-ref HEAD)
 head=$(git rev-parse HEAD)
 echo "Branch $branch is at $head"
@@ -68,16 +76,13 @@ echo "Branch $branch is at $head"
 # Find the newest Build WASI run for exactly this commit. Matching the SHA (not
 # just the branch) guarantees the artifact was built from the sources at HEAD,
 # not an earlier push whose blob would land stale again.
-run_json=$(gh run list --workflow "$WORKFLOW" -L 40 \
-    --json databaseId,headSha,status,conclusion,createdAt 2>/dev/null) \
-    || die "could not list $WORKFLOW runs"
-
-read -r run_id status conclusion < <(
-    echo "$run_json" | jq -r --arg sha "$head" '
-        [.[] | select(.headSha == $sha)]
+run=$(gh run list --workflow "$WORKFLOW" -L 40 \
+    --json databaseId,headSha,status,conclusion,createdAt \
+    --jq "[.[] | select(.headSha == \"$head\")]
         | sort_by(.createdAt) | reverse | .[0]
-        | if . == null then "" else "\(.databaseId) \(.status) \(.conclusion)" end'
-)
+        | if . == null then \"\" else \"\(.databaseId) \(.status) \(.conclusion)\" end" 2>/dev/null) \
+    || die "could not list $WORKFLOW runs"
+read -r run_id status conclusion <<<"$run"
 
 [[ -n "$run_id" ]] || die "no $WORKFLOW run found for $head. Push the branch and let CI run first."
 
@@ -102,7 +107,7 @@ fresh="$tmp/occt-wasm.wasm.br"
 # module, of a plausible size. Mirrors the publish-crate.yml sanity checks so a
 # truncated or placeholder blob never reaches a commit.
 brotli -t "$fresh" 2>/dev/null || die "downloaded blob is not valid brotli"
-size=$(stat -c%s "$fresh")
+size=$(wc -c <"$fresh" | tr -d ' ')
 ((size > 1000000)) || die "blob is suspiciously small ($size bytes) — likely a placeholder"
 # Check the WASM magic on the decompressed bytes. Decompress to a file rather
 # than piping brotli into `head`, which closes the pipe after 4 bytes and would
