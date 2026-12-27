@@ -1,0 +1,23 @@
+test/indexed-ancestors.test.ts
+  s_16e4c3aefa66e5::t_05109982894749 149-156
+ts/src/types.ts
+  s_16e4c3aefa66e5::t_890983612d9676 355-360
+ts/src/worker.ts
+  s_16e4c3aefa66e5::t_6d367a4a8078e6 20,104-108
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "88730906edc09ff05b6da22c275d34fc3ba3afcd",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
