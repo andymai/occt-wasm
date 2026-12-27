@@ -25,7 +25,7 @@ The module is about 4.5 MB with brotli. The API uses branded types and arena-bas
 - **TypeScript types**: `ShapeHandle` is a branded type. Shapes, surfaces, and curves have union types, and methods return structured values.
 - **Structured errors**: use the `OcctErrorCode` enum in a `switch/case`. You do not need to parse the error message.
 - **Web Worker support**: the `OcctWorker` class runs CAD operations off the main thread through [Comlink](https://github.com/GoogleChromeLabs/comlink).
-- **Browser targets**: the build uses WASM SIMD, tail calls, and wasm-exceptions.
+- **Browser targets**: the build uses WASM SIMD and wasm-exceptions.
 
 ## Scope
 
@@ -33,7 +33,7 @@ This library deliberately does not:
 
 - **Provide a higher-level CAD modeling API.** Parametric sketches, constraints, and feature trees belong in [brepjs](https://github.com/andymai/brepjs), which wraps occt-wasm for that purpose.
 - **Manage memory automatically beyond arena handles.** A shape stays in memory until you call `release()` or dispose of the kernel. There is no per-shape garbage collection.
-- **Support browsers without WASM SIMD.** The build requires WASM SIMD (baseline `-msimd128`), tail calls, and wasm exceptions. Thus it needs a recent engine (see [Browser Compatibility](#browser-compatibility)). The build intentionally does not use relaxed SIMD. Some Safari and iOS WebKit builds fail to compile relaxed-SIMD modules, and relaxed SIMD made geometry non-reproducible across CPUs.
+- **Support browsers without WASM SIMD.** The build requires WASM SIMD (baseline `-msimd128`) and wasm exceptions. Thus it needs a recent engine (see [Browser Compatibility](#browser-compatibility)). The build intentionally does not use relaxed SIMD. Some Safari and iOS WebKit builds fail to compile relaxed-SIMD modules, and relaxed SIMD made geometry non-reproducible across CPUs.
 - **Include OCCT visualization or display modules.** The build excludes TKV3d, TKHLR (except the HLR facade), and the AIS interactive context. Bring your own renderer, for example Three.js or Babylon.js.
 - **Support IGES import/export.** The build does not link TKDEIGES. Use STEP for interchange.
 
@@ -240,7 +240,7 @@ These operations still accept numeric values (0, 1, 2) for backwards compatibili
 
 ## Type Predicates
 
-These convenience methods tell you whether a shape is a solid, face, edge, wire, vertex, shell, or compound:
+These convenience methods tell you whether a shape is a solid, face, edge, wire, vertex, shell, compound solid, or compound:
 
 ```typescript check kernel,shape
 if (kernel.isSolid(shape)) {
@@ -259,6 +259,9 @@ if (kernel.isVertex(shape)) {
   /* ... */
 }
 if (kernel.isShell(shape)) {
+  /* ... */
+}
+if (kernel.isCompSolid(shape)) {
   /* ... */
 }
 if (kernel.isCompound(shape)) {
@@ -440,7 +443,7 @@ OCCT V8.0.1 C++ (git submodule)
     -> emcmake cmake (static libs)
     -> C++ facade (OcctKernel class, arena-based u32 IDs)
     -> Embind bindings
-    -> emcc link (-O3, -flto, -fwasm-exceptions, SIMD) -> .wasm
+    -> emcc link (-O3, -fwasm-exceptions, SIMD) -> .wasm
     -> wasm-opt -O4 --converge --gufa -> dist/
 ```
 
@@ -488,25 +491,23 @@ npm run docker:dist     # Build + copy dist/ artifacts to host
 
 ## Browser Compatibility
 
-occt-wasm requires a browser with WASM SIMD, tail calls, and exception handling.
-WASM **tail calls** are the newest of these requirements, so they set the minimum
-versions in the table. The versions in the table are the lowest combinations
-verified to load the kernel:
+occt-wasm requires a browser with WASM SIMD and exception handling. The notes give
+the lowest version that loaded the kernel in a test. An older browser with both
+features can work, but it is not tested:
 
-| Browser | Minimum (verified) | Notes                                       |
-| ------- | ------------------ | ------------------------------------------- |
-| Chrome  | 114+               | Tail calls landed in 112; 114 is verified   |
-| Edge    | 114+               | Same engine as Chrome                       |
-| Safari  | 17.2+              | Earliest WebKit verified to load the kernel |
-| Firefox | 121+               | Tail calls shipped in 121; 146 is verified  |
+| Browser | Minimum | Notes                  |
+| ------- | ------- | ---------------------- |
+| Chrome  | 114+    | Verified on 114        |
+| Edge    | 114+    | Same engine as Chrome  |
+| Safari  | 17.2+   | Verified on 17.2       |
+| Firefox | 121+    | Verified on 146        |
 
-The recommended Node.js version is 22+ (tail calls through V8). Node.js 18+ works if your V8 version supports the required WASM features.
+The recommended Node.js version is 22+. Node.js 18+ works if your V8 version supports the required WASM features.
 
 ## Known Limitations
 
 These are upstream OCCT V8.0.1 issues, not occt-wasm bugs:
 
-- **IGES**: the build does not link TKDEIGES, so there is no IGES import/export.
 - **Zero-length extrusion**: a WASM exception escapes the JS catch boundary, so the test suite skips 1 test.
 - **Single WASM thread**: each kernel instance is single-threaded. Use `OcctWorker` (see above) to move work off the main thread.
 
