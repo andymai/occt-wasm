@@ -1,5 +1,12 @@
 # Changelog
 
+## [8.10.0](https://github.com/andymai/occt-wasm/compare/crate-v8.9.0...crate-v8.10.0) (2026-12-28)
+
+
+### Features
+
+* **facade:** add a degree range, a tolerance and an x direction to three calls ([#660](https://github.com/andymai/occt-wasm/issues/660)) ([ec99638](https://github.com/andymai/occt-wasm/commit/ec996382ed512628b9f4c09dc54188282c3cc543))
+
 ## [8.9.0](https://github.com/andymai/occt-wasm/compare/crate-v8.8.0...crate-v8.9.0) (2026-12-28)
 
 
