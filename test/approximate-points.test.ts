@@ -78,7 +78,7 @@ describe("approximatePoints", () => {
     it("does not use a minimum degree with smoothing", () => {
         const options: ApproximatePointsOptions = { tolerance: 0.1, smoothing: [1, 1, 1] };
         const plain = kernel.getNurbsCurveData(kernel.approximatePoints(wave(12), options));
-        for (const minDegree of [0, 9, 20]) {
+        for (const minDegree of [0, 9, 20, 3.9, NaN, 2 ** 32 + 3]) {
             const edge = kernel.approximatePoints(wave(12), { ...options, minDegree });
             expect(kernel.getNurbsCurveData(edge)).toEqual(plain);
         }
@@ -103,6 +103,10 @@ describe("approximatePoints", () => {
         ["a maximum degree with a fraction", 12, { maxDegree: 25.5 }, /must be integers, got 25.5/],
         ["a minimum degree that is not a number", 12, { minDegree: NaN }, /must be integers, got NaN/],
         ["a maximum degree that is not finite", 12, { maxDegree: Infinity }, /must be integers, got Infinity/],
+        ["degrees that are 3 as an int32", 12, { minDegree: 2 ** 32 + 3, maxDegree: 2 ** 32 + 3 }, /maxDegree <= 25/],
+        ["a minimum degree that is 3 as an int32", 12, { minDegree: 2 ** 32 + 3, maxDegree: 8 }, /minDegree <= maxDegree/],
+        ["a negative degree that is 3 as an int32", 12, { minDegree: 3 - 2 ** 32 }, /1 <= minDegree/],
+        ["a maximum degree that is 6 as an int32 with smoothing", 12, { maxDegree: 2 ** 32 + 6, smoothing: [1, 1, 1] }, /from 6 to 14/],
         ["a tolerance of 0", 12, { tolerance: 0, maxDegree: 6 }, /tolerance must be positive/],
         ["a tolerance that is not a number", 12, { tolerance: NaN, maxDegree: 6 }, /tolerance must be positive/],
         ["one point", 1, { maxDegree: 6 }, /at least 2 points/],

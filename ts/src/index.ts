@@ -2577,13 +2577,24 @@ export class OcctKernel {
             typeof options === "number" ? { tolerance: options } : options;
         const hasOptions = [minDegree, maxDegree, smoothing].some((value) => value !== undefined);
         return wrap("approximatePoints", () => {
-            for (const degree of [minDegree, maxDegree]) {
-                if (degree !== undefined && !Number.isInteger(degree)) {
+            const lowest = smoothing ? 1 : minDegree ?? Math.min(3, maxDegree ?? 3);
+            const highest = maxDegree ?? Math.max(8, lowest);
+            for (const degree of [lowest, highest]) {
+                if (!Number.isInteger(degree)) {
                     throw new Error(`minDegree and maxDegree must be integers, got ${degree}`);
                 }
             }
-            const lowest = minDegree ?? Math.min(3, maxDegree ?? 3);
-            const highest = maxDegree ?? (smoothing ? 8 : Math.max(8, lowest));
+            // A degree crosses to wasm as an int32, so 2 ** 32 + 3 arrives as 3 and
+            // passes the range check of the facade.
+            if (smoothing) {
+                if (highest < 6 || highest > 14) {
+                    throw new Error(`with smoothing, maxDegree must be from 6 to 14, got ${highest}`);
+                }
+            } else if (lowest < 1 || lowest > highest || highest > 25) {
+                throw new Error(
+                    `the degrees must be 1 <= minDegree <= maxDegree <= 25, got ${lowest} and ${highest}`,
+                );
+            }
             const flat = this.#flattenPoints(points);
             try {
                 if (!hasOptions) return handle(this.#raw.approximatePoints(flat, tolerance));
