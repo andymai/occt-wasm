@@ -1125,6 +1125,28 @@ describe("vertex and surface query", () => {
         result.delete();
     });
 
+    it("classifyPointOnFaceWithTolerance reads a point near the boundary as on", () => {
+        const faces = kernel.getSubShapes(kernel.makeBox(10, 10, 10), "face");
+        const face = faces.get(0);
+        faces.delete();
+        const bounds = kernel.uvBounds(face);
+        const uMin = bounds.get(0);
+        const u = (uMin + bounds.get(1)) / 2;
+        const v = (bounds.get(2) + bounds.get(3)) / 2;
+        bounds.delete();
+        expect(kernel.classifyPointOnFace(face, uMin - 1e-3, v)).toBe("out");
+        expect(kernel.classifyPointOnFace(face, uMin + 1e-3, v)).toBe("in");
+        expect(kernel.classifyPointOnFaceWithTolerance(face, uMin - 1e-3, v, 1e-2)).toBe("on");
+        expect(kernel.classifyPointOnFaceWithTolerance(face, uMin + 1e-3, v, 1e-2)).toBe("on");
+        expect(kernel.classifyPointOnFaceWithTolerance(face, uMin - 1, v, 1e-2)).toBe("out");
+        expect(kernel.classifyPointOnFaceWithTolerance(face, u, v, 0)).toBe("in");
+        for (const tolerance of [-1, NaN, Infinity]) {
+            expect(() => kernel.classifyPointOnFaceWithTolerance(face, u, v, tolerance)).toThrow(
+                /tolerance must be finite/,
+            );
+        }
+    });
+
     it("classifyPointOnFace returns inside/outside/on classification", () => {
         const face = makeSquareFace(10);
         const uv = kernel.uvBounds(face);

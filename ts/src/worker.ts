@@ -75,7 +75,7 @@ export interface OcctWorkerProxy {
     makeVertex(x: number, y: number, z: number): Promise<ShapeHandle>;
     makeEdge(v1: ShapeHandle, v2: ShapeHandle): Promise<ShapeHandle>;
     makeLineEdge(start: Vec3, end: Vec3): Promise<ShapeHandle>;
-    makeCircleEdge(center: Vec3, normal: Vec3, radius: number): Promise<ShapeHandle>;
+    makeCircleEdge(center: Vec3, normal: Vec3, radius: number, xDir?: Vec3): Promise<ShapeHandle>;
     makeArcEdge(start: Vec3, mid: Vec3, end: Vec3): Promise<ShapeHandle>;
     makeWire(edges: ShapeHandle[]): Promise<ShapeHandle>;
     makeFace(wire: ShapeHandle): Promise<ShapeHandle>;
@@ -142,7 +142,7 @@ export interface OcctWorkerProxy {
     surfaceData(face: ShapeHandle): Promise<SurfaceData>;
     surfaceNormal(face: ShapeHandle, u: number, v: number): Promise<Vec3>;
     uvBounds(face: ShapeHandle): Promise<UVBounds>;
-    classifyPointOnFace(face: ShapeHandle, u: number, v: number): Promise<PointClassification>;
+    classifyPointOnFace(face: ShapeHandle, u: number, v: number, tolerance?: number): Promise<PointClassification>;
     classifyPoint(shape: ShapeHandle, point: Vec3, tolerance: number): Promise<PointClassification>;
 
     // Curves

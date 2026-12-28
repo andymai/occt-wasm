@@ -27,6 +27,7 @@ export {
     type AddReferenceOptions,
     type AddShapeOptions,
     type AlignAnchor,
+    type ApproximatePointsOptions,
     type BooleanOpOptions,
     type BoundingBox,
     type BoundingBoxOptions,
@@ -117,6 +118,7 @@ import {
 
 import type {
     AlignAnchor,
+    ApproximatePointsOptions,
     BoundingBox,
     ChamferDistance,
     CurveData,
@@ -1079,7 +1081,24 @@ export class OcctKernel {
         );
     }
 
-    makeCircleEdge(center: Vec3, normal: Vec3, radius: number): ShapeHandle {
+    /**
+     * Create a full circle edge. It starts and ends along `xDir`, projected into
+     * the plane normal to `normal`; without `xDir`, OCCT picks the start from the
+     * normal alone.
+     * @throws OcctError if the radius is negative or `normal` is zero. With `xDir`,
+     * also if the radius is 0, or if `xDir` is zero or parallel to `normal`
+     */
+    makeCircleEdge(center: Vec3, normal: Vec3, radius: number, xDir?: Vec3): ShapeHandle {
+        if (xDir) {
+            return wrap("makeCircleEdge", () =>
+                handle(this.#raw.makeCircleEdgeOriented(
+                    center.x, center.y, center.z,
+                    normal.x, normal.y, normal.z,
+                    xDir.x, xDir.y, xDir.z,
+                    radius,
+                )),
+            );
+        }
         return wrap("makeCircleEdge", () =>
             handle(this.#raw.makeCircleEdge(
                 center.x, center.y, center.z,
@@ -2364,11 +2383,19 @@ export class OcctKernel {
         });
     }
 
-    /** Classify a UV point relative to a face boundary. */
-    classifyPointOnFace(face: ShapeHandle, u: number, v: number): PointClassification {
+    /**
+     * Classify a UV point relative to a face boundary. With `tolerance`, the point
+     * is also `"on"` when the surface at (`u`, `v`) is at most `tolerance` from an
+     * edge of the face. This is a length in space, on each type of surface. The
+     * seam of a closed surface is one of its edges, so a point near it is `"on"`.
+     * @throws OcctError if `tolerance` is negative or not finite
+     */
+    classifyPointOnFace(face: ShapeHandle, u: number, v: number, tolerance?: number): PointClassification {
         return wrap("classifyPointOnFace", () =>
             asEnum<PointClassification>(
-                this.#raw.classifyPointOnFace(face, u, v),
+                tolerance === undefined
+                    ? this.#raw.classifyPointOnFace(face, u, v)
+                    : this.#raw.classifyPointOnFaceWithTolerance(face, u, v, tolerance),
                 POINT_CLASSIFICATION_VALUES,
                 "point classification",
             ),
@@ -2541,11 +2568,51 @@ export class OcctKernel {
         });
     }
 
-    approximatePoints(points: Vec3[], tolerance = 1e-3): ShapeHandle {
+    /**
+     * Create a B-spline edge near `points`. Pass a number to set the tolerance
+     * alone. When no curve in the degree range is near enough to the points, the
+     * result is a cubic through each point, so the degree can be 3 outside the
+     * range, or 1 for two points. With `minDegree` or `maxDegree`, a curve that
+     * swings between the points also gives this cubic. The cubic can also swing
+     * where close points are next to a long gap, as on an outline with round
+     * corners and points only at the ends of its straight edges. More points on
+     * those edges prevent it.
+     * @throws OcctError if a degree or a weight is out of range
+     */
+    approximatePoints(points: Vec3[], options: number | ApproximatePointsOptions = {}): ShapeHandle {
+        const { tolerance = 1e-3, minDegree, maxDegree, smoothing } =
+            typeof options === "object" && options !== null ? options : { tolerance: options };
+        const hasOptions = [minDegree, maxDegree, smoothing].some((value) => value !== undefined);
         return wrap("approximatePoints", () => {
+            const lowest = smoothing ? 1 : minDegree ?? Math.min(3, maxDegree ?? 3);
+            const highest = maxDegree ?? Math.max(8, lowest);
+            for (const degree of [lowest, highest]) {
+                if (!Number.isInteger(degree)) {
+                    throw new Error(`minDegree and maxDegree must be integers, got ${degree}`);
+                }
+            }
+            // A degree crosses to wasm as an int32, so 2 ** 32 + 3 arrives as 3 and
+            // passes the range check of the facade.
+            if (smoothing) {
+                if (highest < 6 || highest > 14) {
+                    throw new Error(`with smoothing, maxDegree must be from 6 to 14, got ${highest}`);
+                }
+            } else if (lowest < 1 || lowest > highest || highest > 14) {
+                throw new Error(
+                    `the degrees must be 1 <= minDegree <= maxDegree <= 14, got ${lowest} and ${highest}`,
+                );
+            }
             const flat = this.#flattenPoints(points);
-            try { return handle(this.#raw.approximatePoints(flat, tolerance)); }
-            finally { flat.delete(); }
+            try {
+                if (!hasOptions) return handle(this.#raw.approximatePoints(flat, tolerance));
+                return this.#withF64([...(smoothing ?? [])], (weights) =>
+                    handle(this.#raw.approximatePointsWithOptions(
+                        flat, tolerance, lowest, highest, weights,
+                    )),
+                );
+            } finally {
+                flat.delete();
+            }
         });
     }
 

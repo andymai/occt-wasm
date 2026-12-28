@@ -175,6 +175,32 @@ export interface WireframeOptions {
     source?: WireframeSource | undefined;
 }
 
+/** Options for {@link OcctKernel.approximatePoints}. */
+export interface ApproximatePointsOptions {
+    /**
+     * Largest distance from a point to the curve. Default `1e-3`. It must be above
+     * 0 with one of the other options. Without them, a tolerance of 0 or less gives
+     * a cubic through each point.
+     */
+    tolerance?: number | undefined;
+    /**
+     * Smallest degree to try, at least 1. Not used with `smoothing`. Default `3`,
+     * or `maxDegree` when that is lower.
+     */
+    minDegree?: number | undefined;
+    /**
+     * Largest degree to try, at most 14. With `smoothing`, it must be from 6 to 14.
+     * Default `8`, or `minDegree` when that is higher.
+     */
+    maxDegree?: number | undefined;
+    /**
+     * Weights of the curve's length, curvature and torsion. OCCT then makes a
+     * curve with a small weighted sum of the three. Such a curve can be farther
+     * from the points than `tolerance`, mostly when there are many points.
+     */
+    smoothing?: readonly [length: number, curvature: number, torsion: number] | undefined;
+}
+
 /** Options for WASM module initialization. */
 /** Emscripten module factory: the default export of the generated `occt-wasm.js` glue. */
 export type OcctModuleFactory = (options: Record<string, unknown>) => Promise<unknown>;

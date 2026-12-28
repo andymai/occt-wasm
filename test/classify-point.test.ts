@@ -10,6 +10,7 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach } from "vitest";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import type { PointClassification, ShapeHandle, Vec3 } from "../ts/src/index.ts";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -29,6 +30,104 @@ beforeAll(async () => {
 
 afterEach(() => kernel.releaseAll());
 afterAll(() => kernel.releaseAll());
+
+describe("classifyPointOnFace", () => {
+    it("takes a tolerance for the boundary", () => {
+        const [face] = kernel.getSubShapes(kernel.makeBox(10, 10, 10), "face");
+        const { uMin, vMin, vMax } = kernel.uvBounds(face);
+        const v = (vMin + vMax) / 2;
+        expect(kernel.classifyPointOnFace(face, uMin - 1e-3, v)).toBe("out");
+        expect(kernel.classifyPointOnFace(face, uMin - 1e-3, v, 1e-2)).toBe("on");
+        expect(kernel.classifyPointOnFace(face, uMin, v, 0)).toBe("on");
+    });
+
+    const p = (x: number, y: number, z = 0): Vec3 => ({ x, y, z });
+    const classifyAt = (face: ShapeHandle, point: Vec3, tolerance: number): PointClassification => {
+        const { u, v } = kernel.uvFromPoint(face, point);
+        return kernel.classifyPointOnFace(face, u, v, tolerance);
+    };
+
+    it("measures to an arc and not to its circle past the ends", () => {
+        const disc = kernel.makeFace(
+            kernel.makeWire([
+                kernel.makeArcEdge(p(100, 0), p(0, 100), p(-100, 0)),
+                kernel.makeLineEdge(p(-100, 0), p(100, 0)),
+            ]),
+        );
+        expect(classifyAt(disc, p(99.62, -8.72), 0.1)).toBe("out");
+        expect(classifyAt(disc, p(86.6, -50), 1)).toBe("out");
+        expect(classifyAt(disc, p(86.6, -50), 51)).toBe("on");
+        expect(classifyAt(disc, p(102, 0), 1)).toBe("out");
+        expect(classifyAt(disc, p(100.5, 0), 1)).toBe("on");
+        expect(classifyAt(disc, p(0, -0.9), 1)).toBe("on");
+    });
+
+    it("reads a point inside a plate with round corners as in", () => {
+        const [near, far] = [20 - 10 * Math.SQRT2, 10 * Math.SQRT2 - 20];
+        const plate = kernel.makeFace(
+            kernel.makeWire([
+                kernel.makeLineEdge(p(20, 0), p(80, 0)),
+                kernel.makeArcEdge(p(80, 0), p(100 + far, near), p(100, 20)),
+                kernel.makeLineEdge(p(100, 20), p(100, 40)),
+                kernel.makeArcEdge(p(100, 40), p(100 + far, 60 + far), p(80, 60)),
+                kernel.makeLineEdge(p(80, 60), p(20, 60)),
+                kernel.makeArcEdge(p(20, 60), p(near, 60 + far), p(0, 40)),
+                kernel.makeLineEdge(p(0, 40), p(0, 20)),
+                kernel.makeArcEdge(p(0, 20), p(near, near), p(20, 0)),
+            ]),
+        );
+        expect(classifyAt(plate, p(36.1, 9.5), 1)).toBe("in");
+        expect(classifyAt(plate, p(36.1, 9.5), 10)).toBe("on");
+        expect(classifyAt(plate, p(near + 0.5, near + 0.5), 1)).toBe("on");
+    });
+
+    it("measures a length on a cylinder with a slanted cut", () => {
+        const slope = { point: p(0, 0, 50), direction: p(0, 1, 0) };
+        const tool = kernel.rotate(
+            kernel.makeBoxFromCorners(p(-200, -200, 50), p(200, 200, 400)),
+            slope,
+            -Math.PI / 4,
+        );
+        const faces = kernel.getSubShapes(kernel.cut(kernel.makeCylinder(20, 100), tool), "face");
+        const side = faces.find((face: ShapeHandle) => kernel.surfaceType(face) === "cylinder");
+        expect(classifyAt(side, p(-20, 0, 30 - 0.035), 0.5)).toBe("on");
+        expect(classifyAt(side, p(-20, 0, 30.3), 0.5)).toBe("on");
+        expect(classifyAt(side, p(-20, 0, 29), 0.5)).toBe("in");
+        expect(classifyAt(side, p(-20, 0, 31), 0.5)).toBe("out");
+    });
+
+    it("counts the seam of a closed surface as an edge", () => {
+        for (const [shape, v] of [
+            [kernel.makeCylinder(100, 50), 25],
+            [kernel.makeSphere(100), 0],
+        ]) {
+            const faces = kernel.getSubShapes(shape, "face");
+            const closed = faces.find((face: ShapeHandle) => kernel.surfaceType(face) !== "plane");
+            expect(kernel.classifyPointOnFace(closed, 0, v)).toBe("on");
+            expect(kernel.classifyPointOnFace(closed, 0.005, v, 0.1)).toBe("in");
+            expect(kernel.classifyPointOnFace(closed, 0.005, v, 1)).toBe("on");
+            expect(kernel.classifyPointOnFace(closed, 0.05, v, 1)).toBe("in");
+        }
+    });
+
+    it("measures a length on a B-spline surface with a range from 0 to 1", () => {
+        const patch = kernel.nurbsSurface({
+            degreeU: 1,
+            degreeV: 1,
+            poles: [
+                [p(0, 0), p(0, 100)],
+                [p(100, 0), p(100, 100)],
+            ],
+            knotsU: [0, 1],
+            knotsV: [0, 1],
+            multiplicitiesU: [2, 2],
+            multiplicitiesV: [2, 2],
+        });
+        expect(kernel.classifyPointOnFace(patch, 0.05, 0.5, 1)).toBe("in");
+        expect(kernel.classifyPointOnFace(patch, 0.05, 0.5, 5.1)).toBe("on");
+        expect(kernel.classifyPointOnFace(patch, 0.005, 0.5, 1)).toBe("on");
+    });
+});
 
 describe("classifyPoint", () => {
     it("classifies interior, face, edge, vertex and exterior points of a box", () => {

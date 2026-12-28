@@ -1957,6 +1957,47 @@ return store(maker.Shape());",
         return_type: ReturnType::ShapeId,
     },
     MethodSpec {
+        name: "makeCircleEdgeOriented",
+        kind: MethodKind::CustomBody,
+        params: &[
+            FacadeParam::Double("cx"), FacadeParam::Double("cy"), FacadeParam::Double("cz"),
+            FacadeParam::Double("nx"), FacadeParam::Double("ny"), FacadeParam::Double("nz"),
+            FacadeParam::Double("xx"), FacadeParam::Double("xy"), FacadeParam::Double("xz"),
+            FacadeParam::Double("radius"),
+        ],
+        occt_class: "",
+        ctor_args: "",
+        setup_code: "\
+for (double value : {cx, cy, cz, nx, ny, nz, xx, xy, xz, radius}) {
+    if (!std::isfinite(value)) throw std::runtime_error(\"makeCircleEdgeOriented: every value must be finite\");
+}
+if (gp_Vec(nx, ny, nz).Magnitude() <= gp::Resolution()) {
+    throw std::runtime_error(\"makeCircleEdgeOriented: the normal is zero\");
+}
+if (gp_Vec(xx, xy, xz).Magnitude() <= gp::Resolution()) {
+    throw std::runtime_error(\"makeCircleEdgeOriented: xDir is zero\");
+}
+if (radius <= 0.0) {
+    throw std::runtime_error(\"makeCircleEdgeOriented: the radius must be positive\");
+}
+gp_Dir normal(nx, ny, nz);
+gp_Dir xDir(xx, xy, xz);
+if (normal.IsParallel(xDir, Precision::Angular())) {
+    throw std::runtime_error(\"makeCircleEdgeOriented: xDir is parallel to the normal\");
+}
+BRepBuilderAPI_MakeEdge maker(gp_Circ(gp_Ax2(gp_Pnt(cx, cy, cz), normal, xDir), radius));
+if (!maker.IsDone()) {
+    throw std::runtime_error(\"makeCircleEdgeOriented: construction failed\");
+}
+return store(maker.Shape());",
+        includes: &[
+            "BRepBuilderAPI_MakeEdge.hxx", "gp_Ax2.hxx", "gp_Pnt.hxx", "gp_Dir.hxx",
+            "gp_Vec.hxx", "gp.hxx", "gp_Circ.hxx", "Precision.hxx",
+        ],
+        category: "construction",
+        return_type: ReturnType::ShapeId,
+    },
+    MethodSpec {
         name: "makeCircleArc",
         kind: MethodKind::CustomBody,
         params: &[
@@ -4079,6 +4120,44 @@ default:
         return_type: ReturnType::String,
     },
     MethodSpec {
+        name: "classifyPointOnFaceWithTolerance",
+        kind: MethodKind::CustomBody,
+        params: &[
+            FacadeParam::ShapeId("faceId"), FacadeParam::Double("u"), FacadeParam::Double("v"),
+            FacadeParam::Double("tolerance"),
+        ],
+        occt_class: "",
+        ctor_args: "",
+        setup_code: "\
+if (!std::isfinite(u) || !std::isfinite(v)) {
+    throw std::runtime_error(\"classifyPointOnFaceWithTolerance: u and v must be finite\");
+}
+if (!std::isfinite(tolerance) || tolerance < 0.0) {
+    throw std::runtime_error(
+        \"classifyPointOnFaceWithTolerance: the tolerance must be finite and not negative\");
+}
+std::string state = classifyPointOnFace(faceId, u, v);
+if (state == \"on\") return state;
+TopoDS_Face face = TopoDS::Face(get(faceId));
+TopoDS_Vertex point = BRepBuilderAPI_MakeVertex(BRepAdaptor_Surface(face, false).Value(u, v));
+for (TopExp_Explorer edges(face, TopAbs_EDGE); edges.More(); edges.Next()) {
+    BRepExtrema_DistShapeShape distance(point, edges.Current());
+    if (!distance.IsDone()) {
+        throw std::runtime_error(
+            \"classifyPointOnFaceWithTolerance: OCCT gave no distance to an edge of the face\");
+    }
+    if (distance.Value() <= tolerance) return \"on\";
+}
+return state;",
+        includes: &[
+            "BRepAdaptor_Surface.hxx", "BRepBuilderAPI_MakeVertex.hxx",
+            "BRepExtrema_DistShapeShape.hxx", "TopExp_Explorer.hxx", "TopoDS.hxx",
+            "TopoDS_Vertex.hxx",
+        ],
+        category: "query",
+        return_type: ReturnType::String,
+    },
+    MethodSpec {
         name: "classifyPoint",
         kind: MethodKind::CustomBody,
         params: &[
@@ -4503,6 +4582,179 @@ return store(edgeMaker.Shape());",
         includes: &[
             "BRepBuilderAPI_MakeEdge.hxx", "GeomAPI_PointsToBSpline.hxx",
             "GeomAbs_Shape.hxx", "NCollection_Array1.hxx", "gp_Pnt.hxx",
+        ],
+        category: "curve",
+        return_type: ReturnType::ShapeId,
+    },
+    MethodSpec {
+        name: "approximatePointsWithOptions",
+        kind: MethodKind::CustomBody,
+        params: &[
+            FacadeParam::VectorDouble("flatPoints"),
+            FacadeParam::Double("tolerance"),
+            FacadeParam::Int("minDegree"),
+            FacadeParam::Int("maxDegree"),
+            FacadeParam::VectorDouble("smoothingWeights"),
+        ],
+        occt_class: "",
+        ctor_args: "",
+        setup_code: "\
+const bool smooth = !smoothingWeights.empty();
+const int nPts = static_cast<int>(flatPoints.size() / 3);
+if (nPts < (smooth ? 3 : 2)) {
+    throw std::runtime_error(
+        \"approximatePointsWithOptions: need at least 2 points, or 3 with smoothing\");
+}
+for (double value : flatPoints) {
+    if (!std::isfinite(value)) {
+        throw std::runtime_error(\"approximatePointsWithOptions: every point must be finite\");
+    }
+}
+if (!std::isfinite(tolerance) || tolerance <= 0.0) {
+    throw std::runtime_error(
+        \"approximatePointsWithOptions: the tolerance must be positive and finite\");
+}
+
+NCollection_Array1<gp_Pnt> pts(1, nPts);
+for (int i = 0; i < nPts; i++) {
+    pts.SetValue(i + 1,
+                 gp_Pnt(flatPoints[i * 3], flatPoints[i * 3 + 1], flatPoints[i * 3 + 2]));
+}
+
+GeomAPI_PointsToBSpline approx;
+if (smooth) {
+    double total = 0.0;
+    for (double weight : smoothingWeights) {
+        if (!std::isfinite(weight) || weight < 0.0) {
+            throw std::runtime_error(
+                \"approximatePointsWithOptions: the smoothing weights must be finite and not negative\");
+        }
+        total += weight;
+    }
+    if (smoothingWeights.size() != 3 || !std::isfinite(total) || total <= 0.0) {
+        throw std::runtime_error(
+            \"approximatePointsWithOptions: smoothing needs 3 weights with a sum above 0\");
+    }
+    // The limits of the C2 Hermite-Jacobi base and of the tables in FEmTool_Linear*.
+    if (maxDegree < 6 || maxDegree > 14) {
+        throw std::runtime_error(
+            \"approximatePointsWithOptions: with smoothing, maxDegree must be from 6 to 14\");
+    }
+    approx.Init(pts, smoothingWeights[0], smoothingWeights[1], smoothingWeights[2], maxDegree,
+                GeomAbs_C2, tolerance);
+} else {
+    // OCCT does not return when the minimum degree is above the maximum degree, and
+    // it evaluates a B-spline above degree 14 with a growing error.
+    if (minDegree < 1 || minDegree > maxDegree || maxDegree > 14) {
+        throw std::runtime_error(
+            \"approximatePointsWithOptions: the degrees must be 1 <= minDegree <= maxDegree <= 14\");
+    }
+    approx.Init(pts, minDegree, maxDegree, GeomAbs_C2, tolerance);
+}
+if (!approx.IsDone()) {
+    throw std::runtime_error(\"approximatePointsWithOptions: approximation failed\");
+}
+Handle(Geom_BSplineCurve) curve = approx.Curve();
+const auto isFinite = [](const Handle(Geom_BSplineCurve)& c) {
+    for (int i = 1; i <= c->NbPoles(); i++) {
+        const gp_Pnt pole = c->Pole(i);
+        if (!std::isfinite(pole.X()) || !std::isfinite(pole.Y()) || !std::isfinite(pole.Z())) {
+            return false;
+        }
+    }
+    return true;
+};
+
+// With almost as many poles as points, the fit can be near each point and swing
+// between them. Compare it with the cubic through the points.
+if (!smooth) {
+    std::vector<gp_Pnt> stops{pts(1)};
+    std::vector<double> lengths{0.0};
+    for (int i = 2; i <= nPts; i++) {
+        const double step = stops.back().Distance(pts(i));
+        if (step <= Precision::Confusion()) continue;
+        stops.push_back(pts(i));
+        lengths.push_back(lengths.back() + step);
+    }
+    const int count = static_cast<int>(stops.size());
+    if (count < 2 || !std::isfinite(lengths.back())) {
+        throw std::runtime_error(
+            \"approximatePointsWithOptions: the points are equal or too far from each other\");
+    }
+    Handle(NCollection_HArray1<gp_Pnt>) distinct = new NCollection_HArray1<gp_Pnt>(1, count);
+    for (int i = 0; i < count; i++) distinct->SetValue(i + 1, stops[i]);
+    GeomAPI_Interpolate interpolation(distinct, false, Precision::Confusion());
+    interpolation.Perform();
+    if (!interpolation.IsDone()) {
+        throw std::runtime_error(\"approximatePointsWithOptions: interpolation failed\");
+    }
+    const Handle(Geom_BSplineCurve) cubic = interpolation.Curve();
+
+    // Goes along a curve from point to point. `miss` is the largest distance from a
+    // point to the curve, `bulge` from the curve to the line between two points.
+    const auto measure = [&](const Handle(Geom_BSplineCurve)& c, double& miss, double& bulge) {
+        miss = bulge = 0.0;
+        const double end = c->LastParameter();
+        double from = 0.0;
+        for (int i = 0; i < count; i++) {
+            double at = lengths[i] / lengths.back() * end;
+            double gap = c->Value(at).Distance(stops[i]);
+            for (int step = 0; step < 10 && i > 0 && i < count - 1; step++) {
+                gp_Pnt foot;
+                gp_Vec tangent;
+                c->D1(at, foot, tangent);
+                const double move =
+                    gp_Vec(foot, stops[i]).Dot(tangent) / tangent.SquareMagnitude();
+                if (!std::isfinite(move)) break;
+                const double next = std::clamp(at + move, 0.0, end);
+                const double nextGap = c->Value(next).Distance(stops[i]);
+                if (!(nextGap < gap)) break;
+                at = next;
+                gap = nextGap;
+            }
+            miss = std::max(miss, gap);
+            for (int j = 1; j < 8 && i > 0; j++) {
+                const gp_Vec line(stops[i - 1], stops[i]);
+                const gp_Vec offset(stops[i - 1], c->Value(from + (at - from) * j / 8));
+                const double along =
+                    std::clamp(offset.Dot(line) / line.SquareMagnitude(), 0.0, 1.0);
+                bulge = std::max(bulge, (offset - line * along).Magnitude());
+            }
+            from = at;
+        }
+    };
+
+    const double limit = std::max(tolerance, Precision::Confusion());
+    double cubicMiss, cubicBulge, miss, bulge;
+    measure(cubic, cubicMiss, cubicBulge);
+    bool keep = isFinite(curve);
+    if (keep) {
+        measure(curve, miss, bulge);
+        // A calm fit bulges about as much as the cubic, plus its distance from the
+        // points. A fit that swings has a bulge many times larger.
+        keep = miss <= limit && bulge <= 2.0 * (cubicBulge + limit);
+    }
+    if (!keep) {
+        if (!(cubicMiss <= limit)) {
+            throw std::runtime_error(
+                \"approximatePointsWithOptions: no curve is within the tolerance of each point\");
+        }
+        curve = cubic;
+    }
+}
+if (!isFinite(curve)) {
+    throw std::runtime_error(\"approximatePointsWithOptions: a pole of the curve is not finite\");
+}
+
+BRepBuilderAPI_MakeEdge edgeMaker(curve);
+if (!edgeMaker.IsDone()) {
+    throw std::runtime_error(\"approximatePointsWithOptions: edge construction failed\");
+}
+return store(edgeMaker.Shape());",
+        includes: &[
+            "BRepBuilderAPI_MakeEdge.hxx", "GeomAPI_Interpolate.hxx", "GeomAPI_PointsToBSpline.hxx",
+            "Geom_BSplineCurve.hxx", "GeomAbs_Shape.hxx", "NCollection_Array1.hxx",
+            "NCollection_HArray1.hxx", "Precision.hxx", "gp_Pnt.hxx", "gp_Vec.hxx",
         ],
         category: "curve",
         return_type: ReturnType::ShapeId,
