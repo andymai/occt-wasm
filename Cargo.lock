@@ -790,7 +790,7 @@ dependencies = [
 
 [[package]]
 name = "occt-wasm"
-version = "8.8.0"
+version = "8.9.0"
 dependencies = [
  "brotli",
  "thiserror",
