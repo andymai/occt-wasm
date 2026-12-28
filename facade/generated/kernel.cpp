@@ -159,6 +159,7 @@
 #include <TopoDS_Face.hxx>
 #include <TopoDS_Iterator.hxx>
 #include <TopoDS_Shape.hxx>
+#include <TopoDS_Vertex.hxx>
 #include <TopoDS_Wire.hxx>
 #include <UnitsMethods_LengthUnit.hxx>
 #include <XCAFDoc_ColorTool.hxx>
@@ -4558,18 +4559,19 @@ std::string OcctKernel::classifyPointOnFaceWithTolerance(uint32_t faceId, double
             throw std::runtime_error(
                 "classifyPointOnFaceWithTolerance: the tolerance must be finite and not negative");
         }
+        std::string state = classifyPointOnFace(faceId, u, v);
+        if (state == "on") return state;
         TopoDS_Face face = TopoDS::Face(get(faceId));
-        BRepClass_FaceClassifier classifier(face, gp_Pnt2d(u, v), tolerance);
-        switch (classifier.State()) {
-        case TopAbs_IN:
-            return "in";
-        case TopAbs_OUT:
-            return "out";
-        case TopAbs_ON:
-            return "on";
-        default:
-            return "unknown";
+        TopoDS_Vertex point = BRepBuilderAPI_MakeVertex(BRepAdaptor_Surface(face, false).Value(u, v));
+        for (TopExp_Explorer edges(face, TopAbs_EDGE); edges.More(); edges.Next()) {
+            BRepExtrema_DistShapeShape distance(point, edges.Current());
+            if (!distance.IsDone()) {
+                throw std::runtime_error(
+                    "classifyPointOnFaceWithTolerance: OCCT gave no distance to an edge of the face");
+            }
+            if (distance.Value() <= tolerance) return "on";
         }
+        return state;
     } catch (const Standard_Failure& e) {
         throw std::runtime_error(failureMessage("classifyPointOnFaceWithTolerance", e));
     }
@@ -4989,18 +4991,110 @@ uint32_t OcctKernel::approximatePointsWithOptions(std::vector<double> flatPoints
             approx.Init(pts, smoothingWeights[0], smoothingWeights[1], smoothingWeights[2], maxDegree,
                         GeomAbs_C2, tolerance);
         } else {
-            // OCCT does not return when the minimum degree is above the maximum degree.
-            if (minDegree < 1 || minDegree > maxDegree || maxDegree > Geom_BSplineCurve::MaxDegree()) {
+            // OCCT does not return when the minimum degree is above the maximum degree, and
+            // it evaluates a B-spline above degree 14 with a growing error.
+            if (minDegree < 1 || minDegree > maxDegree || maxDegree > 14) {
                 throw std::runtime_error(
-                    "approximatePointsWithOptions: the degrees must be 1 <= minDegree <= maxDegree <= 25");
+                    "approximatePointsWithOptions: the degrees must be 1 <= minDegree <= maxDegree <= 14");
             }
             approx.Init(pts, minDegree, maxDegree, GeomAbs_C2, tolerance);
         }
         if (!approx.IsDone()) {
             throw std::runtime_error("approximatePointsWithOptions: approximation failed");
         }
+        Handle(Geom_BSplineCurve) curve = approx.Curve();
+        const auto isFinite = [](const Handle(Geom_BSplineCurve)& c) {
+            for (int i = 1; i <= c->NbPoles(); i++) {
+                const gp_Pnt pole = c->Pole(i);
+                if (!std::isfinite(pole.X()) || !std::isfinite(pole.Y()) || !std::isfinite(pole.Z())) {
+                    return false;
+                }
+            }
+            return true;
+        };
         
-        BRepBuilderAPI_MakeEdge edgeMaker(approx.Curve());
+        // With almost as many poles as points, the fit can be near each point and swing
+        // between them. Compare it with the cubic through the points.
+        if (!smooth) {
+            std::vector<gp_Pnt> stops{pts(1)};
+            std::vector<double> lengths{0.0};
+            for (int i = 2; i <= nPts; i++) {
+                const double step = stops.back().Distance(pts(i));
+                if (step <= Precision::Confusion()) continue;
+                stops.push_back(pts(i));
+                lengths.push_back(lengths.back() + step);
+            }
+            const int count = static_cast<int>(stops.size());
+            if (count < 2 || !std::isfinite(lengths.back())) {
+                throw std::runtime_error(
+                    "approximatePointsWithOptions: the points are equal or too far from each other");
+            }
+            Handle(NCollection_HArray1<gp_Pnt>) distinct = new NCollection_HArray1<gp_Pnt>(1, count);
+            for (int i = 0; i < count; i++) distinct->SetValue(i + 1, stops[i]);
+            GeomAPI_Interpolate interpolation(distinct, false, Precision::Confusion());
+            interpolation.Perform();
+            if (!interpolation.IsDone()) {
+                throw std::runtime_error("approximatePointsWithOptions: interpolation failed");
+            }
+            const Handle(Geom_BSplineCurve) cubic = interpolation.Curve();
+        
+            // Goes along a curve from point to point. `miss` is the largest distance from a
+            // point to the curve, `bulge` from the curve to the line between two points.
+            const auto measure = [&](const Handle(Geom_BSplineCurve)& c, double& miss, double& bulge) {
+                miss = bulge = 0.0;
+                const double end = c->LastParameter();
+                double from = 0.0;
+                for (int i = 0; i < count; i++) {
+                    double at = lengths[i] / lengths.back() * end;
+                    double gap = c->Value(at).Distance(stops[i]);
+                    for (int step = 0; step < 10 && i > 0 && i < count - 1; step++) {
+                        gp_Pnt foot;
+                        gp_Vec tangent;
+                        c->D1(at, foot, tangent);
+                        const double move =
+                            gp_Vec(foot, stops[i]).Dot(tangent) / tangent.SquareMagnitude();
+                        if (!std::isfinite(move)) break;
+                        const double next = std::clamp(at + move, 0.0, end);
+                        const double nextGap = c->Value(next).Distance(stops[i]);
+                        if (!(nextGap < gap)) break;
+                        at = next;
+                        gap = nextGap;
+                    }
+                    miss = std::max(miss, gap);
+                    for (int j = 1; j < 8 && i > 0; j++) {
+                        const gp_Vec line(stops[i - 1], stops[i]);
+                        const gp_Vec offset(stops[i - 1], c->Value(from + (at - from) * j / 8));
+                        const double along =
+                            std::clamp(offset.Dot(line) / line.SquareMagnitude(), 0.0, 1.0);
+                        bulge = std::max(bulge, (offset - line * along).Magnitude());
+                    }
+                    from = at;
+                }
+            };
+        
+            const double limit = std::max(tolerance, Precision::Confusion());
+            double cubicMiss, cubicBulge, miss, bulge;
+            measure(cubic, cubicMiss, cubicBulge);
+            bool keep = isFinite(curve);
+            if (keep) {
+                measure(curve, miss, bulge);
+                // A calm fit bulges about as much as the cubic, plus its distance from the
+                // points. A fit that swings has a bulge many times larger.
+                keep = miss <= limit && bulge <= 2.0 * (cubicBulge + limit);
+            }
+            if (!keep) {
+                if (!(cubicMiss <= limit)) {
+                    throw std::runtime_error(
+                        "approximatePointsWithOptions: no curve is within the tolerance of each point");
+                }
+                curve = cubic;
+            }
+        }
+        if (!isFinite(curve)) {
+            throw std::runtime_error("approximatePointsWithOptions: a pole of the curve is not finite");
+        }
+        
+        BRepBuilderAPI_MakeEdge edgeMaker(curve);
         if (!edgeMaker.IsDone()) {
             throw std::runtime_error("approximatePointsWithOptions: edge construction failed");
         }

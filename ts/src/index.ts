@@ -1085,7 +1085,8 @@ export class OcctKernel {
      * Create a full circle edge. It starts and ends along `xDir`, projected into
      * the plane normal to `normal`; without `xDir`, OCCT picks the start from the
      * normal alone.
-     * @throws OcctError if the radius is not positive or `xDir` is parallel to `normal`
+     * @throws OcctError if the radius is negative or `normal` is zero. With `xDir`,
+     * also if the radius is 0, or if `xDir` is zero or parallel to `normal`
      */
     makeCircleEdge(center: Vec3, normal: Vec3, radius: number, xDir?: Vec3): ShapeHandle {
         if (xDir) {
@@ -2383,9 +2384,10 @@ export class OcctKernel {
     }
 
     /**
-     * Classify a UV point relative to a face boundary. A point within `tolerance`
-     * of the boundary is `"on"`. The tolerance is a distance in the face's UV
-     * parameters, which is the same as a length on a plane. Default `1e-6`.
+     * Classify a UV point relative to a face boundary. With `tolerance`, the point
+     * is also `"on"` when the surface at (`u`, `v`) is at most `tolerance` from an
+     * edge of the face. This is a length in space, on each type of surface. The
+     * seam of a closed surface is one of its edges, so a point near it is `"on"`.
      * @throws OcctError if `tolerance` is negative or not finite
      */
     classifyPointOnFace(face: ShapeHandle, u: number, v: number, tolerance?: number): PointClassification {
@@ -2568,13 +2570,15 @@ export class OcctKernel {
 
     /**
      * Create a B-spline edge near `points`. Pass a number to set the tolerance
-     * alone. When no curve in the degree range is near enough to the points, OCCT
-     * makes a cubic through each point, so the degree can be 3 outside the range.
+     * alone. When no curve in the degree range is near enough to the points, the
+     * result is a cubic through each point, so the degree can be 3 outside the
+     * range, or 1 for two points. With `minDegree` or `maxDegree`, a curve that
+     * swings between the points also gives this cubic.
      * @throws OcctError if a degree or a weight is out of range
      */
     approximatePoints(points: Vec3[], options: number | ApproximatePointsOptions = {}): ShapeHandle {
         const { tolerance = 1e-3, minDegree, maxDegree, smoothing } =
-            typeof options === "number" ? { tolerance: options } : options;
+            typeof options === "object" && options !== null ? options : { tolerance: options };
         const hasOptions = [minDegree, maxDegree, smoothing].some((value) => value !== undefined);
         return wrap("approximatePoints", () => {
             const lowest = smoothing ? 1 : minDegree ?? Math.min(3, maxDegree ?? 3);
@@ -2590,9 +2594,9 @@ export class OcctKernel {
                 if (highest < 6 || highest > 14) {
                     throw new Error(`with smoothing, maxDegree must be from 6 to 14, got ${highest}`);
                 }
-            } else if (lowest < 1 || lowest > highest || highest > 25) {
+            } else if (lowest < 1 || lowest > highest || highest > 14) {
                 throw new Error(
-                    `the degrees must be 1 <= minDegree <= maxDegree <= 25, got ${lowest} and ${highest}`,
+                    `the degrees must be 1 <= minDegree <= maxDegree <= 14, got ${lowest} and ${highest}`,
                 );
             }
             const flat = this.#flattenPoints(points);

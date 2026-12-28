@@ -177,7 +177,11 @@ export interface WireframeOptions {
 
 /** Options for {@link OcctKernel.approximatePoints}. */
 export interface ApproximatePointsOptions {
-    /** Largest distance from a point to the curve, above 0. Default `1e-3`. */
+    /**
+     * Largest distance from a point to the curve. Default `1e-3`. It must be above
+     * 0 with one of the other options. Without them, a tolerance of 0 or less gives
+     * a cubic through each point.
+     */
     tolerance?: number | undefined;
     /**
      * Smallest degree to try, at least 1. Not used with `smoothing`. Default `3`,
@@ -185,8 +189,8 @@ export interface ApproximatePointsOptions {
      */
     minDegree?: number | undefined;
     /**
-     * Largest degree to try: up to 25, or from 6 to 14 with `smoothing`. Default
-     * `8`, or `minDegree` when that is higher.
+     * Largest degree to try, at most 14. With `smoothing`, it must be from 6 to 14.
+     * Default `8`, or `minDegree` when that is higher.
      */
     maxDegree?: number | undefined;
     /**
