@@ -1,5 +1,18 @@
 # Changelog
 
+## [5.30.0](https://github.com/andymai/occt-wasm/compare/v5.29.0...v5.30.0) (2026-12-27)
+
+
+### Features
+
+* **crate:** stop a call that passes an epoch deadline ([#650](https://github.com/andymai/occt-wasm/issues/650)) ([32d2541](https://github.com/andymai/occt-wasm/commit/32d25419e972123d0a4f82a21aa8d3acf37cad96))
+
+
+### Bug Fixes
+
+* **facade:** mesh a shape again when its stored mesh has a coarser angle ([#659](https://github.com/andymai/occt-wasm/issues/659)) ([4c43ad1](https://github.com/andymai/occt-wasm/commit/4c43ad139c7142bc9ec6cdb3871f336992af69a1))
+* **ts:** accept each sub-shape kind that the kernel accepts ([#655](https://github.com/andymai/occt-wasm/issues/655)) ([c24fff2](https://github.com/andymai/occt-wasm/commit/c24fff21f605a659a8ad441393c95c918e26ad13))
+
 ## [5.29.0](https://github.com/andymai/occt-wasm/compare/v5.28.0...v5.29.0) (2026-12-26)
 
 
