@@ -192,10 +192,16 @@ describe("approximatePoints", () => {
     it.each<[string, Vec3[], ApproximatePointsOptions, RegExp]>([
         ["equal points", Array<Vec3>(5).fill({ x: 1, y: 2, z: 3 }), { maxDegree: 6 }, /the points are equal/],
         [
-            "two pairs of equal points with smoothing",
-            [0, 0, 1, 1].map((x) => ({ x, y: 0, z: 0 })),
-            { tolerance: 5, maxDegree: 14, smoothing: [1, 1, 1] },
-            /not finite/,
+            "six points in two places with smoothing",
+            [0, 0, 0, 1, 1, 1].map((x) => ({ x, y: 0, z: 0 })),
+            { tolerance: 5, maxDegree: 14, smoothing: [1, 0, 0] },
+            /a pole of the curve is not finite/,
+        ],
+        [
+            "points near 1e160 with smoothing",
+            wave(12).map(({ x, y, z }) => ({ x: x * 1e160, y: y * 1e160, z: z * 1e160 })),
+            { smoothing: [1, 1, 1] },
+            /a pole of the curve is not finite/,
         ],
     ])("makes no curve from %s", (_name, points, options, message) => {
         expect(() => kernel.approximatePoints(points, options)).toThrow(message);
