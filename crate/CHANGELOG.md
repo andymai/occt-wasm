@@ -1,5 +1,17 @@
 # Changelog
 
+## [8.9.0](https://github.com/andymai/occt-wasm/compare/crate-v8.8.0...crate-v8.9.0) (2026-12-28)
+
+
+### Features
+
+* **crate:** stop a call that passes an epoch deadline ([#650](https://github.com/andymai/occt-wasm/issues/650)) ([32d2541](https://github.com/andymai/occt-wasm/commit/32d25419e972123d0a4f82a21aa8d3acf37cad96))
+
+
+### Bug Fixes
+
+* **facade:** mesh a shape again when its stored mesh has a coarser angle ([#659](https://github.com/andymai/occt-wasm/issues/659)) ([4c43ad1](https://github.com/andymai/occt-wasm/commit/4c43ad139c7142bc9ec6cdb3871f336992af69a1))
+
 ## [8.8.0](https://github.com/andymai/occt-wasm/compare/crate-v8.7.0...crate-v8.8.0) (2026-12-26)
 
 
