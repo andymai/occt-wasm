@@ -2573,7 +2573,10 @@ export class OcctKernel {
      * alone. When no curve in the degree range is near enough to the points, the
      * result is a cubic through each point, so the degree can be 3 outside the
      * range, or 1 for two points. With `minDegree` or `maxDegree`, a curve that
-     * swings between the points also gives this cubic.
+     * swings between the points also gives this cubic. The cubic can also swing
+     * where close points are next to a long gap, as on an outline with round
+     * corners and points only at the ends of its straight edges. More points on
+     * those edges prevent it.
      * @throws OcctError if a degree or a weight is out of range
      */
     approximatePoints(points: Vec3[], options: number | ApproximatePointsOptions = {}): ShapeHandle {
