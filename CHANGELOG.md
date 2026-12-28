@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.31.0](https://github.com/andymai/occt-wasm/compare/v5.30.0...v5.31.0) (2026-12-28)
+
+
+### Features
+
+* **facade:** add a degree range, a tolerance and an x direction to three calls ([#660](https://github.com/andymai/occt-wasm/issues/660)) ([ec99638](https://github.com/andymai/occt-wasm/commit/ec996382ed512628b9f4c09dc54188282c3cc543))
+
 ## [5.30.0](https://github.com/andymai/occt-wasm/compare/v5.29.0...v5.30.0) (2026-12-27)
 
 
