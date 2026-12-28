@@ -3236,6 +3236,7 @@ return topologyFor(id, scratch).count(parseShapeType(shapeType));",
         // Deduplicated sub-shape hashes with no per-sub-shape arena handle,
         // mirroring edgeToFaceMap's handle-free hash reporting (see issue #206).
         setup_code: "\
+requireHashUpperBound(hashUpperBound);
 TopologyIndex scratch(get(id));
 const TopologyIndex::Map& map = topologyFor(id, scratch).of(parseShapeType(shapeType));
 std::vector<int> result;
@@ -3307,7 +3308,9 @@ return dist.Value();",
         params: &[FacadeParam::ShapeId("id"), FacadeParam::Int("upperBound")],
         occt_class: "",
         ctor_args: "",
-        setup_code: "return static_cast<int>(TopTools_ShapeMapHasher{}(get(id)) % static_cast<size_t>(upperBound));",
+        setup_code: "\
+requireHashUpperBound(upperBound);
+return static_cast<int>(TopTools_ShapeMapHasher{}(get(id)) % static_cast<size_t>(upperBound));",
         includes: &["TopTools_ShapeMapHasher.hxx"],
         category: "topology",
         return_type: ReturnType::Int,
@@ -3358,6 +3361,7 @@ return result.take();",
         occt_class: "",
         ctor_args: "",
         setup_code: "\
+requireHashUpperBound(hashUpperBound);
 const auto& shape = get(id);
 std::vector<int> result;
 auto hashShape = [&](const TopoDS_Shape& s) -> int {
@@ -5054,6 +5058,7 @@ for (size_t i = 0; i < ids.size(); i++) {
       result.push_back(com.X()); result.push_back(com.Y()); result.push_back(com.Z()); }
     result.push_back(static_cast<double>(shape.ShapeType()));
     { BRepCheck_Analyzer checker(shape); result.push_back(checker.IsValid() ? 1.0 : 0.0); }
+    // Reserved: the crate and raw callers read rows of 14 values.
     result.push_back(0.0);
 }
 return result;",
@@ -5902,9 +5907,7 @@ return writeStep(get(id), stepWriteOptions(unit, schema, \"exportStepWithOptions
         ctor_args: "",
         setup_code: "\
 const auto& shape = get(id);
-
-// Mesh the shape first
-BRepMesh_IncrementalMesh mesher(shape, linearDeflection, false, 0.5, false);
+triangulate(shape, linearDeflection, 0.5, false, \"exportStl\");
 
 StlAPI_Writer writer;
 writer.ASCIIMode() = ascii;
@@ -5914,7 +5917,7 @@ if (!writer.Write(shape, oss)) {
     throw std::runtime_error(\"exportStl: write failed\");
 }
 return oss.str();",
-        includes: &["BRepMesh_IncrementalMesh.hxx", "StlAPI_Writer.hxx"],
+        includes: &["StlAPI_Writer.hxx"],
         category: "io",
         return_type: ReturnType::String,
     },
@@ -7117,12 +7120,13 @@ return evo;",
         occt_class: "",
         ctor_args: "",
         setup_code: "\
+requireDeflections(linearDeflection, angularDeflection, \"meshBatch\");
+
 // Cache entry: triangulation handle + metadata from first pass
 struct FaceCache {
     Handle(Poly_Triangulation) tri;
     gp_Trsf trsf;
     TopoDS_Face face;
-    size_t shapeIdx;
 };
 
 struct ShapeMesh {
@@ -7136,10 +7140,9 @@ int totalNodes = 0;
 int totalTris = 0;
 
 // First pass: mesh all shapes, cache face data, count totals
-for (size_t si = 0; si < ids.size(); si++) {
-    const auto& shape = get(ids[si]);
-    BRepMesh_IncrementalMesh mesher(shape, linearDeflection, false, angularDeflection,
-                                    false);
+for (uint32_t id : ids) {
+    const auto& shape = get(id);
+    triangulate(shape, linearDeflection, angularDeflection, false, \"meshBatch\");
 
     int shapeNodes = 0;
     int shapeTris = 0;
@@ -7151,7 +7154,7 @@ for (size_t si = 0; si < ids.size(); si++) {
             continue;
         shapeNodes += tri->NbNodes();
         shapeTris += tri->NbTriangles();
-        faceCache.push_back({tri, loc.Transformation(), face, si});
+        faceCache.push_back({tri, loc.Transformation(), face});
     }
     shapeMeshes.push_back({totalNodes * 3, shapeNodes * 3, totalTris * 3, shapeTris * 3});
     totalNodes += shapeNodes;
@@ -7263,8 +7266,8 @@ for (size_t si = 0; si < ids.size(); si++) {
 
 return result;",
         includes: &[
-            "BRepLib_ToolTriangulatedShape.hxx", "BRepMesh_IncrementalMesh.hxx",
-            "BRep_Tool.hxx", "NCollection_Vec3.hxx", "Poly_Triangulation.hxx",
+            "BRepLib_ToolTriangulatedShape.hxx", "BRep_Tool.hxx", "NCollection_Vec3.hxx",
+            "Poly_Triangulation.hxx",
             "TopAbs_Orientation.hxx", "TopExp_Explorer.hxx", "TopLoc_Location.hxx",
             "TopoDS.hxx", "TopoDS_Face.hxx",
             "gp_Dir.hxx", "gp_Pnt.hxx",

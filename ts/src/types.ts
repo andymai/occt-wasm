@@ -136,7 +136,12 @@ export interface StepExportOptions {
     schema?: StepSchema | undefined;
 }
 
-/** Options controlling BRepMesh tessellation quality. */
+/**
+ * Options controlling BRepMesh tessellation quality. A shape keeps its mesh, and
+ * a later call returns that mesh when it is at least as fine as the options ask.
+ * A mesh from a BREP file does not tell its angular deflection, so such a mesh
+ * stays when only the angle asks for a finer one.
+ */
 export interface TessellateOptions {
     /** Maximum chord deviation from the true surface. Default: 0.1 */
     linearDeflection?: number | undefined;
@@ -373,6 +378,12 @@ export const SHAPE_TYPES = [
 ] as const;
 /** TopAbs_ShapeEnum value returned by getShapeType. */
 export type ShapeType = (typeof SHAPE_TYPES)[number];
+
+/**
+ * A kind of sub-shape to look for. The search does not look inside a shape that
+ * it finds, so `"compound"` gives the outer compound and not the ones in it.
+ */
+export type SubShapeType = Exclude<ShapeType, "shape">;
 
 /** TopAbs_Orientation values returned by shapeOrientation. */
 export const SHAPE_ORIENTATIONS = ["forward", "reversed", "internal", "external"] as const;

@@ -76,6 +76,7 @@ export {
     type StepExportOptions,
     type StepSchema,
     type SplitOptions,
+    type SubShapeType,
     type SweepToleranceOptions,
     type TessellateOptions,
     type UVBounds,
@@ -147,6 +148,7 @@ import type {
     ShapeType,
     StepExportOptions,
     SplitOptions,
+    SubShapeType,
     SurfaceData,
     SurfaceFrame,
     SurfaceKind,
@@ -1777,12 +1779,12 @@ export class OcctKernel {
     /** True if the shape is a vertex. */
     isVertex(shape: ShapeHandle): boolean { return this.getShapeType(shape) === "vertex"; }
 
-    getSubShapes(shape: ShapeHandle, type: "vertex" | "edge" | "wire" | "face" | "shell" | "solid"): ShapeHandle[] {
+    getSubShapes(shape: ShapeHandle, type: SubShapeType): ShapeHandle[] {
         return wrap("getSubShapes", () => this.#vecToHandles(this.#raw.getSubShapes(shape, type)));
     }
 
     /** Count sub-shapes of a type without materialising a handle per sub-shape. */
-    subShapeCount(shape: ShapeHandle, type: "vertex" | "edge" | "wire" | "face" | "shell" | "solid"): number {
+    subShapeCount(shape: ShapeHandle, type: SubShapeType): number {
         return wrap("subShapeCount", () => this.#raw.subShapeCount(shape, type));
     }
 
@@ -1791,13 +1793,13 @@ export class OcctKernel {
      * allocation. Use for hash-only paths (face-hash collection, tagging) that
      * would otherwise iterate {@link getSubShapes} handles just to release them.
      */
-    subShapeHashes(shape: ShapeHandle, type: "vertex" | "edge" | "wire" | "face" | "shell" | "solid", hashUpperBound: number): number[] {
+    subShapeHashes(shape: ShapeHandle, type: SubShapeType, hashUpperBound: number): number[] {
         return wrap("subShapeHashes", () =>
             this.#drainVector(this.#raw.subShapeHashes(shape, type, hashUpperBound), Int32Array),
         );
     }
 
-    downcast(shape: ShapeHandle, targetType: "vertex" | "edge" | "wire" | "face" | "shell" | "solid"): ShapeHandle {
+    downcast(shape: ShapeHandle, targetType: SubShapeType): ShapeHandle {
         return wrap("downcast", () => handle(this.#raw.downcast(shape, targetType)));
     }
 
@@ -1864,7 +1866,7 @@ export class OcctKernel {
      * operation's input as `part` to find where the sub-shapes it left untouched
      * sit in its result. `shape` caches its sub-shape lists until it is released.
      */
-    subShapesIndexed(shape: ShapeHandle, part: ShapeHandle, type: "vertex" | "edge" | "wire" | "face" | "shell" | "solid"): number[] {
+    subShapesIndexed(shape: ShapeHandle, part: ShapeHandle, type: SubShapeType): number[] {
         return wrap("subShapesIndexed", () =>
             this.#drainVector(this.#raw.subShapesIndexed(shape, part, type), Int32Array),
         );
@@ -1888,8 +1890,8 @@ export class OcctKernel {
      */
     ancestorsIndexed(
         shape: ShapeHandle,
-        subType: "vertex" | "edge" | "wire" | "face" | "shell",
-        ancestorType: "edge" | "wire" | "face" | "shell" | "solid",
+        subType: Exclude<SubShapeType, "compound">,
+        ancestorType: Exclude<SubShapeType, "vertex">,
     ): IndexedAncestors {
         return wrap("ancestorsIndexed", () => {
             const vec = this.#raw.ancestorsIndexed(shape, subType, ancestorType);
@@ -2702,7 +2704,7 @@ export class OcctKernel {
         planeX: Vec3,
     ): ShapeHandle {
         return wrap("liftCurve2dToPlane", () => {
-            const flatArr = new Array<number>(points2d.length * 2);
+            const flatArr = new Float64Array(points2d.length * 2);
             let j = 0;
             for (const p of points2d) {
                 flatArr[j++] = p.x;
@@ -3487,7 +3489,7 @@ export class OcctKernel {
 
     #makeVector<T extends { push_back(v: number): void }>(
         ctor: new () => T,
-        values: number[] | ShapeHandle[],
+        values: number[] | ShapeHandle[] | Float64Array,
     ): T {
         const vec = new ctor();
         for (const v of values) {
@@ -3580,7 +3582,7 @@ export class OcctKernel {
         return this.#bulkU32(ids as number[]);
     }
 
-    #makeVectorF64(values: number[]): EmbindVectorF64 {
+    #makeVectorF64(values: number[] | Float64Array): EmbindVectorF64 {
         if (values.length < OcctKernel.#BULK_THRESHOLD) {
             return this.#makeVector(this.#module.VectorDouble, values);
         }
@@ -3606,7 +3608,7 @@ export class OcctKernel {
         }
     }
 
-    #withF64<R>(values: number[], fn: (vec: EmbindVectorF64) => R): R {
+    #withF64<R>(values: number[] | Float64Array, fn: (vec: EmbindVectorF64) => R): R {
         const vec = this.#makeVectorF64(values);
         try {
             return fn(vec);

@@ -119,6 +119,8 @@ void unwrapEdgeCurves(const TopoDS_Shape& shape);
 TopoDS_Shape soleMember(const TopoDS_Shape& shape);
 // OCCT's offset builders can report success and hold no shape, or an empty one.
 const TopoDS_Shape& requireShape(const TopoDS_Shape& shape, const char* op);
+// Every hash the facade reports is a remainder by this bound, and a zero divisor traps.
+void requireHashUpperBound(int hashUpperBound);
 // The text of an error that names its operation. OCCT raises some failures with no text, and
 // an error that reads "shell: " says nothing, so the text is then the name of the exception.
 std::string failureMessage(const char* op, const Standard_Failure& failure);
@@ -301,6 +303,17 @@ struct GltfWriteOptions {
 GltfWriteOptions gltfWriteOptions(const std::string& unit, const std::string& nodeNameFormat,
                                   const std::string& meshNameFormat, bool forceUVExport,
                                   const char* op);
+
+// BRepMesh has the same lower limits, but a NaN passes them and can keep it running forever. A
+// method that meshes a list calls this first, so that an empty list refuses the same values.
+void requireDeflections(double linearDeflection, double angularDeflection, const char* op);
+
+// Triangulates `shape` in place, and keeps the mesh it holds when that is fine enough. Every
+// method that needs a mesh calls this and not BRepMesh_IncrementalMesh, which compares only the
+// linear deflection of a stored mesh and returns one with a coarser angle as it is. A mesh read
+// from a file does not tell its angle, so it counts as fine enough.
+void triangulate(const TopoDS_Shape& shape, double linearDeflection, double angularDeflection,
+                 bool relative, const char* op);
 
 // GLB bytes for an XCAF document: tessellates its free shapes, then writes the
 // document as `options` asks.

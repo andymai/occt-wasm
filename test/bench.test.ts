@@ -8,7 +8,7 @@
  *   cargo xtask test               # runs all tests including bench
  *   npx vitest run test/bench.test.ts  # bench only
  */
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, beforeEach, afterEach, afterAll } from "vitest";
 import { resolve } from "node:path";
 import { writeFileSync } from "node:fs";
 
@@ -29,6 +29,12 @@ beforeAll(async () => {
     });
     kernel = new Module.OcctKernel();
 }, 30_000);
+
+let mark = 0;
+beforeEach(() => {
+    mark = kernel.checkpoint();
+});
+afterEach(() => kernel.releaseSince(mark));
 
 afterAll(() => {
     if (kernel) {
@@ -175,7 +181,7 @@ describe("Core 5 — raw facade benchmarks", () => {
     it("mesh sphere (tol=0.01)", () => {
         const sphere = kernel.makeSphere(10);
         const r = bench("mesh sphere (tol=0.01)", () => {
-            kernel.tessellate(sphere, 0.01, 0.5);
+            kernel.tessellate(sphere, 0.01, 0.5).delete();
         });
         record(r);
         expect(r.median).toBeLessThan(200); // sanity
@@ -287,7 +293,7 @@ describe("Core 5 — raw facade benchmarks", () => {
             ids.push_back(kernel.translate(kernel.makeSphere(5), i * 15, 0, 0));
         }
         const r = bench("meshBatch ×10 spheres", () => {
-            kernel.meshBatch(ids, 0.1, 0.5);
+            kernel.meshBatch(ids, 0.1, 0.5).delete();
         });
         ids.delete();
         record(r);
@@ -351,9 +357,13 @@ describe("Core 5 — raw facade benchmarks", () => {
         const r = bench(`interpolatePoints ×${INTERP_CALLS} bulk`, () => {
             for (let c = 0; c < INTERP_CALLS; c++) {
                 const ptr = kernel.allocBytes(interpFlat.length * 8);
-                new Float64Array(Module.HEAPU32.buffer, ptr, interpFlat.length).set(interpFlat);
-                const v = kernel.vectorF64FromHeap(ptr, interpFlat.length);
-                kernel.freeBytes(ptr);
+                let v;
+                try {
+                    new Float64Array(Module.HEAPU32.buffer, ptr, interpFlat.length).set(interpFlat);
+                    v = kernel.vectorF64FromHeap(ptr, interpFlat.length);
+                } finally {
+                    kernel.freeBytes(ptr);
+                }
                 const e = kernel.interpolatePoints(v, false);
                 v.delete();
                 kernel.release(e);
