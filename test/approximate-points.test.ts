@@ -190,12 +190,12 @@ describe("approximatePoints", () => {
     });
 
     it.each<[string, Vec3[], ApproximatePointsOptions, RegExp]>([
-        ["equal points", Array<Vec3>(5).fill({ x: 1, y: 2, z: 3 }), { maxDegree: 6 }, /the points are equal/],
+        ["equal points", Array<Vec3>(5).fill({ x: 1, y: 2, z: 3 }), { maxDegree: 6 }, /at least 2 points in different places/],
         [
             "six points in two places with smoothing",
             [0, 0, 0, 1, 1, 1].map((x) => ({ x, y: 0, z: 0 })),
             { tolerance: 5, maxDegree: 14, smoothing: [1, 0, 0] },
-            /a pole of the curve is not finite/,
+            /3 with smoothing/,
         ],
         [
             "points near 1e160 with smoothing",
@@ -207,11 +207,55 @@ describe("approximatePoints", () => {
         expect(() => kernel.approximatePoints(points, options)).toThrow(message);
     });
 
-    it("uses a repeated point once", () => {
-        const points = wave(60).flatMap((point) => [point, point]);
-        const edge = kernel.approximatePoints(points, { maxDegree: 3 });
-        expect(farthest(points, edge)).toBeLessThan(1e-3);
-        expect(stretch(points, edge)).toBeLessThan(1.1);
+    it.each<ApproximatePointsOptions>([{}, { maxDegree: 3 }, { maxDegree: 6 }])(
+        "uses a repeated point once with %o",
+        (options) => {
+            const twice = wave(60).flatMap((point, i) => (i === 13 ? [point, point] : [point]));
+            const poles = [wave(60), twice].map(
+                (points) => kernel.getNurbsCurveData(kernel.approximatePoints(points, options)).poles,
+            );
+            expect(poles[1]).toEqual(poles[0]);
+        },
+    );
+
+    // Close points in each corner, and no point on the long edges between them.
+    const outline = (width: number, height: number, radius: number, perCorner: number, start: number): Vec3[] => {
+        const points = [0, 1, 2, 3].flatMap((corner) =>
+            Array.from({ length: perCorner }, (_, i) => {
+                const angle = ((corner + i / (perCorner - 1)) * Math.PI) / 2;
+                const [right, top] = [corner === 0 || corner === 3, corner < 2];
+                return {
+                    x: (right ? 1 : -1) * (width / 2 - radius) + radius * Math.cos(angle),
+                    y: (top ? 1 : -1) * (height / 2 - radius) + radius * Math.sin(angle),
+                    z: 0,
+                };
+            }),
+        );
+        const turned = [...points.slice(start), ...points.slice(0, start)];
+        return [...turned, turned[0]!];
+    };
+
+    it.each(
+        [0, 3, 7, 12].flatMap((start) => [
+            { width: 200, height: 20, radius: 2, perCorner: 5, start },
+            { width: 100, height: 40, radius: 5, perCorner: 7, start },
+        ]),
+    )("follows the outline %o", ({ width, height, radius, perCorner, start }) => {
+        const points = outline(width, height, radius, perCorner, start);
+        const ranges: ApproximatePointsOptions[] = [{}, { maxDegree: 3 }, { minDegree: 1, maxDegree: 1 }];
+        for (const range of ranges) {
+            const edge = kernel.approximatePoints(points, { tolerance: 0.01, ...range });
+            expect(farthest(points, edge)).toBeLessThan(0.0101);
+            expect(stretch(points, edge)).toBeLessThan(1.25);
+        }
+        let smooth: ShapeHandle;
+        try {
+            smooth = kernel.approximatePoints(points, { tolerance: 0.01, smoothing: [1, 1, 1] });
+        } catch (e) {
+            expect((e as Error).message).toMatch(/swings between the points|approximation failed/);
+            return;
+        }
+        expect(stretch(points, smooth)).toBeLessThan(1.25);
     });
 
     it("refuses a point that is not finite", () => {

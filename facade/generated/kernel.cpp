@@ -5051,23 +5051,24 @@ uint32_t OcctKernel::approximatePoints(std::vector<double> flatPoints, double to
     try {
         requireFinite("approximatePoints", "flatPoints", flatPoints);
         requireFinite("approximatePoints", {{"tolerance", tolerance}});
-        int nPts = static_cast<int>(flatPoints.size()) / 3;
+        const std::vector<gp_Pnt> stops = distinctPoints(flatPoints);
+        const int nPts = static_cast<int>(stops.size());
         if (nPts < 2) {
-            throw std::runtime_error("approximatePoints: need at least 2 points");
+            throw std::runtime_error("approximatePoints: need at least 2 points in different places");
         }
         
-        NCollection_Array1<gp_Pnt> pts(1, nPts);
-        for (int i = 0; i < nPts; i++) {
-            pts.SetValue(i + 1,
-                         gp_Pnt(flatPoints[i * 3], flatPoints[i * 3 + 1], flatPoints[i * 3 + 2]));
-        }
-        
+        const NCollection_Array1<gp_Pnt> pts(stops.front(), 1, nPts);
         GeomAPI_PointsToBSpline approx(pts, 3, 8, GeomAbs_C2, tolerance);
         if (!approx.IsDone()) {
             throw std::runtime_error("approximatePoints: approximation failed");
         }
+        Handle(Geom_BSplineCurve) curve = approx.Curve();
+        const Handle(Geom_BSplineCurve) calm = calmCubic(stops);
+        if (swings(curve, calm)) {
+            curve = calm;
+        }
         
-        BRepBuilderAPI_MakeEdge edgeMaker(approx.Curve());
+        BRepBuilderAPI_MakeEdge edgeMaker(curve);
         if (!edgeMaker.IsDone()) {
             throw std::runtime_error("approximatePoints: edge construction failed");
         }
@@ -5080,11 +5081,6 @@ uint32_t OcctKernel::approximatePoints(std::vector<double> flatPoints, double to
 uint32_t OcctKernel::approximatePointsWithOptions(std::vector<double> flatPoints, double tolerance, int minDegree, int maxDegree, std::vector<double> smoothingWeights) {
     try {
         const bool smooth = !smoothingWeights.empty();
-        const int nPts = static_cast<int>(flatPoints.size() / 3);
-        if (nPts < (smooth ? 3 : 2)) {
-            throw std::runtime_error(
-                "approximatePointsWithOptions: need at least 2 points, or 3 with smoothing");
-        }
         for (double value : flatPoints) {
             if (!std::isfinite(value)) {
                 throw std::runtime_error("approximatePointsWithOptions: every point must be finite");
@@ -5094,12 +5090,14 @@ uint32_t OcctKernel::approximatePointsWithOptions(std::vector<double> flatPoints
             throw std::runtime_error(
                 "approximatePointsWithOptions: the tolerance must be positive and finite");
         }
-        
-        NCollection_Array1<gp_Pnt> pts(1, nPts);
-        for (int i = 0; i < nPts; i++) {
-            pts.SetValue(i + 1,
-                         gp_Pnt(flatPoints[i * 3], flatPoints[i * 3 + 1], flatPoints[i * 3 + 2]));
+        const std::vector<gp_Pnt> stops = distinctPoints(flatPoints);
+        const int count = static_cast<int>(stops.size());
+        if (count < (smooth ? 3 : 2)) {
+            throw std::runtime_error("approximatePointsWithOptions: need at least 2 points in "
+                                     "different places, or 3 with smoothing");
         }
+        
+        const NCollection_Array1<gp_Pnt> pts(stops.front(), 1, count);
         
         GeomAPI_PointsToBSpline approx;
         if (smooth) {
@@ -5148,27 +5146,18 @@ uint32_t OcctKernel::approximatePointsWithOptions(std::vector<double> flatPoints
         // With almost as many poles as points, the fit can be near each point and swing
         // between them. Compare it with the cubic through the points.
         if (!smooth) {
-            std::vector<gp_Pnt> stops{pts(1)};
             std::vector<double> lengths{0.0};
-            for (int i = 2; i <= nPts; i++) {
-                const double step = stops.back().Distance(pts(i));
-                if (step <= Precision::Confusion()) continue;
-                stops.push_back(pts(i));
-                lengths.push_back(lengths.back() + step);
+            for (int i = 1; i < count; i++) {
+                lengths.push_back(lengths.back() + stops[i - 1].Distance(stops[i]));
             }
-            const int count = static_cast<int>(stops.size());
-            if (count < 2 || !std::isfinite(lengths.back())) {
+            if (!std::isfinite(lengths.back())) {
                 throw std::runtime_error(
-                    "approximatePointsWithOptions: the points are equal or too far from each other");
+                    "approximatePointsWithOptions: the points are too far from each other");
             }
-            Handle(NCollection_HArray1<gp_Pnt>) distinct = new NCollection_HArray1<gp_Pnt>(1, count);
-            for (int i = 0; i < count; i++) distinct->SetValue(i + 1, stops[i]);
-            GeomAPI_Interpolate interpolation(distinct, false, Precision::Confusion());
-            interpolation.Perform();
-            if (!interpolation.IsDone()) {
+            const Handle(Geom_BSplineCurve) cubic = cubicThrough(stops);
+            if (cubic.IsNull()) {
                 throw std::runtime_error("approximatePointsWithOptions: interpolation failed");
             }
-            const Handle(Geom_BSplineCurve) cubic = interpolation.Curve();
         
             // Goes along a curve from point to point. `miss` is the largest distance from a
             // point to the curve, `bulge` from the curve to the line between two points.
@@ -5224,6 +5213,14 @@ uint32_t OcctKernel::approximatePointsWithOptions(std::vector<double> flatPoints
         }
         if (!isFinite(curve)) {
             throw std::runtime_error("approximatePointsWithOptions: a pole of the curve is not finite");
+        }
+        const Handle(Geom_BSplineCurve) calm = calmCubic(stops);
+        if (swings(curve, calm)) {
+            if (smooth) {
+                throw std::runtime_error("approximatePointsWithOptions: the smooth curve swings between "
+                                         "the points; add points where they are far apart");
+            }
+            curve = calm;
         }
         
         BRepBuilderAPI_MakeEdge edgeMaker(curve);
