@@ -10,17 +10,13 @@ import { describe, it, expect, beforeAll, afterAll, afterEach } from "vitest";
 import { resolve, dirname } from "node:path";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import type { OcctKernel as OcctKernelType, ShapeHandle } from "../ts/src/index.ts";
+import { OcctKernel, type ShapeHandle } from "../ts/src/index.ts";
+import { BooleanOp, JoinType, OcctError, OcctErrorCode, TransitionMode, wrap } from "../ts/src/types.ts";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
 let Module: any;
 let kernel: any;
-let OcctError: any;
-let OcctErrorCode: any;
-let TransitionMode: any;
-let JoinType: any;
-let BooleanOp: any;
 const jsPath = resolve(__dirname, "../dist/occt-wasm.js");
 const wasmPath = resolve(__dirname, "../dist/occt-wasm.wasm");
 
@@ -31,13 +27,6 @@ beforeAll(async () => {
             path.endsWith(".wasm") ? wasmPath : path,
     });
     kernel = new Module.OcctKernel();
-
-    const types = await import(resolve(__dirname, "../ts/src/types.ts"));
-    OcctError = types.OcctError;
-    OcctErrorCode = types.OcctErrorCode;
-    TransitionMode = types.TransitionMode;
-    JoinType = types.JoinType;
-    BooleanOp = types.BooleanOp;
 
     // OcctKernel.init() can't be tested directly (imports ./occt-wasm.js
     // relative to source). WASM loading is tested via raw Emscripten API.
@@ -143,11 +132,10 @@ describe("OcctErrorCode classification", () => {
         expect(err.code).toBe(OcctErrorCode.DocumentClosed);
     });
 
-    it("preserves the inner code when wrap re-tags an OcctError", async () => {
+    it("preserves the inner code when wrap re-tags an OcctError", () => {
         // A passthrough method (e.g. loadCached) wraps an already-wrapped inner
         // call (fromBREP -> ImportExportFailed). Re-wrapping under an operation
         // name that isn't in IO_OPS must not downgrade the code to KernelError.
-        const { wrap } = await import(resolve(__dirname, "../ts/src/types.ts"));
         const thrown = (() => {
             try {
                 wrap("loadCached", () => {
@@ -159,8 +147,8 @@ describe("OcctErrorCode classification", () => {
             return undefined;
         })();
         expect(thrown).toBeInstanceOf(OcctError);
-        expect(thrown.operation).toBe("loadCached");
-        expect(thrown.code).toBe(OcctErrorCode.ImportExportFailed);
+        expect(thrown?.operation).toBe("loadCached");
+        expect(thrown?.code).toBe(OcctErrorCode.ImportExportFailed);
     });
 
     it("preserves Error inheritance", () => {
@@ -190,12 +178,6 @@ describe("OcctErrorCode classification", () => {
 // ============================================================================
 
 describe("exception boundary", () => {
-    let wrap: any;
-
-    beforeAll(async () => {
-        ({ wrap } = await import(resolve(__dirname, "../ts/src/types.ts")));
-    });
-
     const thrownBy = (fn: () => unknown): any => {
         try {
             fn();
@@ -305,15 +287,14 @@ describe("exception boundary", () => {
 // ============================================================================
 
 describe("binary STL through the wrapper", () => {
-    let kernel3: OcctKernelType;
+    let kernel3: OcctKernel;
 
     beforeAll(async () => {
-        const { OcctKernel } = await import("../ts/src/index.ts");
         const createModule = (await import(jsPath)).default;
         const m = await createModule({
             locateFile: (path: string) => (path.endsWith(".wasm") ? wasmPath : path),
         });
-        kernel3 = new (OcctKernel as unknown as new (m: unknown) => OcctKernelType)(m);
+        kernel3 = new (OcctKernel as unknown as new (m: unknown) => OcctKernel)(m);
     }, 60_000);
 
     const expectBoxBounds = (shape: ShapeHandle) => {
@@ -406,16 +387,15 @@ describe("OcctKernel wrapper", () => {
     // Typed, unlike the `any` kernels elsewhere in this file, so the
     // single-argument getBoundingBox call below is checked at compile time too
     // — that arity is the literal defect in #223.
-    let kernel2: OcctKernelType;
+    let kernel2: OcctKernel;
 
     beforeAll(async () => {
-        const { OcctKernel } = await import("../ts/src/index.ts");
         const createModule = (await import(jsPath)).default;
         ownModule = await createModule({
             locateFile: (path: string) => (path.endsWith(".wasm") ? wasmPath : path),
         });
         // The constructor is TS-private only; erased at runtime.
-        kernel2 = new (OcctKernel as unknown as new (m: unknown) => OcctKernelType)(ownModule);
+        kernel2 = new (OcctKernel as unknown as new (m: unknown) => OcctKernel)(ownModule);
     }, 60_000);
 
     it("reports the C++ message with its error code", () => {
