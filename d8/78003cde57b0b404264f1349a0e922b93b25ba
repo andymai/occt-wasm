@@ -1,0 +1,23 @@
+facade/include/on_copies.h
+  s_3930112fd78d0b::t_d60aa0d2bec7e3 54-59,62-64,67-73,117-123
+facade/src/kernel.cpp
+  s_3930112fd78d0b::t_9f06fb5c2e6990 64,92,723-774,798-805,809-846
+test/shared-edge-crossing.test.ts
+  s_3930112fd78d0b::t_9615a36af26fa8 1-83
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d878003cde57b0b404264f1349a0e922b93b25ba",
+  "prompts": {},
+  "sessions": {
+    "s_3930112fd78d0b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4d04feba-b8a6-4a0a-98cc-3c2b5296e400",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
