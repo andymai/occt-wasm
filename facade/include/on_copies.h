@@ -1,11 +1,14 @@
 #pragma once
 
+#include <BOPAlgo_Operation.hxx>
 #include <BOPAlgo_PaveFiller.hxx>
 #include <BOPDS_DS.hxx>
 #include <Message_ProgressRange.hxx>
 #include <NCollection_List.hxx>
+#include <Standard_Failure.hxx>
 #include <TopoDS_Shape.hxx>
 
+#include <algorithm>
 #include <functional>
 #include <vector>
 
@@ -33,6 +36,14 @@ class PlaneCurves {
     std::vector<std::function<void()>> undo_;
 };
 
+// Where two faces cross, the curve between them ends only at the border of one of the faces. This
+// is true when a curve ends inside both. OCCT stops a curve early where the faces are almost
+// tangent, for example at the points where two tori touch while they cross. The faces are then
+// not split, and the boolean gives a wrong volume with no error.
+bool hasOpenCurve(const BOPDS_DS& intersection);
+// The diagonal of the smallest shape. It is 0 when each shape is infinite.
+double smallestSize(const NCollection_List<TopoDS_Shape>& shapes);
+
 // A boolean that leaves its operands as they were. OCCT writes wider tolerances into them unless
 // it is told to copy what it changes. The arena still holds the operands, and other shapes share
 // their faces, edges and vertices, so a later call would read those tolerances.
@@ -56,6 +67,10 @@ template <class Boolean> class OnCopies : public Boolean {
         this->Clear();
         this->SetNonDestructive(true);
         this->IntersectShapes(operands, Message_ProgressRange());
+        if (!this->HasErrors() && this->Operation() != BOPAlgo_SECTION &&
+            hasOpenCurve(*this->myDSFiller->PDS())) {
+            closeIntersection(operands);
+        }
         if (this->HasErrors()) {
             return;
         }
@@ -72,5 +87,26 @@ template <class Boolean> class OnCopies : public Boolean {
             }
         } keep(this->myIsIntersectionNeeded);
         Boolean::Build(range);
+    }
+
+  private:
+    void closeIntersection(const NCollection_List<TopoDS_Shape>& operands) {
+        const double given = this->myFuzzyValue;
+        const double size = smallestSize(operands);
+        bool closed = false;
+        for (const double share : {1e-5, 1e-4}) {
+            this->Clear();
+            this->SetFuzzyValue(std::max(given, share * size));
+            this->IntersectShapes(operands, Message_ProgressRange());
+            closed = !this->HasErrors() && !hasOpenCurve(*this->myDSFiller->PDS());
+            if (closed) {
+                break;
+            }
+        }
+        this->SetFuzzyValue(given);
+        if (!closed) {
+            throw Standard_Failure("the shapes almost touch where they cross, and OCCT found only "
+                                   "a part of their intersection");
+        }
     }
 };
