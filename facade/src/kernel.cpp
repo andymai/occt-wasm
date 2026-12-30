@@ -585,6 +585,26 @@ std::string failureMessage(const char* op, const Standard_Failure& failure) {
            (what != nullptr && *what != '\0' ? what : failure.ExceptionType());
 }
 
+void requireFinite(const char* op, std::initializer_list<std::pair<const char*, double>> params) {
+    for (const auto& [name, value] : params) {
+        if (!std::isfinite(value)) {
+            throw std::runtime_error(std::string(op) + ": " + name + " must be finite");
+        }
+    }
+}
+
+void requireFinite(const char* op, const char* param, const std::vector<double>& values) {
+    for (const double value : values) {
+        requireFinite(op, {{param, value}});
+    }
+}
+
+void requireNumber(const char* op, const char* param, double value) {
+    if (std::isnan(value)) {
+        throw std::runtime_error(std::string(op) + ": " + param + " must be a number");
+    }
+}
+
 const TopoDS_Shape& requireInwardResult(const TopoDS_Shape& result, const TopoDS_Shape& input,
                                         double depth, const char* op) {
     if (input.IsNull() || input.ShapeType() != TopAbs_SOLID) {

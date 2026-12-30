@@ -1513,6 +1513,7 @@ class HistoryMaker : public BRepBuilderAPI_MakeShape {
 
 uint32_t OcctKernel::makeBox(double dx, double dy, double dz) {
     try {
+        requireFinite("makeBox", {{"dx", dx}, {"dy", dy}, {"dz", dz}});
         BRepPrimAPI_MakeBox maker(dx, dy, dz);
         maker.Build();
         if (!maker.IsDone()) {
@@ -1526,6 +1527,7 @@ uint32_t OcctKernel::makeBox(double dx, double dy, double dz) {
 
 uint32_t OcctKernel::makeBoxFromCorners(double x1, double y1, double z1, double x2, double y2, double z2) {
     try {
+        requireFinite("makeBoxFromCorners", {{"x1", x1}, {"y1", y1}, {"z1", z1}, {"x2", x2}, {"y2", y2}, {"z2", z2}});
         BRepPrimAPI_MakeBox maker(gp_Pnt(x1, y1, z1), gp_Pnt(x2, y2, z2));
         maker.Build();
         if (!maker.IsDone()) {
@@ -1539,6 +1541,8 @@ uint32_t OcctKernel::makeBoxFromCorners(double x1, double y1, double z1, double 
 
 uint32_t OcctKernel::makeCylinder(double radius, double height) {
     try {
+        requireNumber("makeCylinder", "height", height);
+        requireFinite("makeCylinder", {{"radius", radius}});
         BRepPrimAPI_MakeCylinder maker(radius, height);
         maker.Build();
         if (!maker.IsDone()) {
@@ -1552,6 +1556,7 @@ uint32_t OcctKernel::makeCylinder(double radius, double height) {
 
 uint32_t OcctKernel::makeSphere(double radius) {
     try {
+        requireFinite("makeSphere", {{"radius", radius}});
         BRepPrimAPI_MakeSphere maker(radius);
         maker.Build();
         if (!maker.IsDone()) {
@@ -1565,6 +1570,7 @@ uint32_t OcctKernel::makeSphere(double radius) {
 
 uint32_t OcctKernel::makeCone(double r1, double r2, double height) {
     try {
+        requireFinite("makeCone", {{"r1", r1}, {"r2", r2}, {"height", height}});
         BRepPrimAPI_MakeCone maker(r1, r2, height);
         maker.Build();
         if (!maker.IsDone()) {
@@ -1578,6 +1584,7 @@ uint32_t OcctKernel::makeCone(double r1, double r2, double height) {
 
 uint32_t OcctKernel::makeTorus(double majorRadius, double minorRadius) {
     try {
+        requireFinite("makeTorus", {{"majorRadius", majorRadius}, {"minorRadius", minorRadius}});
         BRepPrimAPI_MakeTorus maker(majorRadius, minorRadius);
         maker.Build();
         if (!maker.IsDone()) {
@@ -1591,6 +1598,7 @@ uint32_t OcctKernel::makeTorus(double majorRadius, double minorRadius) {
 
 uint32_t OcctKernel::makeEllipsoid(double rx, double ry, double rz) {
     try {
+        requireFinite("makeEllipsoid", {{"rx", rx}, {"ry", ry}, {"rz", rz}});
         double maxR = std::max({rx, ry, rz});
         BRepPrimAPI_MakeSphere sphereMaker(maxR);
         sphereMaker.Build();
@@ -1613,6 +1621,7 @@ uint32_t OcctKernel::makeEllipsoid(double rx, double ry, double rz) {
 
 uint32_t OcctKernel::halfSpace(double ox, double oy, double oz, double nx, double ny, double nz) {
     try {
+        requireFinite("halfSpace", {{"ox", ox}, {"oy", oy}, {"oz", oz}, {"nx", nx}, {"ny", ny}, {"nz", nz}});
         gp_Pnt origin(ox, oy, oz);
         gp_Dir normal(nx, ny, nz);
         gp_Pln plane(origin, normal);
@@ -1630,6 +1639,7 @@ uint32_t OcctKernel::halfSpace(double ox, double oy, double oz, double nx, doubl
 
 uint32_t OcctKernel::makeRectangle(double width, double height) {
     try {
+        requireFinite("makeRectangle", {{"width", width}, {"height", height}});
         gp_Pnt p0(0, 0, 0), p1(width, 0, 0), p2(width, height, 0), p3(0, height, 0);
         BRepBuilderAPI_MakeWire wireMaker;
         wireMaker.Add(BRepBuilderAPI_MakeEdge(p0, p1).Edge());
@@ -1706,6 +1716,7 @@ uint32_t OcctKernel::section(uint32_t a, uint32_t b) {
 
 uint32_t OcctKernel::sectionPlane(uint32_t shapeId, double ox, double oy, double oz, double nx, double ny, double nz) {
     try {
+        requireFinite("sectionPlane", {{"ox", ox}, {"oy", oy}, {"oz", oz}, {"nx", nx}, {"ny", ny}, {"nz", nz}});
         gp_Pln plane(gp_Pnt(ox, oy, oz), gp_Dir(nx, ny, nz));
         // PerformNow = false: build explicitly so a failure is reported here rather
         // than from the constructor.
@@ -1821,6 +1832,7 @@ uint32_t OcctKernel::cutAll(uint32_t shapeId, std::vector<uint32_t> toolIds) {
 
 EvolutionData OcctKernel::booleanOp(int opCode, std::vector<uint32_t> argIds, std::vector<uint32_t> toolIds, int glue, double fuzzyValue, double simplifyAngularTolerance, std::vector<int> inputFaceHashes, int hashUpperBound) {
     try {
+        requireFinite("booleanOp", {{"fuzzyValue", fuzzyValue}, {"simplifyAngularTolerance", simplifyAngularTolerance}});
         if (argIds.empty() || toolIds.empty()) {
             throw std::runtime_error("booleanOp: needs at least one argument and one tool");
         }
@@ -1932,6 +1944,7 @@ uint32_t OcctKernel::split(uint32_t shapeId, std::vector<uint32_t> toolIds) {
 
 uint32_t OcctKernel::splitWithOptions(uint32_t shapeId, std::vector<uint32_t> toolIds, double fuzzyValue, int glue, bool nonDestructive, bool checkInverted) {
     try {
+        requireFinite("splitWithOptions", {{"fuzzyValue", fuzzyValue}});
         NCollection_List<TopoDS_Shape> args;
         args.Append(get(shapeId));
         NCollection_List<TopoDS_Shape> tools;
@@ -1964,6 +1977,7 @@ uint32_t OcctKernel::splitWithOptions(uint32_t shapeId, std::vector<uint32_t> to
 
 uint32_t OcctKernel::extrude(uint32_t shapeId, double dx, double dy, double dz) {
     try {
+        requireFinite("extrude", {{"dx", dx}, {"dy", dy}, {"dz", dz}});
         BRepPrimAPI_MakePrism maker(get(shapeId), gp_Vec(dx, dy, dz));
         maker.Build();
         if (!maker.IsDone()) {
@@ -1977,6 +1991,7 @@ uint32_t OcctKernel::extrude(uint32_t shapeId, double dx, double dy, double dz) 
 
 uint32_t OcctKernel::revolve(uint32_t shapeId, double px, double py, double pz, double dx, double dy, double dz, double angleRad) {
     try {
+        requireFinite("revolve", {{"px", px}, {"py", py}, {"pz", pz}, {"dx", dx}, {"dy", dy}, {"dz", dz}, {"angleRad", angleRad}});
         BRepPrimAPI_MakeRevol maker(get(shapeId), gp_Ax1(gp_Pnt(px, py, pz), gp_Dir(dx, dy, dz)), angleRad);
         maker.Build();
         if (!maker.IsDone()) {
@@ -1992,6 +2007,7 @@ uint32_t OcctKernel::revolve(uint32_t shapeId, double px, double py, double pz, 
 
 uint32_t OcctKernel::fillet(uint32_t solidId, std::vector<uint32_t> edgeIds, double radius) {
     try {
+        requireFinite("fillet", {{"radius", radius}});
         BRepFilletAPI_MakeFillet maker(TopoDS::Solid(get(solidId)));
         std::vector<TopoDS_Edge> edges;
         edges.reserve(edgeIds.size());
@@ -2011,6 +2027,7 @@ uint32_t OcctKernel::fillet(uint32_t solidId, std::vector<uint32_t> edgeIds, dou
 
 uint32_t OcctKernel::chamfer(uint32_t solidId, std::vector<uint32_t> edgeIds, double distance) {
     try {
+        requireFinite("chamfer", {{"distance", distance}});
         BRepFilletAPI_MakeChamfer maker(TopoDS::Solid(get(solidId)));
         std::vector<TopoDS_Edge> edges;
         edges.reserve(edgeIds.size());
@@ -2030,6 +2047,7 @@ uint32_t OcctKernel::chamfer(uint32_t solidId, std::vector<uint32_t> edgeIds, do
 
 uint32_t OcctKernel::chamferDistAngle(uint32_t solidId, std::vector<uint32_t> edgeIds, double distance, double angleDeg) {
     try {
+        requireFinite("chamferDistAngle", {{"distance", distance}, {"angleDeg", angleDeg}});
         double angleRad = angleDeg * M_PI / 180.0;
         const auto& solid = get(solidId);
         BRepFilletAPI_MakeChamfer maker(TopoDS::Solid(solid));
@@ -2060,6 +2078,7 @@ uint32_t OcctKernel::chamferDistAngle(uint32_t solidId, std::vector<uint32_t> ed
 
 uint32_t OcctKernel::chamferAsymmetric(uint32_t solidId, uint32_t edgeId, double distance1, double distance2, uint32_t referenceFaceId) {
     try {
+        requireFinite("chamferAsymmetric", {{"distance1", distance1}, {"distance2", distance2}});
         const auto& solid = get(solidId);
         const TopoDS_Edge& edge = TopoDS::Edge(get(edgeId));
         BRepFilletAPI_MakeChamfer maker(TopoDS::Solid(solid));
@@ -2098,6 +2117,8 @@ uint32_t OcctKernel::chamferAsymmetric(uint32_t solidId, uint32_t edgeId, double
 
 uint32_t OcctKernel::filletRadii(uint32_t solidId, std::vector<uint32_t> edgeIds, std::vector<double> startRadii, std::vector<double> endRadii) {
     try {
+        requireFinite("filletRadii", "startRadii", startRadii);
+        requireFinite("filletRadii", "endRadii", endRadii);
         if (edgeIds.empty()) {
             throw std::runtime_error("filletRadii: no edges given");
         }
@@ -2123,6 +2144,8 @@ uint32_t OcctKernel::filletRadii(uint32_t solidId, std::vector<uint32_t> edgeIds
 
 uint32_t OcctKernel::chamferDistances(uint32_t solidId, std::vector<uint32_t> edgeIds, std::vector<double> distances1, std::vector<double> distances2, std::vector<uint32_t> referenceFaceIds) {
     try {
+        requireFinite("chamferDistances", "distances1", distances1);
+        requireFinite("chamferDistances", "distances2", distances2);
         const auto& solid = get(solidId);
         const std::vector<ChamferEdge> specs =
             chamferEdges(solid, edgeIds, referenceFaceIds, distances1, distances2, false,
@@ -2144,6 +2167,8 @@ uint32_t OcctKernel::chamferDistances(uint32_t solidId, std::vector<uint32_t> ed
 
 uint32_t OcctKernel::chamferDistAngles(uint32_t solidId, std::vector<uint32_t> edgeIds, std::vector<double> distances, std::vector<double> anglesDeg, std::vector<uint32_t> referenceFaceIds) {
     try {
+        requireFinite("chamferDistAngles", "distances", distances);
+        requireFinite("chamferDistAngles", "anglesDeg", anglesDeg);
         std::vector<double> anglesRad(anglesDeg.size());
         for (size_t i = 0; i < anglesDeg.size(); ++i) {
             anglesRad[i] = anglesDeg[i] * M_PI / 180.0;
@@ -2169,6 +2194,7 @@ uint32_t OcctKernel::chamferDistAngles(uint32_t solidId, std::vector<uint32_t> e
 
 uint32_t OcctKernel::shell(uint32_t solidId, std::vector<uint32_t> faceIds, double thickness, double tolerance) {
     try {
+        requireFinite("shell", {{"thickness", thickness}, {"tolerance", tolerance}});
         NCollection_List<TopoDS_Shape> facesToRemove;
         for (uint32_t fid : faceIds) {
             facesToRemove.Append(get(fid));
@@ -2182,6 +2208,7 @@ uint32_t OcctKernel::shell(uint32_t solidId, std::vector<uint32_t> faceIds, doub
 
 uint32_t OcctKernel::offset(uint32_t solidId, double distance, double tolerance) {
     try {
+        requireFinite("offset", {{"distance", distance}, {"tolerance", tolerance}});
         BRepOffsetAPI_MakeOffsetShape maker;
         maker.PerformByJoin(soleMember(get(solidId)), distance, tolerance);
         maker.Build();
@@ -2196,6 +2223,7 @@ uint32_t OcctKernel::offset(uint32_t solidId, double distance, double tolerance)
 
 uint32_t OcctKernel::shellWithJoin(uint32_t solidId, std::vector<uint32_t> faceIds, double thickness, double tolerance, int joinType) {
     try {
+        requireFinite("shellWithJoin", {{"thickness", thickness}, {"tolerance", tolerance}});
         const GeomAbs_JoinType jt = solidJoinType(joinType, "shellWithJoin");
         NCollection_List<TopoDS_Shape> facesToRemove;
         for (uint32_t fid : faceIds) {
@@ -2210,6 +2238,7 @@ uint32_t OcctKernel::shellWithJoin(uint32_t solidId, std::vector<uint32_t> faceI
 
 uint32_t OcctKernel::offsetWithJoin(uint32_t solidId, double distance, double tolerance, int joinType) {
     try {
+        requireFinite("offsetWithJoin", {{"distance", distance}, {"tolerance", tolerance}});
         const GeomAbs_JoinType jt = solidJoinType(joinType, "offsetWithJoin");
         BRepOffsetAPI_MakeOffsetShape maker;
         maker.PerformByJoin(soleMember(get(solidId)), distance, tolerance, BRepOffset_Skin, Standard_False,
@@ -2259,6 +2288,7 @@ uint32_t OcctKernel::stretchFace(uint32_t shapeId, uint32_t faceId, double dista
 
 uint32_t OcctKernel::draft(uint32_t shapeId, uint32_t faceId, double angleRad, double dx, double dy, double dz) {
     try {
+        requireFinite("draft", {{"angleRad", angleRad}, {"dx", dx}, {"dy", dy}, {"dz", dz}});
         gp_Dir pullDir(dx, dy, dz);
         BRepOffsetAPI_DraftAngle maker(get(shapeId));
         maker.Add(TopoDS::Face(get(faceId)), pullDir, angleRad, gp_Pln());
@@ -2274,6 +2304,8 @@ uint32_t OcctKernel::draft(uint32_t shapeId, uint32_t faceId, double angleRad, d
 
 uint32_t OcctKernel::draftFaces(uint32_t shapeId, std::vector<uint32_t> faceIds, std::vector<double> anglesRad, double dx, double dy, double dz, double px, double py, double pz, double nx, double ny, double nz) {
     try {
+        requireFinite("draftFaces", "anglesRad", anglesRad);
+        requireFinite("draftFaces", {{"dx", dx}, {"dy", dy}, {"dz", dz}, {"px", px}, {"py", py}, {"pz", pz}, {"nx", nx}, {"ny", ny}, {"nz", nz}});
         if (faceIds.empty()) {
             throw std::runtime_error("draftFaces: no faces given");
         }
@@ -2322,6 +2354,7 @@ uint32_t OcctKernel::draftFaces(uint32_t shapeId, std::vector<uint32_t> faceIds,
 
 uint32_t OcctKernel::thicken(uint32_t shapeId, double thickness, double tolerance) {
     try {
+        requireFinite("thicken", {{"thickness", thickness}, {"tolerance", tolerance}});
         const TopoDS_Shape shape = soleMember(get(shapeId));
         if (shape.ShapeType() == TopAbs_FACE || shape.ShapeType() == TopAbs_SHELL) {
             BRepOffset_MakeOffset offsetMaker;
@@ -2349,6 +2382,7 @@ uint32_t OcctKernel::thicken(uint32_t shapeId, double thickness, double toleranc
 
 uint32_t OcctKernel::defeature(uint32_t shapeId, std::vector<uint32_t> faceIds, double tolerance) {
     try {
+        requireFinite("defeature", {{"tolerance", tolerance}});
         NCollection_List<TopoDS_Shape> facesToRemove;
         for (uint32_t fid : faceIds) {
             facesToRemove.Append(get(fid));
@@ -2387,6 +2421,7 @@ uint32_t OcctKernel::simplify(uint32_t id) {
 
 uint32_t OcctKernel::filletVariable(uint32_t solidId, uint32_t edgeId, double startRadius, double endRadius) {
     try {
+        requireFinite("filletVariable", {{"startRadius", startRadius}, {"endRadius", endRadius}});
         BRepFilletAPI_MakeFillet maker(TopoDS::Solid(get(solidId)));
         maker.Add(startRadius, endRadius, TopoDS::Edge(get(edgeId)));
         maker.Build();
@@ -2401,6 +2436,7 @@ uint32_t OcctKernel::filletVariable(uint32_t solidId, uint32_t edgeId, double st
 
 std::vector<uint32_t> OcctKernel::filletBatch(std::vector<uint32_t> solidIds, std::vector<int> edgeCounts, std::vector<uint32_t> flatEdgeIds, std::vector<double> radii) {
     try {
+        requireFinite("filletBatch", "radii", radii);
         if (solidIds.size() != edgeCounts.size() || solidIds.size() != radii.size()) {
             throw std::runtime_error("filletBatch: solidIds, edgeCounts, and radii must have same length");
         }
@@ -2429,6 +2465,7 @@ std::vector<uint32_t> OcctKernel::filletBatch(std::vector<uint32_t> solidIds, st
 
 uint32_t OcctKernel::offsetWire2D(uint32_t wireId, double offset, int joinType) {
     try {
+        requireFinite("offsetWire2D", {{"offset", offset}});
         GeomAbs_JoinType jt;
         switch (joinType) {
         case 1: jt = GeomAbs_Intersection; break;
@@ -2525,6 +2562,7 @@ uint32_t OcctKernel::filletConcave(uint32_t solidId, std::vector<uint32_t> edgeI
 
 uint32_t OcctKernel::draftPrism(uint32_t shapeId, double dx, double dy, double dz, double angleDeg) {
     try {
+        requireFinite("draftPrism", {{"dx", dx}, {"dy", dy}, {"dz", dz}, {"angleDeg", angleDeg}});
         // Step 1: Straight extrude
         gp_Vec extrudeDir(dx, dy, dz);
         BRepPrimAPI_MakePrism prism(get(shapeId), extrudeDir);
@@ -2579,6 +2617,7 @@ uint32_t OcctKernel::draftPrism(uint32_t shapeId, double dx, double dy, double d
 
 uint32_t OcctKernel::translate(uint32_t id, double dx, double dy, double dz) {
     try {
+        requireFinite("translate", {{"dx", dx}, {"dy", dy}, {"dz", dz}});
         gp_Trsf trsf;
         trsf.SetTranslation(gp_Vec(dx, dy, dz));
         BRepBuilderAPI_Transform maker(get(id), trsf, true);
@@ -2590,6 +2629,7 @@ uint32_t OcctKernel::translate(uint32_t id, double dx, double dy, double dz) {
 
 uint32_t OcctKernel::rotate(uint32_t id, double px, double py, double pz, double dx, double dy, double dz, double angleRad) {
     try {
+        requireFinite("rotate", {{"px", px}, {"py", py}, {"pz", pz}, {"dx", dx}, {"dy", dy}, {"dz", dz}, {"angleRad", angleRad}});
         gp_Trsf trsf;
         trsf.SetRotation(gp_Ax1(gp_Pnt(px, py, pz), gp_Dir(dx, dy, dz)), angleRad);
         BRepBuilderAPI_Transform maker(get(id), trsf, true);
@@ -2601,6 +2641,7 @@ uint32_t OcctKernel::rotate(uint32_t id, double px, double py, double pz, double
 
 uint32_t OcctKernel::scale(uint32_t id, double px, double py, double pz, double factor) {
     try {
+        requireFinite("scale", {{"px", px}, {"py", py}, {"pz", pz}, {"factor", factor}});
         gp_Trsf trsf;
         trsf.SetScale(gp_Pnt(px, py, pz), factor);
         BRepBuilderAPI_Transform maker(get(id), trsf, true);
@@ -2612,6 +2653,7 @@ uint32_t OcctKernel::scale(uint32_t id, double px, double py, double pz, double 
 
 uint32_t OcctKernel::mirror(uint32_t id, double px, double py, double pz, double nx, double ny, double nz) {
     try {
+        requireFinite("mirror", {{"px", px}, {"py", py}, {"pz", pz}, {"nx", nx}, {"ny", ny}, {"nz", nz}});
         gp_Trsf trsf;
         trsf.SetMirror(gp_Ax2(gp_Pnt(px, py, pz), gp_Dir(nx, ny, nz)));
         BRepBuilderAPI_Transform maker(get(id), trsf, true);
@@ -2632,6 +2674,7 @@ uint32_t OcctKernel::copy(uint32_t id) {
 
 uint32_t OcctKernel::linearPattern(uint32_t id, double dx, double dy, double dz, double spacing, int count) {
     try {
+        requireFinite("linearPattern", {{"dx", dx}, {"dy", dy}, {"dz", dz}, {"spacing", spacing}});
         TopoDS_Compound compound;
         TopoDS_Builder builder;
         builder.MakeCompound(compound);
@@ -2655,6 +2698,7 @@ uint32_t OcctKernel::linearPattern(uint32_t id, double dx, double dy, double dz,
 
 uint32_t OcctKernel::circularPattern(uint32_t id, double cx, double cy, double cz, double ax, double ay, double az, double angle, int count) {
     try {
+        requireFinite("circularPattern", {{"cx", cx}, {"cy", cy}, {"cz", cz}, {"ax", ax}, {"ay", ay}, {"az", az}, {"angle", angle}});
         TopoDS_Compound compound;
         TopoDS_Builder builder;
         builder.MakeCompound(compound);
@@ -2676,6 +2720,7 @@ uint32_t OcctKernel::circularPattern(uint32_t id, double cx, double cy, double c
 
 uint32_t OcctKernel::transform(uint32_t id, std::vector<double> matrix) {
     try {
+        requireFinite("transform", "matrix", matrix);
         if (matrix.size() != 12) {
             throw std::runtime_error("transform: matrix must have 12 elements (3x4)");
         }
@@ -2691,6 +2736,7 @@ uint32_t OcctKernel::transform(uint32_t id, std::vector<double> matrix) {
 
 uint32_t OcctKernel::located(uint32_t id, std::vector<double> matrix) {
     try {
+        requireFinite("located", "matrix", matrix);
         if (matrix.size() != 12) {
             throw std::runtime_error("located: matrix must have 12 elements (3x4)");
         }
@@ -2706,6 +2752,7 @@ uint32_t OcctKernel::located(uint32_t id, std::vector<double> matrix) {
 
 uint32_t OcctKernel::generalTransform(uint32_t id, std::vector<double> matrix) {
     try {
+        requireFinite("generalTransform", "matrix", matrix);
         if (matrix.size() != 12) {
             throw std::runtime_error("generalTransform: matrix must have 12 elements (3x4)");
         }
@@ -2732,6 +2779,7 @@ uint32_t OcctKernel::generalTransform(uint32_t id, std::vector<double> matrix) {
 
 std::vector<uint32_t> OcctKernel::translateBatch(std::vector<uint32_t> ids, std::vector<double> offsets) {
     try {
+        requireFinite("translateBatch", "offsets", offsets);
         if (offsets.size() != ids.size() * 3) {
             throw std::runtime_error("translateBatch: offsets must have 3 * ids.size() elements");
         }
@@ -2750,6 +2798,8 @@ std::vector<uint32_t> OcctKernel::translateBatch(std::vector<uint32_t> ids, std:
 
 std::vector<double> OcctKernel::composeTransform(std::vector<double> m1, std::vector<double> m2) {
     try {
+        requireFinite("composeTransform", "m1", m1);
+        requireFinite("composeTransform", "m2", m2);
         if (m1.size() != 12 || m2.size() != 12) {
             throw std::runtime_error("composeTransform: each matrix must have 12 elements");
         }
@@ -2767,6 +2817,7 @@ std::vector<double> OcctKernel::composeTransform(std::vector<double> m1, std::ve
 
 std::vector<uint32_t> OcctKernel::transformBatch(std::vector<uint32_t> ids, std::vector<double> matrices) {
     try {
+        requireFinite("transformBatch", "matrices", matrices);
         if (matrices.size() != ids.size() * 12) {
             throw std::runtime_error("transformBatch: matrices must have 12 * ids.size() elements");
         }
@@ -2789,6 +2840,7 @@ std::vector<uint32_t> OcctKernel::transformBatch(std::vector<uint32_t> ids, std:
 
 std::vector<uint32_t> OcctKernel::rotateBatch(std::vector<uint32_t> ids, std::vector<double> params) {
     try {
+        requireFinite("rotateBatch", "params", params);
         if (params.size() != ids.size() * 7) {
             throw std::runtime_error("rotateBatch: params must have 7 * ids.size() elements (px,py,pz,dx,dy,dz,angle)");
         }
@@ -2809,6 +2861,7 @@ std::vector<uint32_t> OcctKernel::rotateBatch(std::vector<uint32_t> ids, std::ve
 
 std::vector<uint32_t> OcctKernel::scaleBatch(std::vector<uint32_t> ids, std::vector<double> params) {
     try {
+        requireFinite("scaleBatch", "params", params);
         if (params.size() != ids.size() * 4) {
             throw std::runtime_error("scaleBatch: params must have 4 * ids.size() elements (px,py,pz,factor)");
         }
@@ -2828,6 +2881,7 @@ std::vector<uint32_t> OcctKernel::scaleBatch(std::vector<uint32_t> ids, std::vec
 
 std::vector<uint32_t> OcctKernel::mirrorBatch(std::vector<uint32_t> ids, std::vector<double> params) {
     try {
+        requireFinite("mirrorBatch", "params", params);
         if (params.size() != ids.size() * 6) {
             throw std::runtime_error("mirrorBatch: params must have 6 * ids.size() elements (px,py,pz,nx,ny,nz)");
         }
@@ -2850,6 +2904,7 @@ std::vector<uint32_t> OcctKernel::mirrorBatch(std::vector<uint32_t> ids, std::ve
 
 uint32_t OcctKernel::makeVertex(double x, double y, double z) {
     try {
+        requireFinite("makeVertex", {{"x", x}, {"y", y}, {"z", z}});
         BRepBuilderAPI_MakeVertex maker(gp_Pnt(x, y, z));
         return store(maker.Shape());
     } catch (const Standard_Failure& e) {
@@ -2954,6 +3009,7 @@ uint32_t OcctKernel::makeSolid(uint32_t shellId) {
 
 uint32_t OcctKernel::sew(std::vector<uint32_t> shapeIds, double tolerance) {
     try {
+        requireFinite("sew", {{"tolerance", tolerance}});
         BRepBuilderAPI_Sewing sewer(tolerance);
         for (uint32_t sid : shapeIds) {
             sewer.Add(get(sid));
@@ -2985,6 +3041,7 @@ uint32_t OcctKernel::makeCompound(std::vector<uint32_t> shapeIds) {
 
 uint32_t OcctKernel::makeLineEdge(double x1, double y1, double z1, double x2, double y2, double z2) {
     try {
+        requireFinite("makeLineEdge", {{"x1", x1}, {"y1", y1}, {"z1", z1}, {"x2", x2}, {"y2", y2}, {"z2", z2}});
         BRepBuilderAPI_MakeEdge maker(gp_Pnt(x1, y1, z1), gp_Pnt(x2, y2, z2));
         if (!maker.IsDone()) {
             throw std::runtime_error("makeLineEdge: construction failed");
@@ -2997,6 +3054,7 @@ uint32_t OcctKernel::makeLineEdge(double x1, double y1, double z1, double x2, do
 
 uint32_t OcctKernel::makeCircleEdge(double cx, double cy, double cz, double nx, double ny, double nz, double radius) {
     try {
+        requireFinite("makeCircleEdge", {{"cx", cx}, {"cy", cy}, {"cz", cz}, {"nx", nx}, {"ny", ny}, {"nz", nz}, {"radius", radius}});
         gp_Ax2 axis(gp_Pnt(cx, cy, cz), gp_Dir(nx, ny, nz));
         gp_Circ circle(axis, radius);
         BRepBuilderAPI_MakeEdge maker(circle);
@@ -3011,6 +3069,7 @@ uint32_t OcctKernel::makeCircleEdge(double cx, double cy, double cz, double nx, 
 
 uint32_t OcctKernel::makeCircleEdgeOriented(double cx, double cy, double cz, double nx, double ny, double nz, double xx, double xy, double xz, double radius) {
     try {
+        requireFinite("makeCircleEdgeOriented", {{"cx", cx}, {"cy", cy}, {"cz", cz}, {"nx", nx}, {"ny", ny}, {"nz", nz}, {"xx", xx}, {"xy", xy}, {"xz", xz}, {"radius", radius}});
         for (double value : {cx, cy, cz, nx, ny, nz, xx, xy, xz, radius}) {
             if (!std::isfinite(value)) throw std::runtime_error("makeCircleEdgeOriented: every value must be finite");
         }
@@ -3040,6 +3099,7 @@ uint32_t OcctKernel::makeCircleEdgeOriented(double cx, double cy, double cz, dou
 
 uint32_t OcctKernel::makeCircleArc(double cx, double cy, double cz, double nx, double ny, double nz, double radius, double startAngle, double endAngle) {
     try {
+        requireFinite("makeCircleArc", {{"cx", cx}, {"cy", cy}, {"cz", cz}, {"nx", nx}, {"ny", ny}, {"nz", nz}, {"radius", radius}, {"startAngle", startAngle}, {"endAngle", endAngle}});
         gp_Ax2 axis(gp_Pnt(cx, cy, cz), gp_Dir(nx, ny, nz));
         gp_Circ circle(axis, radius);
         Handle(Geom_TrimmedCurve) arc =
@@ -3056,6 +3116,7 @@ uint32_t OcctKernel::makeCircleArc(double cx, double cy, double cz, double nx, d
 
 uint32_t OcctKernel::makeArcEdge(double x1, double y1, double z1, double x2, double y2, double z2, double x3, double y3, double z3) {
     try {
+        requireFinite("makeArcEdge", {{"x1", x1}, {"y1", y1}, {"z1", z1}, {"x2", x2}, {"y2", y2}, {"z2", z2}, {"x3", x3}, {"y3", y3}, {"z3", z3}});
         GC_MakeArcOfCircle arc(gp_Pnt(x1, y1, z1), gp_Pnt(x2, y2, z2), gp_Pnt(x3, y3, z3));
         if (!arc.IsDone()) {
             throw std::runtime_error("makeArcEdge: construction failed");
@@ -3072,6 +3133,7 @@ uint32_t OcctKernel::makeArcEdge(double x1, double y1, double z1, double x2, dou
 
 uint32_t OcctKernel::makeEllipseEdge(double cx, double cy, double cz, double nx, double ny, double nz, double majorRadius, double minorRadius) {
     try {
+        requireFinite("makeEllipseEdge", {{"cx", cx}, {"cy", cy}, {"cz", cz}, {"nx", nx}, {"ny", ny}, {"nz", nz}, {"majorRadius", majorRadius}, {"minorRadius", minorRadius}});
         gp_Ax2 axis(gp_Pnt(cx, cy, cz), gp_Dir(nx, ny, nz));
         gp_Elips ellipse(axis, majorRadius, minorRadius);
         BRepBuilderAPI_MakeEdge maker(ellipse);
@@ -3086,6 +3148,7 @@ uint32_t OcctKernel::makeEllipseEdge(double cx, double cy, double cz, double nx,
 
 uint32_t OcctKernel::makeBezierEdge(std::vector<double> flatPoints) {
     try {
+        requireFinite("makeBezierEdge", "flatPoints", flatPoints);
         int nPts = static_cast<int>(flatPoints.size()) / 3;
         if (nPts < 2) {
             throw std::runtime_error("makeBezierEdge: need at least 2 points");
@@ -3108,6 +3171,9 @@ uint32_t OcctKernel::makeBezierEdge(std::vector<double> flatPoints) {
 
 uint32_t OcctKernel::makeBSplineEdge(std::vector<double> poles, std::vector<double> weights, std::vector<double> knots, std::vector<int> multiplicities, int degree, bool periodic) {
     try {
+        requireFinite("makeBSplineEdge", "poles", poles);
+        requireFinite("makeBSplineEdge", "weights", weights);
+        requireFinite("makeBSplineEdge", "knots", knots);
         int nPoles = static_cast<int>(poles.size()) / 3;
         if (nPoles < 2) {
             throw std::runtime_error("makeBSplineEdge: need at least 2 poles");
@@ -3158,6 +3224,7 @@ uint32_t OcctKernel::makeBSplineEdge(std::vector<double> poles, std::vector<doub
 
 uint32_t OcctKernel::makeEllipseArc(double cx, double cy, double cz, double nx, double ny, double nz, double majorRadius, double minorRadius, double startAngle, double endAngle) {
     try {
+        requireFinite("makeEllipseArc", {{"cx", cx}, {"cy", cy}, {"cz", cz}, {"nx", nx}, {"ny", ny}, {"nz", nz}, {"majorRadius", majorRadius}, {"minorRadius", minorRadius}, {"startAngle", startAngle}, {"endAngle", endAngle}});
         gp_Ax2 axis(gp_Pnt(cx, cy, cz), gp_Dir(nx, ny, nz));
         gp_Elips ellipse(axis, majorRadius, minorRadius);
         Handle(Geom_TrimmedCurve) arc =
@@ -3174,6 +3241,7 @@ uint32_t OcctKernel::makeEllipseArc(double cx, double cy, double cz, double nx, 
 
 uint32_t OcctKernel::makeEllipseArcOriented(double cx, double cy, double cz, double nx, double ny, double nz, double xx, double xy, double xz, double majorRadius, double minorRadius, double startAngle, double endAngle) {
     try {
+        requireFinite("makeEllipseArcOriented", {{"cx", cx}, {"cy", cy}, {"cz", cz}, {"nx", nx}, {"ny", ny}, {"nz", nz}, {"xx", xx}, {"xy", xy}, {"xz", xz}, {"majorRadius", majorRadius}, {"minorRadius", minorRadius}, {"startAngle", startAngle}, {"endAngle", endAngle}});
         gp_Dir normal(nx, ny, nz);
         gp_Dir xDir(xx, xy, xz);
         if (normal.IsParallel(xDir, Precision::Angular())) {
@@ -3195,6 +3263,7 @@ uint32_t OcctKernel::makeEllipseArcOriented(double cx, double cy, double cz, dou
 
 uint32_t OcctKernel::makeHyperbolaArc(double cx, double cy, double cz, double nx, double ny, double nz, double majorRadius, double minorRadius, double startParam, double endParam) {
     try {
+        requireFinite("makeHyperbolaArc", {{"cx", cx}, {"cy", cy}, {"cz", cz}, {"nx", nx}, {"ny", ny}, {"nz", nz}, {"majorRadius", majorRadius}, {"minorRadius", minorRadius}, {"startParam", startParam}, {"endParam", endParam}});
         for (double value : {cx, cy, cz, nx, ny, nz, majorRadius, minorRadius, startParam, endParam}) {
             if (!std::isfinite(value)) throw std::runtime_error("makeHyperbolaArc: every value must be finite");
         }
@@ -3228,6 +3297,7 @@ uint32_t OcctKernel::makeHyperbolaArc(double cx, double cy, double cz, double nx
 
 uint32_t OcctKernel::makeHyperbolaArcOriented(double cx, double cy, double cz, double nx, double ny, double nz, double xx, double xy, double xz, double majorRadius, double minorRadius, double startParam, double endParam) {
     try {
+        requireFinite("makeHyperbolaArcOriented", {{"cx", cx}, {"cy", cy}, {"cz", cz}, {"nx", nx}, {"ny", ny}, {"nz", nz}, {"xx", xx}, {"xy", xy}, {"xz", xz}, {"majorRadius", majorRadius}, {"minorRadius", minorRadius}, {"startParam", startParam}, {"endParam", endParam}});
         for (double value : {cx, cy, cz, nx, ny, nz, xx, xy, xz, majorRadius, minorRadius, startParam, endParam}) {
             if (!std::isfinite(value)) throw std::runtime_error("makeHyperbolaArcOriented: every value must be finite");
         }
@@ -3269,6 +3339,7 @@ uint32_t OcctKernel::makeHyperbolaArcOriented(double cx, double cy, double cz, d
 
 uint32_t OcctKernel::makeParabolaArc(double vx, double vy, double vz, double nx, double ny, double nz, double focal, double startParam, double endParam) {
     try {
+        requireFinite("makeParabolaArc", {{"vx", vx}, {"vy", vy}, {"vz", vz}, {"nx", nx}, {"ny", ny}, {"nz", nz}, {"focal", focal}, {"startParam", startParam}, {"endParam", endParam}});
         for (double value : {vx, vy, vz, nx, ny, nz, focal, startParam, endParam}) {
             if (!std::isfinite(value)) throw std::runtime_error("makeParabolaArc: every value must be finite");
         }
@@ -3297,6 +3368,7 @@ uint32_t OcctKernel::makeParabolaArc(double vx, double vy, double vz, double nx,
 
 uint32_t OcctKernel::makeParabolaArcOriented(double vx, double vy, double vz, double nx, double ny, double nz, double xx, double xy, double xz, double focal, double startParam, double endParam) {
     try {
+        requireFinite("makeParabolaArcOriented", {{"vx", vx}, {"vy", vy}, {"vz", vz}, {"nx", nx}, {"ny", ny}, {"nz", nz}, {"xx", xx}, {"xy", xy}, {"xz", xz}, {"focal", focal}, {"startParam", startParam}, {"endParam", endParam}});
         for (double value : {vx, vy, vz, nx, ny, nz, xx, xy, xz, focal, startParam, endParam}) {
             if (!std::isfinite(value)) throw std::runtime_error("makeParabolaArcOriented: every value must be finite");
         }
@@ -3333,6 +3405,7 @@ uint32_t OcctKernel::makeParabolaArcOriented(double vx, double vy, double vz, do
 
 uint32_t OcctKernel::makeHelixWire(double px, double py, double pz, double dx, double dy, double dz, double pitch, double height, double radius) {
     try {
+        requireFinite("makeHelixWire", {{"px", px}, {"py", py}, {"pz", pz}, {"dx", dx}, {"dy", dy}, {"dz", dz}, {"pitch", pitch}, {"height", height}, {"radius", radius}});
         gp_Ax3 ax3(gp_Pnt(px, py, pz), gp_Dir(dx, dy, dz));
         Handle(Geom_CylindricalSurface) cylinder = new Geom_CylindricalSurface(ax3, radius);
         
@@ -3371,6 +3444,7 @@ uint32_t OcctKernel::makeHelixWire(double px, double py, double pz, double dx, d
 
 uint32_t OcctKernel::makeHelixWireHanded(double px, double py, double pz, double dx, double dy, double dz, double pitch, double height, double radius, bool leftHanded) {
     try {
+        requireFinite("makeHelixWireHanded", {{"px", px}, {"py", py}, {"pz", pz}, {"dx", dx}, {"dy", dy}, {"dz", dz}, {"pitch", pitch}, {"height", height}, {"radius", radius}});
         gp_Ax3 ax3(gp_Pnt(px, py, pz), gp_Dir(dx, dy, dz));
         Handle(Geom_CylindricalSurface) cylinder = new Geom_CylindricalSurface(ax3, radius);
         
@@ -3407,6 +3481,7 @@ uint32_t OcctKernel::makeHelixWireHanded(double px, double py, double pz, double
 
 uint32_t OcctKernel::threadGroove(double px, double py, double pz, double dx, double dy, double dz, double pitch, double length, double coverRadius, double rootRadius, double coverHalfWidth, double rootHalfWidth, double phase) {
     try {
+        requireFinite("threadGroove", {{"px", px}, {"py", py}, {"pz", pz}, {"dx", dx}, {"dy", dy}, {"dz", dz}, {"pitch", pitch}, {"length", length}, {"coverRadius", coverRadius}, {"rootRadius", rootRadius}, {"coverHalfWidth", coverHalfWidth}, {"rootHalfWidth", rootHalfWidth}, {"phase", phase}});
         for (double value : {px, py, pz, dx, dy, dz}) {
             if (!std::isfinite(value)) throw std::runtime_error("threadGroove: every value must be finite");
         }
@@ -3424,6 +3499,7 @@ uint32_t OcctKernel::threadGroove(double px, double py, double pz, double dx, do
 
 uint32_t OcctKernel::threadGrooveWithTolerance(double px, double py, double pz, double dx, double dy, double dz, double pitch, double length, double coverRadius, double rootRadius, double coverHalfWidth, double rootHalfWidth, double phase, double tolerance) {
     try {
+        requireFinite("threadGrooveWithTolerance", {{"px", px}, {"py", py}, {"pz", pz}, {"dx", dx}, {"dy", dy}, {"dz", dz}, {"pitch", pitch}, {"length", length}, {"coverRadius", coverRadius}, {"rootRadius", rootRadius}, {"coverHalfWidth", coverHalfWidth}, {"rootHalfWidth", rootHalfWidth}, {"phase", phase}, {"tolerance", tolerance}});
         for (double value : {px, py, pz, dx, dy, dz}) {
             if (!std::isfinite(value)) throw std::runtime_error("threadGroove: every value must be finite");
         }
@@ -3477,6 +3553,8 @@ uint32_t OcctKernel::fillSurface(std::vector<uint32_t> freeEdgeIds, std::vector<
                 throw std::runtime_error("fillSurface: degree, point, iteration and segment counts must be finite integers");
             }
         }
+        requireFinite("fillSurface", "flatPoints", flatPoints);
+        requireFinite("fillSurface", "params", params);
         const int degree = given ? static_cast<int>(params[0]) : 3;
         const int nbPtsOnCur = given ? static_cast<int>(params[1]) : 15;
         const int nbIter = given ? static_cast<int>(params[2]) : 2;
@@ -3537,6 +3615,8 @@ uint32_t OcctKernel::fillSurface(std::vector<uint32_t> freeEdgeIds, std::vector<
 
 uint32_t OcctKernel::edgeOnSurface(uint32_t faceId, std::vector<double> flatPoints, double tolerance, bool closed) {
     try {
+        requireFinite("edgeOnSurface", "flatPoints", flatPoints);
+        requireFinite("edgeOnSurface", {{"tolerance", tolerance}});
         if (flatPoints.size() % 3 != 0) {
             throw std::runtime_error("edgeOnSurface: point coordinates are not a multiple of 3");
         }
@@ -3649,6 +3729,7 @@ uint32_t OcctKernel::solidFromShell(uint32_t shellId) {
 
 uint32_t OcctKernel::buildSolidFromFaces(std::vector<uint32_t> faceIds, double tolerance) {
     try {
+        requireFinite("buildSolidFromFaces", {{"tolerance", tolerance}});
         return sewAndSolidify(faceIds, tolerance);
     } catch (const Standard_Failure& e) {
         throw std::runtime_error(failureMessage("buildSolidFromFaces", e));
@@ -3657,6 +3738,7 @@ uint32_t OcctKernel::buildSolidFromFaces(std::vector<uint32_t> faceIds, double t
 
 uint32_t OcctKernel::sewAndSolidify(std::vector<uint32_t> faceIds, double tolerance) {
     try {
+        requireFinite("sewAndSolidify", {{"tolerance", tolerance}});
         BRepBuilderAPI_Sewing sewer(tolerance);
         for (uint32_t fid : faceIds) {
             sewer.Add(get(fid));
@@ -3683,6 +3765,7 @@ uint32_t OcctKernel::sewAndSolidify(std::vector<uint32_t> faceIds, double tolera
 
 uint32_t OcctKernel::buildTriFace(double ax, double ay, double az, double bx, double by, double bz, double cx2, double cy2, double cz2) {
     try {
+        requireFinite("buildTriFace", {{"ax", ax}, {"ay", ay}, {"az", az}, {"bx", bx}, {"by", by}, {"bz", bz}, {"cx2", cx2}, {"cy2", cy2}, {"cz2", cz2}});
         gp_Pnt pa(ax, ay, az), pb(bx, by, bz), pc(cx2, cy2, cz2);
         BRepBuilderAPI_MakeWire wireMaker;
         wireMaker.Add(BRepBuilderAPI_MakeEdge(pa, pb).Edge());
@@ -3703,6 +3786,7 @@ uint32_t OcctKernel::buildTriFace(double ax, double ay, double az, double bx, do
 
 uint32_t OcctKernel::makeTangentArc(double x1, double y1, double z1, double tx, double ty, double tz, double x2, double y2, double z2) {
     try {
+        requireFinite("makeTangentArc", {{"x1", x1}, {"y1", y1}, {"z1", z1}, {"tx", tx}, {"ty", ty}, {"tz", tz}, {"x2", x2}, {"y2", y2}, {"z2", z2}});
         gp_Pnt startPt(x1, y1, z1);
         gp_Vec tangent(tx, ty, tz);
         gp_Pnt endPt(x2, y2, z2);
@@ -3724,6 +3808,7 @@ uint32_t OcctKernel::makeTangentArc(double x1, double y1, double z1, double tx, 
 
 uint32_t OcctKernel::bsplineSurface(std::vector<double> flatPoints, int rows, int cols) {
     try {
+        requireFinite("bsplineSurface", "flatPoints", flatPoints);
         if (rows < 2 || cols < 2) {
             throw std::runtime_error("bsplineSurface: need at least 2x2 grid");
         }
@@ -4246,6 +4331,7 @@ std::vector<double> OcctKernel::getInertia(uint32_t id) {
 
 bool OcctKernel::containsPoint(uint32_t id, double x, double y, double z, double tolerance) {
     try {
+        requireFinite("containsPoint", {{"x", x}, {"y", y}, {"z", z}, {"tolerance", tolerance}});
         const auto& shape = get(id);
         BRepClass3d_SolidClassifier classifier(shape);
         classifier.Perform(gp_Pnt(x, y, z), tolerance);
@@ -4258,6 +4344,8 @@ bool OcctKernel::containsPoint(uint32_t id, double x, double y, double z, double
 
 std::vector<double> OcctKernel::castRays(uint32_t id, std::vector<double> rays, double tolerance) {
     try {
+        requireFinite("castRays", "rays", rays);
+        requireFinite("castRays", {{"tolerance", tolerance}});
         if (rays.size() % 6 != 0) {
             throw std::runtime_error("castRays: rays must hold six values each");
         }
@@ -4410,6 +4498,7 @@ SurfaceData OcctKernel::surfaceData(uint32_t faceId) {
 
 std::vector<double> OcctKernel::surfaceNormal(uint32_t faceId, double u, double v) {
     try {
+        requireFinite("surfaceNormal", {{"u", u}, {"v", v}});
         TopoDS_Face face = TopoDS::Face(get(faceId));
         BRepAdaptor_Surface surf(face);
         gp_Pnt pt;
@@ -4431,6 +4520,7 @@ std::vector<double> OcctKernel::surfaceNormal(uint32_t faceId, double u, double 
 
 std::vector<double> OcctKernel::pointOnSurface(uint32_t faceId, double u, double v) {
     try {
+        requireFinite("pointOnSurface", {{"u", u}, {"v", v}});
         BRepAdaptor_Surface surf(TopoDS::Face(get(faceId)));
         gp_Pnt pt = surf.Value(u, v);
         return {pt.X(), pt.Y(), pt.Z()};
@@ -4465,6 +4555,7 @@ std::vector<double> OcctKernel::getLinearCenterOfMass(uint32_t id) {
 
 std::vector<double> OcctKernel::surfaceCurvature(uint32_t faceId, double u, double v) {
     try {
+        requireFinite("surfaceCurvature", {{"u", u}, {"v", v}});
         BRepAdaptor_Surface surf(TopoDS::Face(get(faceId)));
         BRepLProp_SLProps props(surf, u, v, 2, 1e-6);
         if (!props.IsCurvatureDefined()) {
@@ -4505,6 +4596,7 @@ std::vector<double> OcctKernel::getFaceCylinderData(uint32_t faceId) {
 
 std::vector<double> OcctKernel::uvFromPoint(uint32_t faceId, double x, double y, double z) {
     try {
+        requireFinite("uvFromPoint", {{"x", x}, {"y", y}, {"z", z}});
         TopoDS_Face face = TopoDS::Face(get(faceId));
         Handle(Geom_Surface) geomSurf = BRep_Tool::Surface(face);
         ShapeAnalysis_Surface sas(geomSurf);
@@ -4517,6 +4609,7 @@ std::vector<double> OcctKernel::uvFromPoint(uint32_t faceId, double x, double y,
 
 std::vector<double> OcctKernel::projectPointOnFace(uint32_t faceId, double x, double y, double z) {
     try {
+        requireFinite("projectPointOnFace", {{"x", x}, {"y", y}, {"z", z}});
         TopoDS_Face face = TopoDS::Face(get(faceId));
         Handle(Geom_Surface) geomSurf = BRep_Tool::Surface(face);
         GeomAPI_ProjectPointOnSurf proj(gp_Pnt(x, y, z), geomSurf);
@@ -4534,6 +4627,7 @@ std::vector<double> OcctKernel::projectPointOnFace(uint32_t faceId, double x, do
 
 std::string OcctKernel::classifyPointOnFace(uint32_t faceId, double u, double v) {
     try {
+        requireFinite("classifyPointOnFace", {{"u", u}, {"v", v}});
         TopoDS_Face face = TopoDS::Face(get(faceId));
         BRepClass_FaceClassifier classifier(face, gp_Pnt2d(u, v), 1e-6);
         switch (classifier.State()) {
@@ -4553,6 +4647,7 @@ std::string OcctKernel::classifyPointOnFace(uint32_t faceId, double u, double v)
 
 std::string OcctKernel::classifyPointOnFaceWithTolerance(uint32_t faceId, double u, double v, double tolerance) {
     try {
+        requireFinite("classifyPointOnFaceWithTolerance", {{"u", u}, {"v", v}, {"tolerance", tolerance}});
         if (!std::isfinite(u) || !std::isfinite(v)) {
             throw std::runtime_error("classifyPointOnFaceWithTolerance: u and v must be finite");
         }
@@ -4580,6 +4675,7 @@ std::string OcctKernel::classifyPointOnFaceWithTolerance(uint32_t faceId, double
 
 std::string OcctKernel::classifyPoint(uint32_t id, double x, double y, double z, double tolerance) {
     try {
+        requireFinite("classifyPoint", {{"x", x}, {"y", y}, {"z", z}, {"tolerance", tolerance}});
         BRepClass3d_SolidClassifier classifier(get(id));
         classifier.Perform(gp_Pnt(x, y, z), tolerance);
         switch (classifier.State()) {
@@ -4747,6 +4843,7 @@ CurveData OcctKernel::curveData(uint32_t edgeId) {
 
 std::vector<double> OcctKernel::curvePointAtParam(uint32_t id, double param) {
     try {
+        requireFinite("curvePointAtParam", {{"param", param}});
         const auto& shape = get(id);
         gp_Pnt pt;
         if (shape.ShapeType() == TopAbs_WIRE) {
@@ -4764,6 +4861,7 @@ std::vector<double> OcctKernel::curvePointAtParam(uint32_t id, double param) {
 
 std::vector<double> OcctKernel::curveTangent(uint32_t id, double param) {
     try {
+        requireFinite("curveTangent", {{"param", param}});
         const auto& shape = get(id);
         gp_Pnt pt;
         gp_Vec tangent;
@@ -4826,6 +4924,7 @@ double OcctKernel::curveLength(uint32_t id) {
 
 uint32_t OcctKernel::interpolatePoints(std::vector<double> flatPoints, bool periodic) {
     try {
+        requireFinite("interpolatePoints", "flatPoints", flatPoints);
         int nPts = static_cast<int>(flatPoints.size()) / 3;
         if (nPts < 2) {
             throw std::runtime_error("interpolatePoints: need at least 2 points");
@@ -4855,6 +4954,8 @@ uint32_t OcctKernel::interpolatePoints(std::vector<double> flatPoints, bool peri
 
 uint32_t OcctKernel::interpolatePointsWithTangents(std::vector<double> flatPoints, double startTanX, double startTanY, double startTanZ, double endTanX, double endTanY, double endTanZ) {
     try {
+        requireFinite("interpolatePointsWithTangents", "flatPoints", flatPoints);
+        requireFinite("interpolatePointsWithTangents", {{"startTanX", startTanX}, {"startTanY", startTanY}, {"startTanZ", startTanZ}, {"endTanX", endTanX}, {"endTanY", endTanY}, {"endTanZ", endTanZ}});
         int nPts = static_cast<int>(flatPoints.size()) / 3;
         if (nPts < 2) {
             throw std::runtime_error("interpolatePointsWithTangents: need at least 2 points");
@@ -4884,6 +4985,7 @@ uint32_t OcctKernel::interpolatePointsWithTangents(std::vector<double> flatPoint
 
 std::vector<double> OcctKernel::projectPointOnEdge(uint32_t edgeId, double x, double y, double z) {
     try {
+        requireFinite("projectPointOnEdge", {{"x", x}, {"y", y}, {"z", z}});
         TopoDS_Edge edge = TopoDS::Edge(get(edgeId));
         double first, last;
         Handle(Geom_Curve) curve = BRep_Tool::Curve(edge, first, last);
@@ -4920,6 +5022,8 @@ bool OcctKernel::curveIsPeriodic(uint32_t id) {
 
 uint32_t OcctKernel::approximatePoints(std::vector<double> flatPoints, double tolerance) {
     try {
+        requireFinite("approximatePoints", "flatPoints", flatPoints);
+        requireFinite("approximatePoints", {{"tolerance", tolerance}});
         int nPts = static_cast<int>(flatPoints.size()) / 3;
         if (nPts < 2) {
             throw std::runtime_error("approximatePoints: need at least 2 points");
@@ -5107,6 +5211,8 @@ uint32_t OcctKernel::approximatePointsWithOptions(std::vector<double> flatPoints
 
 uint32_t OcctKernel::liftCurve2dToPlane(std::vector<double> flatPoints2d, double planeOx, double planeOy, double planeOz, double planeZx, double planeZy, double planeZz, double planeXx, double planeXy, double planeXz) {
     try {
+        requireFinite("liftCurve2dToPlane", "flatPoints2d", flatPoints2d);
+        requireFinite("liftCurve2dToPlane", {{"planeOx", planeOx}, {"planeOy", planeOy}, {"planeOz", planeOz}, {"planeZx", planeZx}, {"planeZy", planeZy}, {"planeZz", planeZz}, {"planeXx", planeXx}, {"planeXy", planeXy}, {"planeXz", planeXz}});
         int nPts = static_cast<int>(flatPoints2d.size()) / 2;
         if (nPts < 2) {
             throw std::runtime_error("liftCurve2dToPlane: need at least 2 points");
@@ -5185,6 +5291,7 @@ uint32_t OcctKernel::curveDegreeElevate(uint32_t edgeId, int elevateBy) {
 
 uint32_t OcctKernel::curveKnotInsert(uint32_t edgeId, double knot, int times) {
     try {
+        requireFinite("curveKnotInsert", {{"knot", knot}});
         BRepAdaptor_Curve adaptor(TopoDS::Edge(get(edgeId)));
         Handle(Geom_BSplineCurve) bspline;
         if (adaptor.GetType() == GeomAbs_BSplineCurve) {
@@ -5207,6 +5314,7 @@ uint32_t OcctKernel::curveKnotInsert(uint32_t edgeId, double knot, int times) {
 
 uint32_t OcctKernel::curveKnotRemove(uint32_t edgeId, double knot, double tolerance) {
     try {
+        requireFinite("curveKnotRemove", {{"knot", knot}, {"tolerance", tolerance}});
         BRepAdaptor_Curve adaptor(TopoDS::Edge(get(edgeId)));
         Handle(Geom_BSplineCurve) bspline;
         if (adaptor.GetType() == GeomAbs_BSplineCurve) {
@@ -5242,6 +5350,7 @@ uint32_t OcctKernel::curveKnotRemove(uint32_t edgeId, double knot, double tolera
 
 std::vector<uint32_t> OcctKernel::curveSplit(uint32_t edgeId, double param) {
     try {
+        requireFinite("curveSplit", {{"param", param}});
         BRepAdaptor_Curve adaptor(TopoDS::Edge(get(edgeId)));
         Handle(Geom_BSplineCurve) base;
         if (adaptor.GetType() == GeomAbs_BSplineCurve) {
@@ -5320,6 +5429,7 @@ uint32_t OcctKernel::curveKnotSetMultiplicity(uint32_t edgeId, int knotIndex, in
 
 uint32_t OcctKernel::curveDegreeReduce(uint32_t edgeId, int targetDegree, double tolerance) {
     try {
+        requireFinite("curveDegreeReduce", {{"tolerance", tolerance}});
         const TopoDS_Edge& edge = TopoDS::Edge(get(edgeId));
         BRepAdaptor_Curve adaptor(edge);
         Handle(Geom_BSplineCurve) bspline;
@@ -5392,6 +5502,7 @@ uint32_t OcctKernel::simplePipe(uint32_t profileId, uint32_t spineId) {
 
 uint32_t OcctKernel::revolveVec(uint32_t shapeId, double cx, double cy, double cz, double dx, double dy, double dz, double angle) {
     try {
+        requireFinite("revolveVec", {{"cx", cx}, {"cy", cy}, {"cz", cz}, {"dx", dx}, {"dy", dy}, {"dz", dz}, {"angle", angle}});
         return revolve(shapeId, cx, cy, cz, dx, dy, dz, angle);
     } catch (const Standard_Failure& e) {
         throw std::runtime_error(failureMessage("revolveVec", e));
@@ -5479,6 +5590,7 @@ uint32_t OcctKernel::sweepPipeShell(uint32_t profileId, uint32_t spineId, bool f
 
 uint32_t OcctKernel::sweepOriented(uint32_t profileId, uint32_t spineId, int mode, double upX, double upY, double upZ, uint32_t auxSpineId, bool curvilinearEquivalence, int contactMode, double tol3d, double boundTol, double tolAngular) {
     try {
+        requireFinite("sweepOriented", {{"upX", upX}, {"upY", upY}, {"upZ", upZ}, {"tol3d", tol3d}, {"boundTol", boundTol}, {"tolAngular", tolAngular}});
         requireSweepWire(get(spineId), "sweepOriented", "spine");
         requireSweepProfile(get(profileId), "sweepOriented");
         if (mode == 3)
@@ -5550,6 +5662,7 @@ uint32_t OcctKernel::sweepOriented(uint32_t profileId, uint32_t spineId, int mod
 
 uint32_t OcctKernel::sweepAdvanced(uint32_t profileId, uint32_t spineId, int mode, double upX, double upY, double upZ, uint32_t auxSpineId, bool curvilinearEquivalence, int guideContact, int transitionMode, bool withContact, bool withCorrection, double tol3d, double boundTol, double tolAngular) {
     try {
+        requireFinite("sweepAdvanced", {{"upX", upX}, {"upY", upY}, {"upZ", upZ}, {"tol3d", tol3d}, {"boundTol", boundTol}, {"tolAngular", tolAngular}});
         requireSweepWire(get(spineId), "sweepAdvanced", "spine");
         requireSweepProfile(get(profileId), "sweepAdvanced");
         if (mode == 3)
@@ -5625,6 +5738,7 @@ uint32_t OcctKernel::sweepAdvanced(uint32_t profileId, uint32_t spineId, int mod
 
 uint32_t OcctKernel::sweepFull(uint32_t profileId, uint32_t spineId, int mode, double upX, double upY, double upZ, uint32_t auxSpineId, bool curvilinearEquivalence, int guideContact, int transitionMode, bool withContact, bool withCorrection, double tol3d, double boundTol, double tolAngular, uint32_t supportId, int maxDegree, int maxSegments, int lawKind, double lawLength, double lawEndFactor) {
     try {
+        requireFinite("sweepFull", {{"upX", upX}, {"upY", upY}, {"upZ", upZ}, {"tol3d", tol3d}, {"boundTol", boundTol}, {"tolAngular", tolAngular}, {"lawLength", lawLength}, {"lawEndFactor", lawEndFactor}});
         SweepSetup setup;
         setup.mode = mode;
         setup.upX = upX;
@@ -5683,6 +5797,7 @@ uint32_t OcctKernel::unifySameDomain(uint32_t id) {
 
 uint32_t OcctKernel::unifySameDomainWithin(uint32_t id, double linearTolerance, double angularTolerance) {
     try {
+        requireFinite("unifySameDomainWithin", {{"linearTolerance", linearTolerance}, {"angularTolerance", angularTolerance}});
         if (!std::isfinite(linearTolerance) || !std::isfinite(angularTolerance) || linearTolerance < 0.0 ||
             angularTolerance < 0.0) {
             throw std::runtime_error("unifySameDomainWithin: tolerances must be finite and not negative");
@@ -5718,6 +5833,7 @@ bool OcctKernel::isValid(uint32_t id) {
 
 uint32_t OcctKernel::healSolid(uint32_t id, double tolerance) {
     try {
+        requireFinite("healSolid", {{"tolerance", tolerance}});
         Handle(ShapeFix_Solid) fixer = new ShapeFix_Solid(TopoDS::Solid(get(id)));
         fixer->SetPrecision(tolerance);
         fixer->Perform();
@@ -5729,6 +5845,7 @@ uint32_t OcctKernel::healSolid(uint32_t id, double tolerance) {
 
 uint32_t OcctKernel::healFace(uint32_t id, double tolerance) {
     try {
+        requireFinite("healFace", {{"tolerance", tolerance}});
         ShapeFix_Face fixer(TopoDS::Face(get(id)));
         fixer.SetPrecision(tolerance);
         fixer.Perform();
@@ -5740,6 +5857,7 @@ uint32_t OcctKernel::healFace(uint32_t id, double tolerance) {
 
 uint32_t OcctKernel::healWire(uint32_t id, double tolerance) {
     try {
+        requireFinite("healWire", {{"tolerance", tolerance}});
         ShapeFix_Wire fixer;
         fixer.Load(TopoDS::Wire(get(id)));
         fixer.SetPrecision(tolerance);
@@ -5770,6 +5888,7 @@ void OcctKernel::buildCurves3d(uint32_t wireId) {
 
 uint32_t OcctKernel::fixWireOnFace(uint32_t wireId, uint32_t faceId, double tolerance) {
     try {
+        requireFinite("fixWireOnFace", {{"tolerance", tolerance}});
         ShapeFix_Wire fixer(TopoDS::Wire(get(wireId)), TopoDS::Face(get(faceId)), tolerance);
         fixer.FixEdgeCurves();
         return store(fixer.Wire());
@@ -5973,6 +6092,7 @@ std::string OcctKernel::xcafExportGLTF(uint32_t docId, double linDeflection, dou
 
 EvolutionData OcctKernel::extrudeWithHistory(uint32_t shapeId, double dx, double dy, double dz, std::vector<int> inputFaceHashes, int hashUpperBound) {
     try {
+        requireFinite("extrudeWithHistory", {{"dx", dx}, {"dy", dy}, {"dz", dz}});
         const auto& shape = get(shapeId);
         BRepPrimAPI_MakePrism maker(shape, gp_Vec(dx, dy, dz));
         maker.Build();
@@ -5993,6 +6113,7 @@ EvolutionData OcctKernel::extrudeWithHistory(uint32_t shapeId, double dx, double
 
 EvolutionData OcctKernel::revolveWithHistory(uint32_t shapeId, double px, double py, double pz, double dx, double dy, double dz, double angleRad, std::vector<int> inputFaceHashes, int hashUpperBound) {
     try {
+        requireFinite("revolveWithHistory", {{"px", px}, {"py", py}, {"pz", pz}, {"dx", dx}, {"dy", dy}, {"dz", dz}, {"angleRad", angleRad}});
         const auto& shape = get(shapeId);
         BRepPrimAPI_MakeRevol maker(shape, gp_Ax1(gp_Pnt(px, py, pz), gp_Dir(dx, dy, dz)), angleRad);
         maker.Build();
@@ -6079,6 +6200,7 @@ EvolutionData OcctKernel::sweepWithHistory(uint32_t profileId, uint32_t spineId,
             setup.lawLength = options[15];
             setup.lawEndFactor = options[16];
         }
+        requireFinite("sweepWithHistory", "options", options);
         if (supportId != 0) {
             setup.support = &get(supportId);
         } else if (setup.mode == 3) {
@@ -6177,6 +6299,7 @@ EvolutionData OcctKernel::unifySameDomainWithHistory(uint32_t id, std::vector<in
 
 EvolutionData OcctKernel::transformWithHistory(uint32_t id, std::vector<double> matrix, std::vector<int> inputFaceHashes, int hashUpperBound) {
     try {
+        requireFinite("transformWithHistory", "matrix", matrix);
         if (matrix.size() != 12) {
             throw std::runtime_error("transformWithHistory: matrix must have 12 elements (3x4)");
         }
@@ -6197,6 +6320,7 @@ EvolutionData OcctKernel::transformWithHistory(uint32_t id, std::vector<double> 
 
 EvolutionData OcctKernel::translateWithHistory(uint32_t id, double dx, double dy, double dz, std::vector<int> inputFaceHashes, int hashUpperBound) {
     try {
+        requireFinite("translateWithHistory", {{"dx", dx}, {"dy", dy}, {"dz", dz}});
         const auto& shape = get(id);
         gp_Trsf trsf;
         trsf.SetTranslation(gp_Vec(dx, dy, dz));
@@ -6248,6 +6372,7 @@ EvolutionData OcctKernel::cutWithHistory(uint32_t a, uint32_t b, std::vector<int
 
 EvolutionData OcctKernel::filletWithHistory(uint32_t solidId, std::vector<uint32_t> edgeIds, double radius, std::vector<int> inputFaceHashes, int hashUpperBound) {
     try {
+        requireFinite("filletWithHistory", {{"radius", radius}});
         const auto& solid = get(solidId);
         BRepFilletAPI_MakeFillet maker(solid);
         std::vector<TopoDS_Edge> edges;
@@ -6272,6 +6397,7 @@ EvolutionData OcctKernel::filletWithHistory(uint32_t solidId, std::vector<uint32
 
 EvolutionData OcctKernel::rotateWithHistory(uint32_t id, double px, double py, double pz, double dx, double dy, double dz, double angle, std::vector<int> inputFaceHashes, int hashUpperBound) {
     try {
+        requireFinite("rotateWithHistory", {{"px", px}, {"py", py}, {"pz", pz}, {"dx", dx}, {"dy", dy}, {"dz", dz}, {"angle", angle}});
         const auto& shape = get(id);
         gp_Trsf trsf;
         trsf.SetRotation(gp_Ax1(gp_Pnt(px, py, pz), gp_Dir(dx, dy, dz)), angle);
@@ -6285,6 +6411,7 @@ EvolutionData OcctKernel::rotateWithHistory(uint32_t id, double px, double py, d
 
 EvolutionData OcctKernel::mirrorWithHistory(uint32_t id, double px, double py, double pz, double nx, double ny, double nz, std::vector<int> inputFaceHashes, int hashUpperBound) {
     try {
+        requireFinite("mirrorWithHistory", {{"px", px}, {"py", py}, {"pz", pz}, {"nx", nx}, {"ny", ny}, {"nz", nz}});
         const auto& shape = get(id);
         gp_Trsf trsf;
         trsf.SetMirror(gp_Ax2(gp_Pnt(px, py, pz), gp_Dir(nx, ny, nz)));
@@ -6298,6 +6425,7 @@ EvolutionData OcctKernel::mirrorWithHistory(uint32_t id, double px, double py, d
 
 EvolutionData OcctKernel::scaleWithHistory(uint32_t id, double cx, double cy, double cz, double factor, std::vector<int> inputFaceHashes, int hashUpperBound) {
     try {
+        requireFinite("scaleWithHistory", {{"cx", cx}, {"cy", cy}, {"cz", cz}, {"factor", factor}});
         const auto& shape = get(id);
         gp_Trsf trsf;
         trsf.SetScale(gp_Pnt(cx, cy, cz), factor);
@@ -6329,6 +6457,7 @@ EvolutionData OcctKernel::intersectWithHistory(uint32_t a, uint32_t b, std::vect
 
 EvolutionData OcctKernel::chamferWithHistory(uint32_t solidId, std::vector<uint32_t> edgeIds, double distance, std::vector<int> inputFaceHashes, int hashUpperBound) {
     try {
+        requireFinite("chamferWithHistory", {{"distance", distance}});
         const auto& solid = get(solidId);
         BRepFilletAPI_MakeChamfer maker(solid);
         std::vector<TopoDS_Edge> edges;
@@ -6353,6 +6482,8 @@ EvolutionData OcctKernel::chamferWithHistory(uint32_t solidId, std::vector<uint3
 
 EvolutionData OcctKernel::filletRadiiWithHistory(uint32_t solidId, std::vector<uint32_t> edgeIds, std::vector<double> startRadii, std::vector<double> endRadii, std::vector<int> inputFaceHashes, int hashUpperBound) {
     try {
+        requireFinite("filletRadiiWithHistory", "startRadii", startRadii);
+        requireFinite("filletRadiiWithHistory", "endRadii", endRadii);
         if (edgeIds.empty()) {
             throw std::runtime_error("filletRadiiWithHistory: no edges given");
         }
@@ -6383,6 +6514,8 @@ EvolutionData OcctKernel::filletRadiiWithHistory(uint32_t solidId, std::vector<u
 
 EvolutionData OcctKernel::chamferDistancesWithHistory(uint32_t solidId, std::vector<uint32_t> edgeIds, std::vector<double> distances1, std::vector<double> distances2, std::vector<uint32_t> referenceFaceIds, std::vector<int> inputFaceHashes, int hashUpperBound) {
     try {
+        requireFinite("chamferDistancesWithHistory", "distances1", distances1);
+        requireFinite("chamferDistancesWithHistory", "distances2", distances2);
         const auto& solid = get(solidId);
         const std::vector<ChamferEdge> specs =
             chamferEdges(solid, edgeIds, referenceFaceIds, distances1, distances2, false,
@@ -6409,6 +6542,8 @@ EvolutionData OcctKernel::chamferDistancesWithHistory(uint32_t solidId, std::vec
 
 EvolutionData OcctKernel::chamferDistAnglesWithHistory(uint32_t solidId, std::vector<uint32_t> edgeIds, std::vector<double> distances, std::vector<double> anglesDeg, std::vector<uint32_t> referenceFaceIds, std::vector<int> inputFaceHashes, int hashUpperBound) {
     try {
+        requireFinite("chamferDistAnglesWithHistory", "distances", distances);
+        requireFinite("chamferDistAnglesWithHistory", "anglesDeg", anglesDeg);
         std::vector<double> anglesRad(anglesDeg.size());
         for (size_t i = 0; i < anglesDeg.size(); ++i) {
             anglesRad[i] = anglesDeg[i] * M_PI / 180.0;
@@ -6439,6 +6574,8 @@ EvolutionData OcctKernel::chamferDistAnglesWithHistory(uint32_t solidId, std::ve
 
 EvolutionData OcctKernel::draftFacesWithHistory(uint32_t shapeId, std::vector<uint32_t> faceIds, std::vector<double> anglesRad, double dx, double dy, double dz, double px, double py, double pz, double nx, double ny, double nz, std::vector<int> inputFaceHashes, int hashUpperBound) {
     try {
+        requireFinite("draftFacesWithHistory", "anglesRad", anglesRad);
+        requireFinite("draftFacesWithHistory", {{"dx", dx}, {"dy", dy}, {"dz", dz}, {"px", px}, {"py", py}, {"pz", pz}, {"nx", nx}, {"ny", ny}, {"nz", nz}});
         if (faceIds.empty()) {
             throw std::runtime_error("draftFacesWithHistory: no faces given");
         }
@@ -6491,6 +6628,7 @@ EvolutionData OcctKernel::draftFacesWithHistory(uint32_t shapeId, std::vector<ui
 
 EvolutionData OcctKernel::shellWithHistory(uint32_t solidId, std::vector<uint32_t> faceIds, double thickness, double tolerance, std::vector<int> inputFaceHashes, int hashUpperBound) {
     try {
+        requireFinite("shellWithHistory", {{"thickness", thickness}, {"tolerance", tolerance}});
         const auto& solid = get(solidId);
         NCollection_List<TopoDS_Shape> facesToRemove;
         for (uint32_t fid : faceIds) {
@@ -6513,6 +6651,7 @@ EvolutionData OcctKernel::shellWithHistory(uint32_t solidId, std::vector<uint32_
 
 EvolutionData OcctKernel::offsetWithHistory(uint32_t solidId, double distance, double tolerance, std::vector<int> inputFaceHashes, int hashUpperBound) {
     try {
+        requireFinite("offsetWithHistory", {{"distance", distance}, {"tolerance", tolerance}});
         const TopoDS_Shape solid = soleMember(get(solidId));
         BRepOffsetAPI_MakeOffsetShape maker;
         maker.PerformByJoin(solid, distance, tolerance);
@@ -6533,6 +6672,7 @@ EvolutionData OcctKernel::offsetWithHistory(uint32_t solidId, double distance, d
 
 EvolutionData OcctKernel::shellWithHistoryAndJoin(uint32_t solidId, std::vector<uint32_t> faceIds, double thickness, double tolerance, std::vector<int> inputFaceHashes, int hashUpperBound, int joinType) {
     try {
+        requireFinite("shellWithHistoryAndJoin", {{"thickness", thickness}, {"tolerance", tolerance}});
         const GeomAbs_JoinType jt = solidJoinType(joinType, "shellWithHistoryAndJoin");
         const auto& solid = get(solidId);
         NCollection_List<TopoDS_Shape> facesToRemove;
@@ -6556,6 +6696,7 @@ EvolutionData OcctKernel::shellWithHistoryAndJoin(uint32_t solidId, std::vector<
 
 EvolutionData OcctKernel::offsetWithHistoryAndJoin(uint32_t solidId, double distance, double tolerance, std::vector<int> inputFaceHashes, int hashUpperBound, int joinType) {
     try {
+        requireFinite("offsetWithHistoryAndJoin", {{"distance", distance}, {"tolerance", tolerance}});
         const GeomAbs_JoinType jt = solidJoinType(joinType, "offsetWithHistoryAndJoin");
         const TopoDS_Shape solid = soleMember(get(solidId));
         BRepOffsetAPI_MakeOffsetShape maker;
@@ -6627,6 +6768,7 @@ EvolutionData OcctKernel::stretchFaceWithHistory(uint32_t shapeId, uint32_t face
 
 EvolutionData OcctKernel::thickenWithHistory(uint32_t shapeId, double thickness, double tolerance, std::vector<int> inputFaceHashes, int hashUpperBound) {
     try {
+        requireFinite("thickenWithHistory", {{"thickness", thickness}, {"tolerance", tolerance}});
         const TopoDS_Shape shape = soleMember(get(shapeId));
         
         // For faces/shells: use BRepOffset_MakeOffset (MakeThickSolid only works for solid
@@ -6845,6 +6987,7 @@ MeshBatchData OcctKernel::meshBatch(std::vector<uint32_t> ids, double linearDefl
 
 EdgeData OcctKernel::wireframe(uint32_t id, double deflection, int source) {
     try {
+        requireFinite("wireframe", {{"deflection", deflection}});
         const auto& shape = get(id);
         // source 0 samples the analytic curve; 1 reads the polygon BRepMesh stored
         // on the edge so the polyline shares vertices with the face mesh, following
@@ -6967,6 +7110,7 @@ EdgeData OcctKernel::wireframe(uint32_t id, double deflection, int source) {
 
 ProjectionData OcctKernel::projectEdges(uint32_t shapeId, double ox, double oy, double oz, double dx, double dy, double dz, double xx, double xy, double xz, bool hasXAxis) {
     try {
+        requireFinite("projectEdges", {{"ox", ox}, {"oy", oy}, {"oz", oz}, {"dx", dx}, {"dy", dy}, {"dz", dz}, {"xx", xx}, {"xy", xy}, {"xz", xz}});
         const auto& shape = get(shapeId);
         
         Handle(HLRBRep_Algo) hlr = new HLRBRep_Algo();
@@ -7161,6 +7305,7 @@ int OcctKernel::xcafAddAssembly(uint32_t docId, uint32_t shapeId) {
 
 int OcctKernel::xcafAddComponent(uint32_t docId, int parentLabelId, uint32_t shapeId, double tx, double ty, double tz, double rx, double ry, double rz) {
     try {
+        requireFinite("xcafAddComponent", {{"tx", tx}, {"ty", ty}, {"tz", tz}, {"rx", rx}, {"ry", ry}, {"rz", rz}});
         auto it = xcafDocs_.find(docId);
         if (it == xcafDocs_.end())
             throw std::runtime_error("xcafAddComponent: invalid document ID");
@@ -7219,6 +7364,7 @@ int OcctKernel::xcafAddComponent(uint32_t docId, int parentLabelId, uint32_t sha
 
 int OcctKernel::xcafAddReference(uint32_t docId, int parentLabelId, int prototypeLabelId, double m00, double m01, double m02, double m03, double m10, double m11, double m12, double m13, double m20, double m21, double m22, double m23) {
     try {
+        requireFinite("xcafAddReference", {{"m00", m00}, {"m01", m01}, {"m02", m02}, {"m03", m03}, {"m10", m10}, {"m11", m11}, {"m12", m12}, {"m13", m13}, {"m20", m20}, {"m21", m21}, {"m22", m22}, {"m23", m23}});
         auto it = xcafDocs_.find(docId);
         if (it == xcafDocs_.end())
             throw std::runtime_error("xcafAddReference: invalid document ID");
@@ -7272,6 +7418,7 @@ void OcctKernel::xcafSetLengthUnit(uint32_t docId, const std::string& unit) {
 
 void OcctKernel::xcafSetColor(uint32_t docId, int labelId, double r, double g, double b) {
     try {
+        requireFinite("xcafSetColor", {{"r", r}, {"g", g}, {"b", b}});
         auto it = xcafDocs_.find(docId);
         if (it == xcafDocs_.end())
             throw std::runtime_error("xcafSetColor: invalid document ID");

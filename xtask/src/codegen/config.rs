@@ -2655,6 +2655,8 @@ for (const size_t count : {0, 1, 2, 8, 9}) {
         throw std::runtime_error(\"fillSurface: degree, point, iteration and segment counts must be finite integers\");
     }
 }
+requireFinite(\"fillSurface\", \"flatPoints\", flatPoints);
+requireFinite(\"fillSurface\", \"params\", params);
 const int degree = given ? static_cast<int>(params[0]) : 3;
 const int nbPtsOnCur = given ? static_cast<int>(params[1]) : 15;
 const int nbIter = given ? static_cast<int>(params[2]) : 2;
@@ -6313,6 +6315,7 @@ if (!options.empty()) {
     setup.lawLength = options[15];
     setup.lawEndFactor = options[16];
 }
+requireFinite(\"sweepWithHistory\", \"options\", options);
 if (supportId != 0) {
     setup.support = &get(supportId);
 } else if (setup.mode == 3) {

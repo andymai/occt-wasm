@@ -3,12 +3,14 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <initializer_list>
 #include <map>
 #include <memory>
 #include <optional>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 #include <BRepBuilderAPI_MakeShape.hxx>
@@ -124,6 +126,11 @@ void requireHashUpperBound(int hashUpperBound);
 // The text of an error that names its operation. OCCT raises some failures with no text, and
 // an error that reads "shell: " says nothing, so the text is then the name of the exception.
 std::string failureMessage(const char* op, const Standard_Failure& failure);
+// Throw an error that names `op` and `param` when a number is NaN or infinite. `requireNumber`
+// lets an infinite one through.
+void requireFinite(const char* op, std::initializer_list<std::pair<const char*, double>> params);
+void requireFinite(const char* op, const char* param, const std::vector<double>& values);
+void requireNumber(const char* op, const char* param, double value);
 // An inward shell, offset or thicken of a solid that reaches past the middle of a thin part can
 // leave a solid with no volume, the input as it was, or a solid that is not valid. `depth` is how
 // far the walls move inward. A move outward (not above 0) can only fail by a result that is not
