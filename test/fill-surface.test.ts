@@ -62,10 +62,11 @@ describe("fillSurface", () => {
         for (const corner of SQUARE) expect(distanceTo(face, corner)).toBeLessThan(1e-4);
     });
 
-    it("meets a support face tangentially along a supported edge", () => {
-        // A flat apron at z = 0 beyond the square's left side, sharing that
-        // edge. Bulged up to z = 2 in the middle, a bare filling rises off the
-        // edge; tangent to the apron it leaves the edge flat.
+    /**
+     * A flat apron at z = 0 beyond the square's left side, the edge it shares
+     * with the square, and the square's other three edges.
+     */
+    function flatApron(): { apron: number; shared: number; rest: number[] } {
         const apronCorners = [p(-10, 0, 0), p(0, 0, 0), p(0, 10, 0), p(-10, 10, 0)];
         const apron = kernel.makeFace(kernel.makeWire(loop(apronCorners)));
         const shared = kernel.getSubShapes(apron, "edge").find((e: number) => {
@@ -80,6 +81,13 @@ describe("fillSurface", () => {
             kernel.makeLineEdge(p(10, 0, 0), p(10, 10, 0)),
             kernel.makeLineEdge(p(10, 10, 0), p(0, 10, 0)),
         ];
+        return { apron, shared, rest };
+    }
+
+    it("meets a support face tangentially along a supported edge", () => {
+        // Bulged up to z = 2 in the middle, a bare filling rises off the shared
+        // edge; tangent to the apron it leaves the edge flat.
+        const { apron, shared, rest } = flatApron();
         const bulge = { points: [p(5, 5, 2)] };
         const smooth = kernel.fillSurface([...rest, { edge: shared, support: apron }], bulge);
         const loose = kernel.fillSurface([...rest, shared], bulge);
@@ -87,6 +95,22 @@ describe("fillSurface", () => {
         expect(Math.abs(normalNear(smooth, at).z)).toBeGreaterThan(0.9999);
         expect(Math.abs(normalNear(loose, at).z)).toBeLessThan(0.99);
         expect(distanceTo(smooth, p(5, 5, 2))).toBeLessThan(1e-3);
+    });
+
+    it("meets a support face with the same curvature under G2", () => {
+        const { apron, shared, rest } = flatApron();
+        const bulge = { points: [p(5, 5, 2)] };
+        const curvatureAtEdge = (continuity: "G1" | "G2") => {
+            const face = kernel.fillSurface([...rest, { edge: shared, support: apron, continuity }], bulge);
+            expect(kernel.isValid(face)).toBe(true);
+            expect(Math.abs(normalNear(face, p(0, 5, 0)).z)).toBeGreaterThan(0.9999);
+            const { u, v } = kernel.uvFromPoint(face, p(0, 5, 0));
+            const { max, min } = kernel.surfaceCurvature(face, u, v);
+            return Math.max(Math.abs(max), Math.abs(min));
+        };
+        // The apron is flat, so its curvature is 0. The solver only comes near to it.
+        expect(curvatureAtEdge("G1")).toBeGreaterThan(0.2);
+        expect(curvatureAtEdge("G2")).toBeLessThan(0.05);
     });
 
     it("passes through a guide edge inside the boundary", () => {
