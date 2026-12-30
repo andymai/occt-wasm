@@ -31,7 +31,6 @@
 #include <BRepGProp_Sinert.hxx>
 #include <BRepGProp_Vinert.hxx>
 #include <BRepLProp_CLProps.hxx>
-#include <BRepLib.hxx>
 #include <BRepLib_ToolTriangulatedShape.hxx>
 #include <BRepMesh_IncrementalMesh.hxx>
 #include <BRepOffsetAPI_DraftAngle.hxx>
@@ -51,6 +50,7 @@
 #include <BRepTools_History.hxx>
 #include <BRepTools_Modification.hxx>
 #include <BRepTools_Modifier.hxx>
+#include <BRepTools_ReShape.hxx>
 #include <BRepTools_WireExplorer.hxx>
 #include <BRepTopAdaptor_FClass2d.hxx>
 #include <BRep_Builder.hxx>
@@ -681,60 +681,92 @@ const TopoDS_Shape& requireInwardResult(const TopoDS_Shape& result, const TopoDS
     return result;
 }
 
-PlaneCurves::~PlaneCurves() {
-    for (auto undo = undo_.rbegin(); undo != undo_.rend(); ++undo) {
-        (*undo)();
-    }
-}
-
-void PlaneCurves::lendTo(const NCollection_List<TopoDS_Shape>& operands) {
-    NCollection_IndexedMap<TopoDS_Shape, TopTools_ShapeMapHasher> faces;
+BorrowedOperands::BorrowedOperands(const NCollection_List<TopoDS_Shape>& operands) {
+    NCollection_IndexedMap<TopoDS_Shape, TopTools_ShapeMapHasher> parts;
     for (const TopoDS_Shape& operand : operands) {
-        TopExp::MapShapes(operand, TopAbs_FACE, faces);
+        TopExp::MapShapes(operand.Located(TopLoc_Location()), parts, false, false);
     }
-    for (const TopoDS_Shape& face : faces) {
-        for (TopExp_Explorer edges(face, TopAbs_EDGE); edges.More(); edges.Next()) {
-            lend(TopoDS::Edge(edges.Current()), TopoDS::Face(face));
+    for (const TopoDS_Shape& part : parts) {
+        const Flags flags{part.Modified(), part.Checked()};
+        if (const auto vertex = occ::down_cast<BRep_TVertex>(part.TShape())) {
+            vertices_.push_back({vertex, vertex->Tolerance(), flags});
+        } else if (const auto edge = occ::down_cast<BRep_TEdge>(part.TShape())) {
+            edges_.push_back({edge, edge->Tolerance(), flags, edge->Curves()});
         }
     }
 }
 
-void PlaneCurves::addToIntersection(BOPDS_DS& intersection) {
-    for (int i = 0; i < intersection.NbSourceShapes(); ++i) {
-        const BOPDS_ShapeInfo& info = intersection.ShapeInfo(i);
-        if (info.ShapeType() != TopAbs_FACE || !info.HasReference()) {
-            continue;
+namespace {
+
+// OCCT calculates the curve of an edge on a plane where it needs one, so the result does not need
+// the ones that a boolean stored.
+bool hasNewCurve(const NCollection_List<Handle(BRep_CurveRepresentation)>& before,
+                 const NCollection_List<Handle(BRep_CurveRepresentation)>& after) {
+    return std::any_of(after.begin(), after.end(), [&](const auto& curve) {
+        return std::find(before.begin(), before.end(), curve) == before.end() &&
+               !(curve->IsCurveOnSurface() && !curve->Surface().IsNull() &&
+                 curve->Surface()->IsKind(STANDARD_TYPE(Geom_Plane)));
+    });
+}
+
+} // namespace
+
+TopoDS_Shape BorrowedOperands::giveBack(const TopoDS_Shape& result, BRepTools_History& history) {
+    std::unordered_map<const TopoDS_TShape*, Handle(TopoDS_TShape)> copies;
+    for (const Vertex& vertex : vertices_) {
+        if (vertex.stored->Tolerance() != vertex.tolerance) {
+            const auto copy = occ::down_cast<BRep_TVertex>(vertex.stored->EmptyCopy());
+            copy->ChangePoints() = vertex.stored->Points();
+            copies[vertex.stored.get()] = copy;
         }
-        const TopoDS_Face& face = TopoDS::Face(info.Shape());
-        const BOPDS_FaceInfo& parts = intersection.FaceInfo(i);
-        for (const auto* blocks :
-             {&parts.PaveBlocksOn(), &parts.PaveBlocksIn(), &parts.PaveBlocksSc()}) {
-            for (const Handle(BOPDS_PaveBlock) & block : *blocks) {
-                int index = -1;
-                if (!block->HasEdge(index)) {
-                    continue;
-                }
-                const TopoDS_Edge& edge = TopoDS::Edge(intersection.Shape(index));
-                if (intersection.IsNewShape(index)) {
-                    BRepLib::BuildPCurveForEdgeOnPlane(edge, face);
-                } else {
-                    lend(edge, face);
-                }
+    }
+    for (const Edge& edge : edges_) {
+        if (edge.stored->Tolerance() != edge.tolerance ||
+            hasNewCurve(edge.curves, edge.stored->Curves())) {
+            TopoDS_Edge original, copy;
+            original.TShape(edge.stored);
+            copy.TShape(edge.stored->EmptyCopy());
+            for (TopoDS_Iterator vertex(original, false); vertex.More(); vertex.Next()) {
+                BRep_Builder().Add(copy, vertex.Value());
             }
+            copy.Closed(original.Closed());
+            copies[edge.stored.get()] = copy.TShape();
         }
     }
+    restore();
+    if (copies.empty()) {
+        return result;
+    }
+
+    NCollection_IndexedMap<TopoDS_Shape, TopTools_ShapeMapHasher> parts;
+    TopExp::MapShapes(result, parts);
+    BRepTools_ReShape replacer;
+    for (const TopoDS_Shape& part : parts) {
+        if (const auto found = copies.find(part.TShape().get()); found != copies.end()) {
+            TopoDS_Shape copy = part;
+            copy.TShape(found->second);
+            replacer.Replace(part, copy);
+        }
+    }
+    const TopoDS_Shape own = replacer.Apply(result);
+    history.Merge(replacer.History());
+    return own;
 }
 
-void PlaneCurves::lend(const TopoDS_Edge& edge, const TopoDS_Face& face) {
-    Handle(Geom2d_Curve) curve;
-    bool isNew = false;
-    BRepLib::BuildPCurveForEdgeOnPlane(edge, face, curve, isNew);
-    if (!isNew) {
-        return;
+void BorrowedOperands::restore() {
+    const auto setFlags = [](TopoDS_TShape& shape, const Flags& flags) {
+        shape.Modified(flags.isModified);
+        shape.Checked(flags.isChecked);
+    };
+    for (const Vertex& vertex : vertices_) {
+        vertex.stored->Tolerance(vertex.tolerance);
+        setFlags(*vertex.stored, vertex.flags);
     }
-    Handle(BRep_TEdge) stored = Handle(BRep_TEdge)::DownCast(edge.TShape());
-    undo_.push_back([stored, before = stored->Curves()] { stored->ChangeCurves() = before; });
-    BRep_Builder().UpdateEdge(edge, curve, face, BRep_Tool::Tolerance(edge));
+    for (const Edge& edge : edges_) {
+        edge.stored->Tolerance(edge.tolerance);
+        edge.stored->ChangeCurves() = edge.curves;
+        setFlags(*edge.stored, edge.flags);
+    }
 }
 
 namespace {
@@ -1017,6 +1049,53 @@ bool losesCrossing(BOPDS_DS& intersection, const TopoDS_Shape& result) {
                     return true;
                 }
             }
+        }
+    }
+    return false;
+}
+
+bool hasWrongExtent(const SolidBoolean& boolean) {
+    const BOPDS_DS& found = *boolean.intersection.PDS();
+    Bnd_Box object, tool, result;
+    for (int i = 0; i < found.NbSourceShapes(); ++i) {
+        if (const BOPDS_ShapeInfo& info = found.ShapeInfo(i); info.ShapeType() == TopAbs_FACE) {
+            (found.Rank(i) < boolean.objects.Extent() ? object : tool).Add(info.Box());
+        }
+    }
+    if (object.IsVoid() || tool.IsVoid()) {
+        return false;
+    }
+    for (TopExp_Explorer face(boolean.result, TopAbs_FACE); face.More(); face.Next()) {
+        if (const int index = found.Index(face.Current()); index >= 0) {
+            result.Add(found.ShapeInfo(index).Box());
+        } else {
+            BRepBndLib::Add(face.Current(), result, false);
+        }
+    }
+
+    // How far a box goes to each of the six sides.
+    const auto reach = [](const Bnd_Box& box) {
+        std::array<double, 6> sides;
+        sides.fill(-Precision::Infinite());
+        if (!box.IsVoid()) {
+            box.Get(sides[0], sides[1], sides[2], sides[3], sides[4], sides[5]);
+            std::for_each_n(sides.begin(), 3, [](double& low) { low = -low; });
+        }
+        return sides;
+    };
+    // The box of a freeform face can be larger than the face, so the boxes agree only roughly.
+    const auto [small, large] = std::minmax({object.SquareExtent(), tool.SquareExtent()});
+    const double slack = 0.1 * std::sqrt(small) + 0.01 * std::sqrt(large);
+    const auto objects = reach(object), tools = reach(tool), results = reach(result);
+    for (size_t i = 0; i < results.size(); ++i) {
+        const double least = boolean.operation == BOPAlgo_FUSE ? std::max(objects[i], tools[i])
+                             : boolean.operation == BOPAlgo_CUT && objects[i] > tools[i] + slack
+                                 ? objects[i]
+                                 : -Precision::Infinite();
+        const double most = boolean.operation == BOPAlgo_COMMON ? std::min(objects[i], tools[i])
+                                                                : Precision::Infinite();
+        if (results[i] < least - slack || results[i] > most + slack) {
+            return true;
         }
     }
     return false;
