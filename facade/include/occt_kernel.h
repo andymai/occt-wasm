@@ -19,6 +19,7 @@
 #include <BRepTools_Modifier.hxx>
 #include <DESTEP_Parameters.hxx>
 #include <GeomAbs_JoinType.hxx>
+#include <Geom_BSplineCurve.hxx>
 #include <NCollection_IndexedMap.hxx>
 #include <NCollection_List.hxx>
 #include <RWMesh_NameFormat.hxx>
@@ -282,6 +283,16 @@ struct StepWriteOptions {
     DESTEP_Parameters::WriteMode_StepSchema schema =
         DESTEP_Parameters::WriteMode_StepSchema_AP214IS;
 };
+
+// The points of `flat` (x, y, z, ...) without each point that repeats the one before it.
+std::vector<gp_Pnt> distinctPoints(const std::vector<double>& flat);
+// The cubic through each point. Null when OCCT finds none.
+Handle(Geom_BSplineCurve) cubicThrough(const std::vector<gp_Pnt>& points);
+// The same, but it stays near the straight line where a long gap follows close points. There, a
+// curve through the points alone can swing far to the side.
+Handle(Geom_BSplineCurve) calmCubic(const std::vector<gp_Pnt>& points);
+// If `curve` is much longer than the calm cubic through the same points.
+bool swings(const Handle(Geom_BSplineCurve) & curve, const Handle(Geom_BSplineCurve) & calm);
 
 // The solid for a fillet, and how its shapes come from the solid that came in. `history` is null
 // when they are the same solid.

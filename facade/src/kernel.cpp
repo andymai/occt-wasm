@@ -62,6 +62,7 @@
 #include <DE_ShapeFixParameters.hxx>
 #include <ElCLib.hxx>
 #include <Extrema_ExtPC.hxx>
+#include <GCPnts_AbscissaPoint.hxx>
 #include <GProp_GProps.hxx>
 #include <Geom2dConvert.hxx>
 #include <Geom2d_BSplineCurve.hxx>
@@ -69,6 +70,8 @@
 #include <Geom2d_Curve.hxx>
 #include <Geom2d_Line.hxx>
 #include <Geom2d_TrimmedCurve.hxx>
+#include <GeomAPI_Interpolate.hxx>
+#include <GeomAPI_ProjectPointOnCurve.hxx>
 #include <GeomAPI_ProjectPointOnSurf.hxx>
 #include <GeomAbs_CurveType.hxx>
 #include <GeomAbs_JoinType.hxx>
@@ -93,6 +96,7 @@
 #include <Message_ProgressRange.hxx>
 #include <NCollection_Array1.hxx>
 #include <NCollection_Array2.hxx>
+#include <NCollection_HArray1.hxx>
 #include <NCollection_IndexedDataMap.hxx>
 #include <NCollection_List.hxx>
 #include <NCollection_Map.hxx>
@@ -3446,6 +3450,73 @@ void addPreciseBounds(const TopoDS_Shape& shape, Bnd_Box& box, bool useTriangula
     for (TopExp_Explorer ex(shape, TopAbs_VERTEX, TopAbs_EDGE); ex.More(); ex.Next()) {
         BRepBndLib::AddOptimal(ex.Current(), box, useTriangulation, false);
     }
+}
+
+// --- Curves near points ---
+
+std::vector<gp_Pnt> distinctPoints(const std::vector<double>& flat) {
+    std::vector<gp_Pnt> points;
+    for (size_t i = 0; i + 2 < flat.size(); i += 3) {
+        const gp_Pnt point(flat[i], flat[i + 1], flat[i + 2]);
+        if (points.empty() || points.back().Distance(point) > Precision::Confusion()) {
+            points.push_back(point);
+        }
+    }
+    return points;
+}
+
+Handle(Geom_BSplineCurve) cubicThrough(const std::vector<gp_Pnt>& points) {
+    const int count = static_cast<int>(points.size());
+    Handle(NCollection_HArray1<gp_Pnt>) stops = new NCollection_HArray1<gp_Pnt>(1, count);
+    for (int i = 0; i < count; ++i) {
+        stops->SetValue(i + 1, points[i]);
+    }
+    GeomAPI_Interpolate interpolation(stops, false, Precision::Confusion());
+    interpolation.Perform();
+    return interpolation.IsDone() ? interpolation.Curve() : nullptr;
+}
+
+Handle(Geom_BSplineCurve) calmCubic(const std::vector<gp_Pnt>& points) {
+    // Points on the line of a long gap, each step at most two times as long as the one next to it.
+    constexpr double kGrowth = 2.0;
+    const auto gap = [&points](size_t i) {
+        return i + 1 < points.size() ? points[i].Distance(points[i + 1])
+                                     : std::numeric_limits<double>::infinity();
+    };
+    std::vector<gp_Pnt> stops{points.front()};
+    for (size_t i = 0; i + 1 < points.size(); ++i) {
+        const double length = gap(i);
+        if (!std::isfinite(length)) {
+            return nullptr;
+        }
+        double low = 0.0, high = length;
+        double lowStep = kGrowth * (i > 0 ? gap(i - 1) : gap(points.size()));
+        double highStep = kGrowth * gap(i + 1);
+        std::vector<double> before, after;
+        while (high - low > 1.5 * std::min(lowStep, highStep)) {
+            if (lowStep <= highStep) {
+                before.push_back(low += lowStep);
+                lowStep *= kGrowth;
+            } else {
+                after.push_back(high -= highStep);
+                highStep *= kGrowth;
+            }
+        }
+        before.insert(before.end(), after.rbegin(), after.rend());
+        const gp_Vec line(points[i], points[i + 1]);
+        for (const double at : before) {
+            stops.push_back(points[i].Translated(line * (at / length)));
+        }
+        stops.push_back(points[i + 1]);
+    }
+    return cubicThrough(stops);
+}
+
+bool swings(const Handle(Geom_BSplineCurve) & curve, const Handle(Geom_BSplineCurve) & calm) {
+    const auto length = [](const Handle(Geom_BSplineCurve) & of) {
+        return GCPnts_AbscissaPoint::Length(GeomAdaptor_Curve(of));
+    };
+    return !calm.IsNull() && !(length(curve) <= 1.25 * length(calm));
 }
 
 // --- Fillets ---
