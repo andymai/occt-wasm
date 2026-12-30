@@ -1,0 +1,34 @@
+facade/src/kernel.cpp
+  s_163dee3afa1b9e::t_3947e866394a5b 729,1087
+  s_163dee3afa1b9e::t_7c74b08ad1ac70 718-720
+  s_163dee3afa1b9e::t_79e13a98d04222 1057-1086,1088-1100
+  s_163dee3afa1b9e::t_febff2e881c3df 53,685
+  s_163dee3afa1b9e::t_3ca74f33c59b20 730
+  s_163dee3afa1b9e::t_6639a0d7e4c8fc 684,687-694,699-717,722-728,732-748,751-753,756-768
+  s_163dee3afa1b9e::t_09125ab9f84ee6 1054-1056
+test/open-intersection.test.ts
+  s_163dee3afa1b9e::t_fa8dd24f9441b0 111,115-118,161,164-166
+test/boolean-operands.test.ts
+  s_163dee3afa1b9e::t_259ff54a093673 86-104,109-141
+  s_163dee3afa1b9e::t_fa8dd24f9441b0 105-108
+facade/include/on_copies.h
+  s_163dee3afa1b9e::t_79e13a98d04222 89-91,121,124,135,146
+  s_163dee3afa1b9e::t_6639a0d7e4c8fc 7-10,19-21,23-28,30-33,36-51,96-98,111,113-116,120,122,142,144-145
+  s_163dee3afa1b9e::t_acdbd8bd800186 125-127,133-134,136-137,147-149,153-157,161,183-185
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c2da4d007d36efef3a74792e50f36fb6d7f4f7b0",
+  "prompts": {},
+  "sessions": {
+    "s_163dee3afa1b9e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "cf4dafef-445e-4482-a7c1-286447c42e7d",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
