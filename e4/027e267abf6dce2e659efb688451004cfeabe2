@@ -1,0 +1,29 @@
+facade/src/kernel.cpp
+  s_3930112fd78d0b::t_d7a6f7b0705451 88,158,819-838,840,842-852,856-894,903,912,918-919
+  s_3930112fd78d0b::t_0618247276d888 740-741,743,745,760-762,766,902,904
+  s_3930112fd78d0b::t_1f3ae8b328d634 915-917
+  s_3930112fd78d0b::t_b94f759d37d9a9 841
+  s_3930112fd78d0b::t_18e8f701c69964 5,8,63,89,702-739,742,744,746-759,763-765,767-818,839,853-855,895-896,898-901,905-911,913-914,920
+  s_3930112fd78d0b::t_4156febd197c96 897
+facade/include/on_copies.h
+  s_3930112fd78d0b::t_0618247276d888 66-72,74-75,153-155
+  s_3930112fd78d0b::t_18e8f701c69964 6,48-65,73,76,97-120,122-133,152,156-170
+test/open-intersection.test.ts
+  s_3930112fd78d0b::t_e74d44f1876775 2-4,85-170
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e4027e267abf6dce2e659efb688451004cfeabe2",
+  "prompts": {},
+  "sessions": {
+    "s_3930112fd78d0b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4d04feba-b8a6-4a0a-98cc-3c2b5296e400",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": null
+    }
+  }
+}
