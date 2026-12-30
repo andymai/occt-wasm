@@ -2645,6 +2645,71 @@ void integrateFaces(const TopoDS_Shape& shape, GProp_GProps& props,
 
 } // namespace
 
+// OCCT looks only for points where the line to the curve is perpendicular to it. An end of the
+// curve has no such line, and on a spline the search is too coarse to find each one. So the ends
+// and a sample of each span are candidates too, and each low point of the sample is refined.
+double nearestParameter(const Handle(Geom_Curve) & curve, double first, double last,
+                        const gp_Pnt& point) {
+    double nearest = first;
+    double distance = std::numeric_limits<double>::infinity();
+    const auto consider = [&](double parameter) {
+        const double candidate = point.SquareDistance(curve->Value(parameter));
+        if (candidate < distance) {
+            nearest = parameter;
+            distance = candidate;
+        }
+    };
+    const GeomAPI_ProjectPointOnCurve projection(point, curve, first, last);
+    if (projection.NbPoints() > 0) {
+        consider(projection.LowerDistanceParameter());
+    }
+    if (Precision::IsInfinite(first) || Precision::IsInfinite(last)) {
+        return nearest;
+    }
+    consider(first);
+    consider(last);
+
+    const GeomAdaptor_Curve adaptor(curve, first, last);
+    const GeomAbs_CurveType type = adaptor.GetType();
+    if (type != GeomAbs_BSplineCurve && type != GeomAbs_BezierCurve &&
+        type != GeomAbs_OffsetCurve && type != GeomAbs_OtherCurve) {
+        return nearest;
+    }
+    const bool polynomial = type == GeomAbs_BSplineCurve || type == GeomAbs_BezierCurve;
+    const int perSpan = polynomial ? 2 * adaptor.Degree() + 2 : 32;
+    const int spans = adaptor.NbIntervals(GeomAbs_CN);
+    NCollection_Array1<double> bounds(1, spans + 1);
+    adaptor.Intervals(bounds, GeomAbs_CN);
+    std::vector<double> parameters;
+    std::vector<double> distances;
+    for (int span = 1; span <= spans; ++span) {
+        const double width = bounds(span + 1) - bounds(span);
+        for (int i = span == 1 ? 0 : 1; i <= perSpan; ++i) {
+            parameters.push_back(bounds(span) + width * i / perSpan);
+            distances.push_back(point.SquareDistance(curve->Value(parameters.back())));
+        }
+    }
+    for (size_t i = 0; i < parameters.size(); ++i) {
+        const bool falls = i == 0 || distances[i] <= distances[i - 1];
+        const bool rises = i + 1 == parameters.size() || distances[i] <= distances[i + 1];
+        if (!falls || !rises) {
+            continue;
+        }
+        double low = parameters[i == 0 ? i : i - 1];
+        double high = parameters[i + 1 == parameters.size() ? i : i + 1];
+        for (int step = 0; step < 60; ++step) {
+            const double middle = (low + high) / 2;
+            gp_Pnt on;
+            gp_Vec tangent;
+            curve->D1(middle, on, tangent);
+            (gp_Vec(point, on).Dot(tangent) > 0.0 ? high : low) = middle;
+        }
+        consider(parameters[i]);
+        consider((low + high) / 2);
+    }
+    return nearest;
+}
+
 void volumeProperties(const TopoDS_Shape& shape, GProp_GProps& props) {
     if (!hasFreeformFace(shape)) {
         BRepGProp::VolumeProperties(shape, props);

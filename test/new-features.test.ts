@@ -203,8 +203,9 @@ describe("exception boundary", () => {
         }
     };
 
-    const firstEdge = () => {
-        const edges = kernel.getSubShapes(kernel.makeBox(1, 1, 1), "edge");
+    // The pole of a sphere is an edge without a curve, so nothing can be projected onto it.
+    const poleEdge = () => {
+        const edges = kernel.getSubShapes(kernel.makeSphere(1), "edge");
         const edge = edges.get(0);
         edges.delete();
         return edge;
@@ -219,7 +220,7 @@ describe("exception boundary", () => {
 
     it("restores the stack pointer after a failed call", () => {
         const box = kernel.makeBox(1, 1, 1);
-        const edge = firstEdge();
+        const edge = poleEdge();
         const failures = [
             () => kernel.getSubShapes(box, "nope"),
             () => kernel.curveLength(99999),
@@ -246,14 +247,14 @@ describe("exception boundary", () => {
         expect(copies).toBeLessThan(10);
     });
 
-    // projectPointOnEdge leaks ~912 bytes per failure without the boundary,
-    // so the 8 MB stack ran into static data after ~9,200 caught failures.
+    // Without the boundary, each failure keeps its part of the 8 MB stack. The stack
+    // then runs into static data when a failure keeps more than 210 bytes.
     it("keeps the kernel usable past a stack's worth of caught failures", () => {
-        const edge = firstEdge();
+        const edge = poleEdge();
         let last: any;
-        for (let i = 0; i < 10_000; i++) last = thrownBy(() => kernel.projectPointOnEdge(edge, 50, 50, 50));
+        for (let i = 0; i < 40_000; i++) last = thrownBy(() => kernel.projectPointOnEdge(edge, 50, 50, 50));
         expect(kernel.getVolume(kernel.makeBox(2, 2, 2))).toBeCloseTo(8, 9);
-        expect(last.message).toMatch(/no projection found/);
+        expect(last.message).toMatch(/no 3D curve/);
     }, 60_000);
 
     it("passes non-C++ errors through unchanged", () => {

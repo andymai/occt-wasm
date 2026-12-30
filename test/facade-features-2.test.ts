@@ -104,6 +104,43 @@ describe("projectPointOnEdge", () => {
     expect(r.point.y).toBeCloseTo(0, 6);
     expect(Math.abs(r.tangent.x)).toBeCloseTo(1, 6);
   });
+
+  it("gives an end of the edge where that is the closest point", () => {
+    const edge = kernel.makeLineEdge(
+      { x: 0, y: 0, z: 0 },
+      { x: 10, y: 0, z: 0 },
+    );
+    const past = kernel.projectPointOnEdge(edge, { x: 15, y: 4, z: 0 });
+    expect(past.point).toEqual({ x: 10, y: 0, z: 0 });
+    expect(past.parameter).toBeCloseTo(10, 9);
+
+    // The far side of the circle is perpendicular to the point too, but it is not near.
+    const quarter = kernel.makeCircleArc({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 }, 5, 0, Math.PI / 2);
+    const below = kernel.projectPointOnEdge(quarter, { x: 6, y: -1, z: 0 });
+    expect(below.point.x).toBeCloseTo(5, 9);
+    expect(below.point.y).toBeCloseTo(0, 9);
+  });
+
+  it("finds the closest point of a spline with many uneven spans", () => {
+    const xs = [
+      0.1283, 0.1285, 0.606, 0.7507, 0.8158, 1.9522, 2.3316, 2.6488, 3.0643, 3.1176, 4.0419, 4.2462, 4.3345, 4.7069,
+      5.1053, 5.1064, 5.1097, 5.3755, 6.1284, 7.7322, 7.7813, 7.802, 8.0665, 9.1124, 9.2698, 10.5099, 10.9517, 11.1825,
+      11.2223, 11.4245,
+    ];
+    const points = xs.map((x) => ({ x, y: 3 * Math.sin(x), z: 0 }));
+    const edge = kernel.approximatePoints(points, { tolerance: 0.01, minDegree: 6, maxDegree: 6 });
+    const { first, last } = kernel.curveParameters(edge);
+    const samples = Array.from({ length: 2001 }, (_, i) =>
+      kernel.curvePointAtParam(edge, first + ((last - first) * i) / 2000),
+    );
+    const gap = (a: any, b: any) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+    for (const p of points) {
+      const nearestSample = Math.min(...samples.map((s) => gap(s, p)));
+      const { point, parameter } = kernel.projectPointOnEdge(edge, p);
+      expect(gap(point, p)).toBeLessThanOrEqual(nearestSample + 1e-9);
+      expect(gap(point, kernel.curvePointAtParam(edge, parameter))).toBeLessThan(1e-9);
+    }
+  });
 });
 
 describe("tessellate relative", () => {

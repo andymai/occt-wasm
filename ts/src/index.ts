@@ -2550,7 +2550,10 @@ export class OcctKernel {
         });
     }
 
-    /** Closest point on an edge to `point`, with the curve tangent and parameter there. */
+    /**
+     * Closest point on an edge to `point`, with the curve tangent and parameter there. The closest
+     * point can be an end of the edge.
+     */
     projectPointOnEdge(
         edge: ShapeHandle,
         point: Vec3,

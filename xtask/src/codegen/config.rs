@@ -4524,17 +4524,13 @@ Handle(Geom_Curve) curve = BRep_Tool::Curve(edge, first, last);
 if (curve.IsNull()) {
     throw std::runtime_error(\"projectPointOnEdge: edge has no 3D curve\");
 }
-GeomAPI_ProjectPointOnCurve proj(gp_Pnt(x, y, z), curve, first, last);
-if (proj.NbPoints() < 1) {
-    throw std::runtime_error(\"projectPointOnEdge: no projection found\");
-}
-double param = proj.LowerDistanceParameter();
+double param = nearestParameter(curve, first, last, gp_Pnt(x, y, z));
 gp_Pnt cp;
 gp_Vec tan;
 curve->D1(param, cp, tan);
 return {cp.X(), cp.Y(), cp.Z(), tan.X(), tan.Y(), tan.Z(), param};",
         includes: &[
-            "BRep_Tool.hxx", "GeomAPI_ProjectPointOnCurve.hxx", "Geom_Curve.hxx",
+            "BRep_Tool.hxx", "Geom_Curve.hxx",
             "TopoDS.hxx", "gp_Pnt.hxx", "gp_Vec.hxx",
         ],
         category: "curve",

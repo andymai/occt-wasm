@@ -217,6 +217,9 @@ TopoDS_Shape readStl(const std::string& data);
 // fixed-order Gauss quadrature can be off by percent on BSpline geometry, so
 // those faces integrate adaptively; elementary faces keep the exact fast path.
 void volumeProperties(const TopoDS_Shape& shape, GProp_GProps& props);
+// The parameter of the point of `curve` between `first` and `last` that is nearest to `point`.
+double nearestParameter(const Handle(Geom_Curve) & curve, double first, double last,
+                        const gp_Pnt& point);
 void surfaceProperties(const TopoDS_Shape& shape, GProp_GProps& props);
 
 // Adds a loft's sections to `maker`. A closed loft lists its first wire again at
