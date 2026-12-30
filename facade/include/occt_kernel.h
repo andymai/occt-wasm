@@ -277,6 +277,11 @@ struct StepWriteOptions {
 // A length unit name for STEP export ("mm", "inch", ...), case-insensitive.
 UnitsMethods_LengthUnit stepLengthUnit(const std::string& name, const char* op);
 
+// The shape, or the XCAF document, that STEP text describes.
+TopoDS_Shape readStep(const std::string& data);
+Handle(TDocStd_Document)
+    readStepDocument(const std::string& data, const Handle(TDocStd_Application) & app);
+
 // A length unit name and an application protocol name ("AP203", "AP214",
 // "AP242") for STEP export, case-insensitive; an empty name keeps the default.
 StepWriteOptions stepWriteOptions(const std::string& unit, const std::string& schema,

@@ -107,7 +107,6 @@
 #include <HLRAlgo_Projector.hxx>
 #include <HLRBRep_Algo.hxx>
 #include <HLRBRep_HLRToShape.hxx>
-#include <IFSelect_ReturnStatus.hxx>
 #include <IntCurvesFace_ShapeIntersector.hxx>
 #include <Law_Linear.hxx>
 #include <Law_S.hxx>
@@ -127,8 +126,6 @@
 #include <Precision.hxx>
 #include <Quantity_Color.hxx>
 #include <RWGltf_CafWriter.hxx>
-#include <STEPCAFControl_Reader.hxx>
-#include <STEPControl_Reader.hxx>
 #include <ShapeAnalysis.hxx>
 #include <ShapeAnalysis_Surface.hxx>
 #include <ShapeFix_Face.hxx>
@@ -5795,20 +5792,7 @@ uint32_t OcctKernel::removeDegenerateEdges(uint32_t id) {
 
 uint32_t OcctKernel::importStep(const std::string& data) {
     try {
-        STEPControl_Reader reader;
-        // Streams, not files: the standalone WASI build the crate embeds has no filesystem.
-        std::istringstream iss(data);
-        IFSelect_ReturnStatus status = reader.ReadStream("import.step", iss);
-        if (status != IFSelect_RetDone) {
-            throw std::runtime_error("importStep: failed to read STEP data");
-        }
-        
-        reader.TransferRoots();
-        if (reader.NbShapes() == 0) {
-            throw std::runtime_error("importStep: no shapes found in STEP data");
-        }
-        
-        return store(reader.OneShape());
+        return store(readStep(data));
     } catch (const Standard_Failure& e) {
         throw std::runtime_error(failureMessage("importStep", e));
     }
@@ -7552,27 +7536,8 @@ std::string OcctKernel::xcafExportSTEPWithOptions(uint32_t docId, const std::str
 
 uint32_t OcctKernel::xcafImportSTEP(const std::string& stepData) {
     try {
-        Handle(TDocStd_Application) app = getXCAFApp();
-        Handle(TDocStd_Document) doc;
-        app->NewDocument("BinXCAF", doc);
-        
-        STEPCAFControl_Reader reader;
-        reader.SetColorMode(Standard_True);
-        reader.SetNameMode(Standard_True);
-        reader.SetLayerMode(Standard_True);
-        
-        std::istringstream iss(stepData);
-        if (reader.ReadStream("xcaf_import.step", iss) != IFSelect_RetDone) {
-            getXCAFApp()->Close(doc);
-            throw std::runtime_error("xcafImportSTEP: read failed");
-        }
-        
-        if (!reader.Transfer(doc)) {
-            getXCAFApp()->Close(doc);
-            throw std::runtime_error("xcafImportSTEP: transfer failed");
-        }
-        
-        uint32_t id = ++nextXcafId_;
+        const Handle(TDocStd_Document) doc = readStepDocument(stepData, getXCAFApp());
+        const uint32_t id = ++nextXcafId_;
         xcafDocs_[id] = XCAFDocRecord{doc, {}, {}, 1};
         return id;
     } catch (const Standard_Failure& e) {

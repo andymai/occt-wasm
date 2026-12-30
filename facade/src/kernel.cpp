@@ -56,6 +56,7 @@
 #include <ChFiDS_TypeOfConcavity.hxx>
 #include <Convert_ParameterisationType.hxx>
 #include <DESTEP_Parameters.hxx>
+#include <DE_ShapeFixParameters.hxx>
 #include <ElCLib.hxx>
 #include <GProp_GProps.hxx>
 #include <Geom2dConvert.hxx>
@@ -98,13 +99,16 @@
 #include <Quantity_Color.hxx>
 #include <RWGltf_CafWriter.hxx>
 #include <RWStl_Reader.hxx>
+#include <STEPCAFControl_Reader.hxx>
 #include <STEPCAFControl_Writer.hxx>
+#include <STEPControl_Reader.hxx>
 #include <STEPControl_StepModelType.hxx>
 #include <STEPControl_Writer.hxx>
 #include <ShapeProcess.hxx>
 #include <ShapeUpgrade_UnifySameDomain.hxx>
 #include <Standard_Failure.hxx>
 #include <Standard_ReadLineBuffer.hxx>
+#include <StepData_StepModel.hxx>
 #include <TDataStd_Name.hxx>
 #include <TNaming_Builder.hxx>
 #include <TopAbs_Orientation.hxx>
@@ -3083,6 +3087,136 @@ void addPreciseBounds(const TopoDS_Shape& shape, Bnd_Box& box, bool useTriangula
     for (TopExp_Explorer ex(shape, TopAbs_VERTEX, TopAbs_EDGE); ex.More(); ex.Next()) {
         BRepBndLib::AddOptimal(ex.Current(), box, useTriangulation, false);
     }
+}
+
+// --- STEP import ---
+
+namespace {
+
+// A STEP file does not say which side of a closed surface is which side of a seam. OCCT leaves the
+// check of that off, and can then take a face for the part of the surface that was cut away.
+// `redrawn` ignores the plane curves of the file, and OCCT makes them from the 3D curves.
+void prepareStepTransfer(STEPControl_Reader& reader, bool redrawn) {
+    DE_ShapeFixParameters repairs = DESTEP_Parameters::GetDefaultShapeFixParameters();
+    repairs.FixSeamMode = DE_ShapeFixParameters::FixMode::Fix;
+    reader.SetShapeFixParameters(repairs);
+    if (redrawn) {
+        Handle(StepData_StepModel)::DownCast(reader.Model())
+            ->InternalParameters.ReadSurfaceCurveMode =
+            DESTEP_Parameters::ReadMode_SurfaceCurve_3DUse_Preferred;
+    }
+}
+
+// If a face with a seam runs further than once around its surface. OCCT can move one side of a seam
+// a period too far, and such a face covers its surface twice.
+bool isOverlong(const TopoDS_Face& face) {
+    bool hasSeam = false;
+    for (TopExp_Explorer edges(face, TopAbs_EDGE); edges.More() && !hasSeam; edges.Next()) {
+        hasSeam = BRep_Tool::IsClosed(TopoDS::Edge(edges.Current()), face);
+    }
+    if (!hasSeam) {
+        return false;
+    }
+    TopLoc_Location location;
+    const Handle(Geom_Surface)& surface = BRep_Tool::Surface(face, location);
+    double low[2], high[2], first[2], last[2];
+    surface->Bounds(low[0], high[0], low[1], high[1]);
+    BRepTools::UVBounds(face, first[0], last[0], first[1], last[1]);
+    const bool closed[2] = {surface->IsUClosed(), surface->IsVClosed()};
+    return (closed[0] && last[0] - first[0] > 1.1 * (high[0] - low[0])) ||
+           (closed[1] && last[1] - first[1] > 1.1 * (high[1] - low[1]));
+}
+
+struct FaceCount {
+    int all = 0;
+    int overlong = 0;
+};
+
+// Counts a face that an assembly uses many times once, because nested assemblies can use it more
+// often than anyone can count.
+void countFaces(const TopoDS_Shape& shape, std::unordered_set<const TopoDS_TShape*>& seen,
+                FaceCount& count) {
+    if (shape.IsNull() || !seen.insert(shape.TShape().get()).second) {
+        return;
+    }
+    if (shape.ShapeType() == TopAbs_FACE) {
+        ++count.all;
+        count.overlong += isOverlong(TopoDS::Face(shape)) ? 1 : 0;
+        return;
+    }
+    for (TopoDS_Iterator parts(shape); parts.More(); parts.Next()) {
+        countFaces(parts.Value(), seen, count);
+    }
+}
+
+FaceCount countFaces(const TopoDS_Shape& shape) {
+    std::unordered_set<const TopoDS_TShape*> seen;
+    FaceCount count;
+    countFaces(shape, seen, count);
+    return count;
+}
+
+// Reads the text once, and a second time from the 3D curves when a face is overlong. The second
+// result must have each face of the first one, because OCCT leaves out a part that it cannot read.
+// `read` gives a shape or a document with its count of faces, and `drop` gets the one that loses.
+template <class Read, class Drop> auto readTwice(const Read& read, const Drop& drop) {
+    const auto [result, faces] = read(false);
+    if (faces.overlong == 0) {
+        return result;
+    }
+    try {
+        const auto [redrawn, redrawnFaces] = read(true);
+        const bool better = redrawnFaces.all == faces.all && redrawnFaces.overlong < faces.overlong;
+        drop(better ? result : redrawn);
+        return better ? redrawn : result;
+    } catch (const std::exception&) {
+        return result;
+    }
+}
+
+} // namespace
+
+TopoDS_Shape readStep(const std::string& data) {
+    const auto read = [&data](bool redrawn) {
+        STEPControl_Reader reader;
+        // Streams, not files: the standalone WASI build the crate embeds has no filesystem.
+        std::istringstream stream(data);
+        if (reader.ReadStream("import.step", stream) != IFSelect_RetDone) {
+            throw std::runtime_error("importStep: failed to read STEP data");
+        }
+        prepareStepTransfer(reader, redrawn);
+        reader.TransferRoots();
+        if (reader.NbShapes() == 0) {
+            throw std::runtime_error("importStep: no shapes found in STEP data");
+        }
+        const TopoDS_Shape shape = reader.OneShape();
+        return std::make_pair(shape, countFaces(shape));
+    };
+    return readTwice(read, [](const TopoDS_Shape&) {});
+}
+
+Handle(TDocStd_Document)
+    readStepDocument(const std::string& data, const Handle(TDocStd_Application) & app) {
+    const auto read = [&](bool redrawn) {
+        Handle(TDocStd_Document) doc;
+        app->NewDocument("BinXCAF", doc);
+        STEPCAFControl_Reader reader;
+        reader.SetColorMode(true);
+        reader.SetNameMode(true);
+        reader.SetLayerMode(true);
+        std::istringstream stream(data);
+        if (reader.ReadStream("xcaf_import.step", stream) != IFSelect_RetDone) {
+            app->Close(doc);
+            throw std::runtime_error("xcafImportSTEP: read failed");
+        }
+        prepareStepTransfer(reader.ChangeReader(), redrawn);
+        if (!reader.Transfer(doc)) {
+            app->Close(doc);
+            throw std::runtime_error("xcafImportSTEP: transfer failed");
+        }
+        return std::make_pair(doc, countFaces(reader.Reader().OneShape()));
+    };
+    return readTwice(read, [&app](const Handle(TDocStd_Document) & doc) { app->Close(doc); });
 }
 
 // --- STEP export ---

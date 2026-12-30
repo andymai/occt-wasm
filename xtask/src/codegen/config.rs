@@ -5925,22 +5925,8 @@ return store(fixer.Shape());",
         params: &[FacadeParam::String("data")],
         occt_class: "",
         ctor_args: "",
-        setup_code: "\
-STEPControl_Reader reader;
-// Streams, not files: the standalone WASI build the crate embeds has no filesystem.
-std::istringstream iss(data);
-IFSelect_ReturnStatus status = reader.ReadStream(\"import.step\", iss);
-if (status != IFSelect_RetDone) {
-    throw std::runtime_error(\"importStep: failed to read STEP data\");
-}
-
-reader.TransferRoots();
-if (reader.NbShapes() == 0) {
-    throw std::runtime_error(\"importStep: no shapes found in STEP data\");
-}
-
-return store(reader.OneShape());",
-        includes: &["IFSelect_ReturnStatus.hxx", "STEPControl_Reader.hxx"],
+        setup_code: "return store(readStep(data));",
+        includes: &[],
         category: "io",
         return_type: ReturnType::ShapeId,
     },
@@ -8295,33 +8281,11 @@ return writeStep(it->second.doc, options, \"xcafExportSTEPWithOptions\");",
         occt_class: "",
         ctor_args: "",
         setup_code: "\
-Handle(TDocStd_Application) app = getXCAFApp();
-Handle(TDocStd_Document) doc;
-app->NewDocument(\"BinXCAF\", doc);
-
-STEPCAFControl_Reader reader;
-reader.SetColorMode(Standard_True);
-reader.SetNameMode(Standard_True);
-reader.SetLayerMode(Standard_True);
-
-std::istringstream iss(stepData);
-if (reader.ReadStream(\"xcaf_import.step\", iss) != IFSelect_RetDone) {
-    getXCAFApp()->Close(doc);
-    throw std::runtime_error(\"xcafImportSTEP: read failed\");
-}
-
-if (!reader.Transfer(doc)) {
-    getXCAFApp()->Close(doc);
-    throw std::runtime_error(\"xcafImportSTEP: transfer failed\");
-}
-
-uint32_t id = ++nextXcafId_;
+const Handle(TDocStd_Document) doc = readStepDocument(stepData, getXCAFApp());
+const uint32_t id = ++nextXcafId_;
 xcafDocs_[id] = XCAFDocRecord{doc, {}, {}, 1};
 return id;",
-        includes: &[
-            "STEPCAFControl_Reader.hxx", "TDocStd_Application.hxx",
-            "TDocStd_Document.hxx", "Standard_Failure.hxx",
-        ],
+        includes: &["TDocStd_Application.hxx", "TDocStd_Document.hxx"],
         category: "xcaf",
         return_type: ReturnType::DocId,
     },
