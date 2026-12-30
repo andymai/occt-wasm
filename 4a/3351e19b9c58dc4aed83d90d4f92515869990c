@@ -1,0 +1,22 @@
+test/fill-surface.test.ts
+  s_3930112fd78d0b::t_170866d74a5e47 65-69,84-90,100-116
+  s_3930112fd78d0b::t_16fbc4e4b41dcc 117-118
+xtask/src/codegen/config.rs
+  s_3930112fd78d0b::t_170866d74a5e47 2691-2693
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4a3351e19b9c58dc4aed83d90d4f92515869990c",
+  "prompts": {},
+  "sessions": {
+    "s_3930112fd78d0b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4d04feba-b8a6-4a0a-98cc-3c2b5296e400",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
