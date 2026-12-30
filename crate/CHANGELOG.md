@@ -1,5 +1,12 @@
 # Changelog
 
+## [8.10.3](https://github.com/andymai/occt-wasm/compare/crate-v8.10.2...crate-v8.10.3) (2026-12-30)
+
+
+### Bug Fixes
+
+* **booleans:** give the results of 5.31.0 and still leave the operands alone ([#698](https://github.com/andymai/occt-wasm/issues/698)) ([7c4b1d1](https://github.com/andymai/occt-wasm/commit/7c4b1d13252fee42c5fffbf5e25a9cc26eba4fdf))
+
 ## [8.10.2](https://github.com/andymai/occt-wasm/compare/crate-v8.10.1...crate-v8.10.2) (2026-12-30)
 
 
