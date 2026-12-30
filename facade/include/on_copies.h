@@ -45,7 +45,9 @@ bool hasOpenCurve(const BOPDS_DS& intersection);
 // The diagonal of the smallest shape. It is 0 when each shape is infinite.
 double smallestSize(const NCollection_List<TopoDS_Shape>& shapes);
 
-// An intersection that sees where OCCT can lose faces.
+// An intersection that sees where OCCT can lose faces. It also forgets the curve around a point
+// where two faces only touch. Rounding can leave such a curve, for example between a ball and a
+// wall. OCCT takes it for a hole in both faces, and gives a wrong volume or stops with a WASM trap.
 class CurveFiller : public BOPAlgo_PaveFiller {
   public:
     using BOPAlgo_PaveFiller::BOPAlgo_PaveFiller;
@@ -53,6 +55,9 @@ class CurveFiller : public BOPAlgo_PaveFiller {
     // If two faces cross from a point where their edges meet. OCCT does not split the curve at that
     // point, and it can lose the faces there, for example when the edges are partly the same.
     bool crossesWhereEdgesMeet = false;
+
+    // For a section, where the curve is the result.
+    bool keepsTouches = false;
 
   protected:
     void PerformFF(const Message_ProgressRange& range) override;
@@ -152,7 +157,9 @@ template <class Boolean> class OnCopies : public Boolean {
     // What `IntersectShapes` of the base class does, with a `CurveFiller`.
     void intersect(const NCollection_List<TopoDS_Shape>& operands) {
         delete this->myDSFiller;
-        this->myDSFiller = new CurveFiller(this->myAllocator);
+        auto* filler = new CurveFiller(this->myAllocator);
+        filler->keepsTouches = this->Operation() == BOPAlgo_SECTION;
+        this->myDSFiller = filler;
         this->myDSFiller->SetArguments(operands);
         this->myDSFiller->SetRunParallel(this->myRunParallel);
         this->myDSFiller->SetFuzzyValue(this->myFuzzyValue);

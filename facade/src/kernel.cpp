@@ -54,6 +54,7 @@
 #include <BRep_Builder.hxx>
 #include <BRep_TEdge.hxx>
 #include <BRep_Tool.hxx>
+#include <BndLib_Add3dCurve.hxx>
 #include <Bnd_Box.hxx>
 #include <ChFiDS_TypeOfConcavity.hxx>
 #include <Convert_ParameterisationType.hxx>
@@ -68,9 +69,11 @@
 #include <Geom2d_Curve.hxx>
 #include <Geom2d_Line.hxx>
 #include <Geom2d_TrimmedCurve.hxx>
+#include <GeomAPI_ProjectPointOnSurf.hxx>
 #include <GeomAbs_CurveType.hxx>
 #include <GeomAbs_JoinType.hxx>
 #include <GeomAbs_SurfaceType.hxx>
+#include <GeomAdaptor_Curve.hxx>
 #include <GeomConvert_BSplineSurfaceToBezierSurface.hxx>
 #include <Geom_BSplineCurve.hxx>
 #include <Geom_BSplineSurface.hxx>
@@ -753,6 +756,42 @@ class BorderEdges {
     std::unordered_map<int, Edges> edges_;
 };
 
+// If the curve goes around a point where the faces touch. In all of the loop, the space between the
+// faces is then less than the precision of OCCT.
+bool isTouch(const IntTools_Curve& crossing, const BOPDS_ShapeInfo& one,
+             const BOPDS_ShapeInfo& other) {
+    double first = 0.0, last = 0.0;
+    gp_Pnt start, end;
+    if (crossing.Curve().IsNull() || !crossing.Bounds(first, last, start, end) ||
+        start.Distance(end) > Precision::Confusion()) {
+        return false;
+    }
+    Bnd_Box extent;
+    BndLib_Add3dCurve::Add(GeomAdaptor_Curve(crossing.Curve(), first, last), 0.0, extent);
+    for (const BOPDS_ShapeInfo* face : {&one, &other}) {
+        if (!face->Box().IsOpen() && extent.SquareExtent() > 1e-6 * face->Box().SquareExtent()) {
+            return false;
+        }
+    }
+    const auto areClose = [&](const gp_Pnt& point) {
+        const GeomAPI_ProjectPointOnSurf onOne(point,
+                                               BRep_Tool::Surface(TopoDS::Face(one.Shape())));
+        const GeomAPI_ProjectPointOnSurf onOther(point,
+                                                 BRep_Tool::Surface(TopoDS::Face(other.Shape())));
+        return onOne.NbPoints() > 0 && onOther.NbPoints() > 0 &&
+               onOne.NearestPoint().Distance(onOther.NearestPoint()) < Precision::Confusion();
+    };
+    std::array<gp_XYZ, 8> around;
+    gp_XYZ middle;
+    for (size_t i = 0; i < around.size(); ++i) {
+        around[i] = crossing.Curve()->Value(first + (last - first) * i / around.size()).XYZ();
+        middle += around[i] / around.size();
+    }
+    return areClose(middle) && std::all_of(around.begin(), around.end(), [&](const gp_XYZ& point) {
+               return areClose((point + middle) / 2);
+           });
+}
+
 bool startsWhereEdgesMeet(const IntTools_Curve& crossing, int one, int other,
                           BorderEdges& borders) {
     // OCCT splits the faces correctly along a line or a conic.
@@ -777,10 +816,20 @@ void CurveFiller::PerformFF(const Message_ProgressRange& range) {
         return;
     }
     BorderEdges borders(*myDS);
-    for (const BOPDS_InterfFF& pair : myDS->InterfFF()) {
+    for (BOPDS_InterfFF& pair : myDS->InterfFF()) {
         int one = 0, other = 0;
         pair.Indices(one, other);
+        NCollection_DynamicArray<BOPDS_Curve> kept;
         for (const BOPDS_Curve& curve : pair.Curves()) {
+            if (keepsTouches ||
+                !isTouch(curve.Curve(), myDS->ShapeInfo(one), myDS->ShapeInfo(other))) {
+                kept.Append(curve);
+            }
+        }
+        if (kept.Length() < pair.Curves().Length()) {
+            pair.ChangeCurves() = kept;
+        }
+        for (const BOPDS_Curve& curve : kept) {
             crossesWhereEdgesMeet =
                 crossesWhereEdgesMeet || startsWhereEdgesMeet(curve.Curve(), one, other, borders);
         }
