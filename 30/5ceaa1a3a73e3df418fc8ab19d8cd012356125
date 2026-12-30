@@ -1,0 +1,31 @@
+test/shared-edge-crossing.test.ts
+  s_3930112fd78d0b::t_18e8f701c69964 1-93
+facade/include/on_copies.h
+  s_3930112fd78d0b::t_1139dfad66e5cc 68
+  s_3930112fd78d0b::t_18e8f701c69964 6,48-67,69-72,93-95,97-129,148-165
+facade/src/kernel.cpp
+  s_3930112fd78d0b::t_1139dfad66e5cc 806,932
+  s_3930112fd78d0b::t_d7a6f7b0705451 89,159,844-863,865,867-882,886-924,939,948,952
+  s_3930112fd78d0b::t_4156febd197c96 927
+  s_3930112fd78d0b::t_b94f759d37d9a9 866
+  s_3930112fd78d0b::t_18e8f701c69964 5,8,63-64,90,703-805,807-843,864,883-885,925-926,928-931,933-938,940-947,949-951,953
+  s_3930112fd78d0b::t_5e36ba35d7fcf4 954
+test/open-intersection.test.ts
+  s_3930112fd78d0b::t_e74d44f1876775 2,85-109
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "305ceaa1a3a73e3df418fc8ab19d8cd012356125",
+  "prompts": {},
+  "sessions": {
+    "s_3930112fd78d0b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4d04feba-b8a6-4a0a-98cc-3c2b5296e400",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
