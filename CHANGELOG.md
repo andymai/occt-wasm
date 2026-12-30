@@ -1,5 +1,22 @@
 # Changelog
 
+## [5.31.1](https://github.com/andymai/occt-wasm/compare/v5.31.0...v5.31.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* **booleans:** check a boolean where OCCT can lose faces ([#684](https://github.com/andymai/occt-wasm/issues/684)) ([5188b0d](https://github.com/andymai/occt-wasm/commit/5188b0dc20e16c3b106454d6839fe2a8cc4a03a1))
+* **booleans:** close the intersection of shapes that touch while they cross ([#682](https://github.com/andymai/occt-wasm/issues/682)) ([7f9b9c1](https://github.com/andymai/occt-wasm/commit/7f9b9c11273b0bbf4390814f129ac980581ac820))
+* **booleans:** forget the curve at a point where two faces touch ([#685](https://github.com/andymai/occt-wasm/issues/685)) ([bcc924a](https://github.com/andymai/occt-wasm/commit/bcc924ae199aa688d46abfaa60f272d4a0dd0040))
+* **booleans:** leave the operands of a boolean as they were ([#676](https://github.com/andymai/occt-wasm/issues/676)) ([75c7cc7](https://github.com/andymai/occt-wasm/commit/75c7cc79894801f5b8c8dd1776a794cb10e1ad0e))
+* **facade:** accept G2 support faces in fillSurface ([#677](https://github.com/andymai/occt-wasm/issues/677)) ([c4af4e0](https://github.com/andymai/occt-wasm/commit/c4af4e0594be9c9984a16cb4638a84b39b9a73a3))
+* **facade:** keep approximatePoints near the line on long gaps ([#687](https://github.com/andymai/occt-wasm/issues/687)) ([f0790d2](https://github.com/andymai/occt-wasm/commit/f0790d28d2557886718c0aaadcaec943e83840ec))
+* **facade:** keep the trimmed closed faces of a STEP file ([#681](https://github.com/andymai/occt-wasm/issues/681)) ([e50b1e8](https://github.com/andymai/occt-wasm/commit/e50b1e8738d9c4162d4fed36a0896593aa458a8e))
+* **facade:** name a cone with a tip as a face draft cannot tilt ([#691](https://github.com/andymai/occt-wasm/issues/691)) ([b90503b](https://github.com/andymai/occt-wasm/commit/b90503b6eace360ac54b5530ba9af846fe0591cc))
+* **facade:** refuse numbers that are not finite ([#683](https://github.com/andymai/occt-wasm/issues/683)) ([b248370](https://github.com/andymai/occt-wasm/commit/b24837050b356d6092a06d79f423eeabfc446493))
+* **facade:** return the nearest point of an edge from projectPointOnEdge ([#690](https://github.com/andymai/occt-wasm/issues/690)) ([b5053f5](https://github.com/andymai/occt-wasm/commit/b5053f5853e378a53627c4b979a9d028473f570c))
+* **facade:** round the corners of a solid that has flat edges ([#686](https://github.com/andymai/occt-wasm/issues/686)) ([caeb4a0](https://github.com/andymai/occt-wasm/commit/caeb4a06d02fd29023776a7f08fda6470244eefe))
+
 ## [5.31.0](https://github.com/andymai/occt-wasm/compare/v5.30.0...v5.31.0) (2026-12-28)
 
 
