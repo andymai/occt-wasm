@@ -1,0 +1,23 @@
+test/finite-numbers.test.ts
+  s_3930112fd78d0b::t_895b51cca0e890 43-44
+xtask/src/codegen/emitter.rs
+  s_3930112fd78d0b::t_7064eb01e30e37 44
+facade/generated/kernel.cpp
+  s_3930112fd78d0b::t_278687a9b7559e 3557-3558,6216
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8db782c8301951544e003843528a68d6b27ef961",
+  "prompts": {},
+  "sessions": {
+    "s_3930112fd78d0b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4d04feba-b8a6-4a0a-98cc-3c2b5296e400",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
