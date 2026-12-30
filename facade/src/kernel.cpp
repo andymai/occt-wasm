@@ -96,7 +96,7 @@
 #include <Geom_SweptSurface.hxx>
 #include <Geom_TrimmedCurve.hxx>
 #include <IFSelect_ReturnStatus.hxx>
-#include <IntCurvesFace_ShapeIntersector.hxx>
+#include <IntCurvesFace_Intersector.hxx>
 #include <IntTools_Curve.hxx>
 #include <Message_ProgressRange.hxx>
 #include <NCollection_Array1.hxx>
@@ -884,24 +884,43 @@ namespace {
 class Rays {
   public:
     void add(const TopoDS_Shape& shape) {
-        Bnd_Box box;
-        BRepBndLib::Add(shape, box);
-        shapes_.emplace_back(box, std::make_unique<IntCurvesFace_ShapeIntersector>());
-        shapes_.back().second->Load(shape, Precision::Confusion());
+        Shape& added = shapes_.emplace_back();
+        BRepBndLib::Add(shape, added.box, false);
+        for (TopExp_Explorer ex(shape, TopAbs_FACE); ex.More(); ex.Next()) {
+            const TopoDS_Face& face = TopoDS::Face(ex.Current());
+            Face& part = added.faces.emplace_back();
+            BRepBndLib::Add(face, part.box, false);
+            // Without the tolerance of the edges. With it, OCCT makes a new classifier of the face
+            // for each hit outside of it, and a hit near an edge counts for two faces.
+            part.hits = new IntCurvesFace_Intersector(face, Precision::Confusion(), true, false);
+        }
     }
     bool have(const gp_Lin& ray) const {
-        return std::any_of(shapes_.begin(), shapes_.end(), [&](const auto& entry) {
-            const auto& [box, shape] = entry;
-            if (box.IsOut(ray.Location())) {
+        return std::any_of(shapes_.begin(), shapes_.end(), [&](const Shape& shape) {
+            if (shape.box.IsOut(ray.Location())) {
                 return false;
             }
-            shape->Perform(ray, 0.0, Precision::Infinite());
-            return shape->NbPnt() % 2 == 1;
+            int hits = 0;
+            for (const Face& face : shape.faces) {
+                if (!face.box.IsOut(ray)) {
+                    face.hits->Perform(ray, 0.0, Precision::Infinite());
+                    hits += face.hits->IsDone() ? face.hits->NbPnt() : 0;
+                }
+            }
+            return hits % 2 == 1;
         });
     }
 
   private:
-    std::vector<std::pair<Bnd_Box, std::unique_ptr<IntCurvesFace_ShapeIntersector>>> shapes_;
+    struct Face {
+        Bnd_Box box;
+        Handle(IntCurvesFace_Intersector) hits;
+    };
+    struct Shape {
+        Bnd_Box box;
+        std::vector<Face> faces;
+    };
+    std::vector<Shape> shapes_;
 };
 
 // Compares the result with the operands at points on both sides of the faces that can cross.
