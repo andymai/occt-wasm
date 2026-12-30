@@ -45,16 +45,12 @@ bool hasOpenCurve(const BOPDS_DS& intersection);
 // The diagonal of the smallest shape. It is 0 when each shape is infinite.
 double smallestSize(const NCollection_List<TopoDS_Shape>& shapes);
 
-// An intersection that sees where OCCT can lose faces. It also forgets the curve around a point
-// where two faces only touch. Rounding can leave such a curve, for example between a ball and a
-// wall. OCCT takes it for a hole in both faces, and gives a wrong volume or stops with a WASM trap.
+// An intersection that forgets the curve around a point where two faces only touch. Rounding can
+// leave such a curve, for example between a ball and a wall. OCCT takes it for a hole in both
+// faces, and gives a wrong volume or stops with a WASM trap.
 class CurveFiller : public BOPAlgo_PaveFiller {
   public:
     using BOPAlgo_PaveFiller::BOPAlgo_PaveFiller;
-
-    // If two faces cross from a point where their edges meet. OCCT does not split the curve at that
-    // point, and it can lose the faces there, for example when the edges are partly the same.
-    bool crossesWhereEdgesMeet = false;
 
     // For a section, where the curve is the result.
     bool keepsTouches = false;
@@ -70,9 +66,14 @@ struct SolidBoolean {
     BOPAlgo_Operation operation;
     const TopoDS_Shape& result;
 };
-// If the result of a boolean of solids agrees with the operands: by volume, and at points near the
-// faces. This is also true for what it cannot check: shells and faces, which have no volume, and
-// solids that are inside out.
+// If an edge where two faces cross is not in the result. Each boolean of two solids keeps such an
+// edge, except where the faces only touch. With more solids, it can also be inside another one.
+bool losesCrossing(BOPDS_DS& intersection, const TopoDS_Shape& result);
+// If two faces cross from a point where their edges meet. OCCT does not split the curve at that
+// point, and it can lose the faces there, for example when the edges are partly the same.
+bool crossesWhereEdgesMeet(BOPDS_DS& intersection);
+// If the result of a boolean of solids agrees with the operands at points near the faces. This is
+// also true for what it cannot check: shells, faces, and solids that are inside out.
 bool agreesWithOperands(const SolidBoolean& boolean);
 
 // A boolean that leaves its operands as they were. OCCT writes wider tolerances into them unless
@@ -99,9 +100,11 @@ template <class Boolean> class OnCopies : public Boolean {
         if (this->HasErrors() || this->Operation() == BOPAlgo_SECTION) {
             return;
         }
-        const bool isOpen = hasOpenCurve(*this->myDSFiller->PDS());
-        const auto& filler = static_cast<const CurveFiller&>(*this->myDSFiller);
-        if (!(isOpen || filler.crossesWhereEdgesMeet) || agrees()) {
+        BOPDS_DS& found = *this->myDSFiller->PDS();
+        const bool isOpen = hasOpenCurve(found);
+        const bool canLoseFaces =
+            isOpen || (losesCrossing(found, this->Shape()) && crossesWhereEdgesMeet(found));
+        if (!canLoseFaces || agrees()) {
             return;
         }
 
