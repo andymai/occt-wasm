@@ -80,7 +80,6 @@
 #include <GeomAPI_Interpolate.hxx>
 #include <GeomAPI_PointsToBSpline.hxx>
 #include <GeomAPI_PointsToBSplineSurface.hxx>
-#include <GeomAPI_ProjectPointOnCurve.hxx>
 #include <GeomAPI_ProjectPointOnSurf.hxx>
 #include <GeomAbs_CurveType.hxx>
 #include <GeomAbs_JoinType.hxx>
@@ -5019,11 +5018,7 @@ std::vector<double> OcctKernel::projectPointOnEdge(uint32_t edgeId, double x, do
         if (curve.IsNull()) {
             throw std::runtime_error("projectPointOnEdge: edge has no 3D curve");
         }
-        GeomAPI_ProjectPointOnCurve proj(gp_Pnt(x, y, z), curve, first, last);
-        if (proj.NbPoints() < 1) {
-            throw std::runtime_error("projectPointOnEdge: no projection found");
-        }
-        double param = proj.LowerDistanceParameter();
+        double param = nearestParameter(curve, first, last, gp_Pnt(x, y, z));
         gp_Pnt cp;
         gp_Vec tan;
         curve->D1(param, cp, tan);
