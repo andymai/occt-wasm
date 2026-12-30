@@ -170,6 +170,26 @@ describe("mass properties on swept and offset faces", () => {
         expect(kernel.getCenterOfMass(prism).z).toBeCloseTo(height / 2, 9);
     });
 
+    // The same curve as a Bezier curve and as a spline. The box leaves a part of the wall on it.
+    it.each(["extrude", "revolve"])("integrates a cut %s of a Bezier curve as of the same spline", (sweep) => {
+        const poles = [[4, 0, 0], [7, 0, 2], [3, 0, 5], [5, 0, 8]];
+        const [from, ...rest] = poles.map(([x, y, z]) => ({ x, y, z }));
+        const corners = [rest[2], { x: 0, y: 0, z: 8 }, { x: 0, y: 0, z: 0 }, from];
+        const closing = corners.slice(1).map((corner, i) => kernel.makeLineEdge(corners[i], corner));
+        const measure = (curve: number) => {
+            const face = kernel.makeFace(kernel.makeWire([curve, ...closing]));
+            const axis = { point: { x: 0, y: 0, z: 0 }, direction: { x: 0, y: 0, z: 1 } };
+            const solid = sweep === "extrude" ? kernel.extrude(face, 0, 6, 0) : kernel.revolve(face, axis, 2 * Math.PI);
+            const part = kernel.cut(solid, kernel.translate(kernel.makeBox(20, 20, 4), -10, -10, 5));
+            return [kernel.getVolume(part), kernel.getSurfaceArea(part)];
+        };
+        const [volume, area] = measure(kernel.makeBezierEdge([from, ...rest]));
+        const spline = kernel.makeBSplineEdge(poles.flat(), [], [0, 1], [4, 4], 3);
+        const [splineVolume, splineArea] = measure(spline);
+        expectRelative(volume, splineVolume, 1e-7);
+        expectRelative(area, splineArea, 1e-7);
+    });
+
     it("integrates a full revolve of a spiral strip", () => {
         const strip = spiralStrip(3);
         const centroid = kernel.getCenterOfMass(kernel.extrude(strip.face, 0, 0, 1));

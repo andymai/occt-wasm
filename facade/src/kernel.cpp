@@ -7,6 +7,7 @@
 #include <BOPDS_FaceInfo.hxx>
 #include <BOPDS_Interf.hxx>
 #include <BOPDS_PaveBlock.hxx>
+#include <BOPTools_AlgoTools.hxx>
 #include <BRepAdaptor_Curve.hxx>
 #include <BRepAdaptor_Curve2d.hxx>
 #include <BRepAdaptor_Surface.hxx>
@@ -78,6 +79,7 @@
 #include <GeomAbs_JoinType.hxx>
 #include <GeomAbs_SurfaceType.hxx>
 #include <GeomAdaptor_Curve.hxx>
+#include <GeomConvert.hxx>
 #include <GeomConvert_BSplineSurfaceToBezierSurface.hxx>
 #include <Geom_BSplineCurve.hxx>
 #include <Geom_BSplineSurface.hxx>
@@ -90,6 +92,8 @@
 #include <Geom_RectangularTrimmedSurface.hxx>
 #include <Geom_Surface.hxx>
 #include <Geom_SurfaceOfLinearExtrusion.hxx>
+#include <Geom_SurfaceOfRevolution.hxx>
+#include <Geom_SweptSurface.hxx>
 #include <Geom_TrimmedCurve.hxx>
 #include <IFSelect_ReturnStatus.hxx>
 #include <IntCurvesFace_ShapeIntersector.hxx>
@@ -99,6 +103,7 @@
 #include <NCollection_Array2.hxx>
 #include <NCollection_HArray1.hxx>
 #include <NCollection_IndexedDataMap.hxx>
+#include <NCollection_IndexedMap.hxx>
 #include <NCollection_List.hxx>
 #include <NCollection_Map.hxx>
 #include <NCollection_Sequence.hxx>
@@ -840,81 +845,66 @@ bool startsWhereEdgesMeet(const IntTools_Curve& crossing, int one, int other,
 
 void CurveFiller::PerformFF(const Message_ProgressRange& range) {
     BOPAlgo_PaveFiller::PerformFF(range);
-    if (HasErrors()) {
+    if (HasErrors() || keepsTouches) {
         return;
     }
-    BorderEdges borders(*myDS);
     for (BOPDS_InterfFF& pair : myDS->InterfFF()) {
         int one = 0, other = 0;
         pair.Indices(one, other);
         NCollection_DynamicArray<BOPDS_Curve> kept;
         for (const BOPDS_Curve& curve : pair.Curves()) {
-            if (keepsTouches ||
-                !isTouch(curve.Curve(), myDS->ShapeInfo(one), myDS->ShapeInfo(other))) {
+            if (!isTouch(curve.Curve(), myDS->ShapeInfo(one), myDS->ShapeInfo(other))) {
                 kept.Append(curve);
             }
         }
         if (kept.Length() < pair.Curves().Length()) {
             pair.ChangeCurves() = kept;
         }
-        for (const BOPDS_Curve& curve : kept) {
-            crossesWhereEdgesMeet =
-                crossesWhereEdgesMeet || startsWhereEdgesMeet(curve.Curve(), one, other, borders);
-        }
     }
 }
 
-namespace {
-
-double signedVolume(const TopoDS_Shape& shape) {
-    GProp_GProps props;
-    volumeProperties(shape, props);
-    return props.Mass();
-}
-
-bool volumesAgree(const SolidBoolean& boolean) {
-    const auto volumeAfter = [&](BOPAlgo_Operation operation) {
-        if (operation == boolean.operation) {
-            return signedVolume(boolean.result);
+bool crossesWhereEdgesMeet(BOPDS_DS& intersection) {
+    BorderEdges borders(intersection);
+    for (const BOPDS_InterfFF& pair : intersection.InterfFF()) {
+        int one = 0, other = 0;
+        pair.Indices(one, other);
+        for (const BOPDS_Curve& curve : pair.Curves()) {
+            if (startsWhereEdgesMeet(curve.Curve(), one, other, borders)) {
+                return true;
+            }
         }
-        BRepAlgoAPI_BooleanOperation other(boolean.intersection);
-        other.SetOperation(operation);
-        other.SetArguments(boolean.objects);
-        other.SetTools(boolean.tools);
-        other.Build();
-        return other.HasErrors() ? std::numeric_limits<double>::quiet_NaN()
-                                 : signedVolume(other.Shape());
-    };
-    const double object = signedVolume(boolean.objects.First());
-    const double tool = signedVolume(boolean.tools.First());
-    const double precision = 1e-3 * std::min(object, tool) + 1e-7 * std::max(object, tool);
-    const double common = volumeAfter(BOPAlgo_COMMON);
-    const double excess = boolean.operation == BOPAlgo_FUSE ? signedVolume(boolean.result) - tool
-                                                            : volumeAfter(BOPAlgo_CUT);
-    return std::abs(excess + common - object) <= precision;
+    }
+    return false;
 }
+
+namespace {
 
 // The solids that hold a point: a ray from the point goes through their faces an odd number of
 // times.
 class Rays {
   public:
     void add(const TopoDS_Shape& shape) {
-        shapes_.push_back(std::make_unique<IntCurvesFace_ShapeIntersector>());
-        shapes_.back()->Load(shape, Precision::Confusion());
+        Bnd_Box box;
+        BRepBndLib::Add(shape, box);
+        shapes_.emplace_back(box, std::make_unique<IntCurvesFace_ShapeIntersector>());
+        shapes_.back().second->Load(shape, Precision::Confusion());
     }
     bool have(const gp_Lin& ray) const {
-        return std::any_of(shapes_.begin(), shapes_.end(), [&](const auto& shape) {
+        return std::any_of(shapes_.begin(), shapes_.end(), [&](const auto& entry) {
+            const auto& [box, shape] = entry;
+            if (box.IsOut(ray.Location())) {
+                return false;
+            }
             shape->Perform(ray, 0.0, Precision::Infinite());
             return shape->NbPnt() % 2 == 1;
         });
     }
 
   private:
-    std::vector<std::unique_ptr<IntCurvesFace_ShapeIntersector>> shapes_;
+    std::vector<std::pair<Bnd_Box, std::unique_ptr<IntCurvesFace_ShapeIntersector>>> shapes_;
 };
 
-// Compares the result with the operands at points on both sides of the faces that can cross. It
-// finds what the volumes cannot show: a common part that is empty, or that is a complete operand.
+// Compares the result with the operands at points on both sides of the faces that can cross.
 bool pointsAgree(const SolidBoolean& boolean, double size) {
     BOPDS_DS& intersection = *boolean.intersection.PDS();
     std::set<int> faces;
@@ -982,6 +972,23 @@ bool pointsAgree(const SolidBoolean& boolean, double size) {
 
 } // namespace
 
+bool losesCrossing(BOPDS_DS& intersection, const TopoDS_Shape& result) {
+    NCollection_IndexedMap<TopoDS_Shape, TopTools_ShapeMapHasher> edges;
+    TopExp::MapShapes(result, TopAbs_EDGE, edges);
+    for (const BOPDS_InterfFF& pair : intersection.InterfFF()) {
+        for (const BOPDS_Curve& curve : pair.Curves()) {
+            for (const Handle(BOPDS_PaveBlock) & block : curve.PaveBlocks()) {
+                int edge = -1;
+                if (!intersection.RealPaveBlock(block)->HasEdge(edge) ||
+                    !edges.Contains(intersection.Shape(edge))) {
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
 bool agreesWithOperands(const SolidBoolean& boolean) {
     double size = std::numeric_limits<double>::infinity();
     for (const auto* shapes : {&boolean.objects, &boolean.tools}) {
@@ -992,18 +999,23 @@ bool agreesWithOperands(const SolidBoolean& boolean) {
                 TopExp_Explorer(shape, TopAbs_FACE, TopAbs_SOLID).More()) {
                 return true;
             }
-            for (TopExp_Explorer solid(shape, TopAbs_SOLID); solid.More(); solid.Next()) {
-                if (signedVolume(solid.Current()) < 0.0) {
-                    return true;
-                }
-            }
             size = std::min(size, std::sqrt(box.SquareExtent()));
         }
     }
-    // The volumes cannot check more than one object, or a fusion with more than one tool.
-    const bool byVolume = boolean.objects.Extent() == 1 &&
-                          (boolean.tools.Extent() == 1 || boolean.operation != BOPAlgo_FUSE);
-    return (!byVolume || volumesAgree(boolean)) && pointsAgree(boolean, size);
+    if (pointsAgree(boolean, size)) {
+        return true;
+    }
+    // A solid that is inside out holds the points that the rays find outside.
+    for (const auto* shapes : {&boolean.objects, &boolean.tools}) {
+        for (const TopoDS_Shape& shape : *shapes) {
+            for (TopExp_Explorer solid(shape, TopAbs_SOLID); solid.More(); solid.Next()) {
+                if (BOPTools_AlgoTools::IsInvertedSolid(TopoDS::Solid(solid.Current()))) {
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
 }
 
 bool hasOpenCurve(const BOPDS_DS& intersection) {
@@ -2559,6 +2571,37 @@ bool needsAdaptiveIntegration(const TopoDS_Face& face) {
     return false;
 }
 
+// OCCT gives each part of a Bezier curve the knots 0 and 1. So the spline form of a face that is
+// swept along such a part has other parameters than the edges of the face. A spline keeps its
+// parameters when it is cut.
+TopoDS_Face withSplineBasis(const TopoDS_Face& face) {
+    const auto sweptSurface = [](const TopoDS_Face& on) {
+        TopLoc_Location location;
+        Handle(Geom_Surface) surface = BRep_Tool::Surface(on, location);
+        while (const auto trimmed = occ::down_cast<Geom_RectangularTrimmedSurface>(surface)) {
+            surface = trimmed->BasisSurface();
+        }
+        return occ::down_cast<Geom_SweptSurface>(surface);
+    };
+    const Handle(Geom_SweptSurface) swept = sweptSurface(face);
+    Handle(Geom_Curve) basis = swept.IsNull() ? Handle(Geom_Curve)() : swept->BasisCurve();
+    while (const auto trimmed = occ::down_cast<Geom_TrimmedCurve>(basis)) {
+        basis = trimmed->BasisCurve();
+    }
+    if (basis.IsNull() || !basis->IsKind(STANDARD_TYPE(Geom_BezierCurve))) {
+        return face;
+    }
+    const Handle(Geom_BSplineCurve) spline = GeomConvert::CurveToBSplineCurve(basis);
+    const TopoDS_Face copy = TopoDS::Face(BRepBuilderAPI_Copy(face).Shape());
+    const Handle(Geom_SweptSurface) copied = sweptSurface(copy);
+    if (const auto extrusion = occ::down_cast<Geom_SurfaceOfLinearExtrusion>(copied)) {
+        extrusion->SetBasisCurve(spline);
+    } else if (const auto revolution = occ::down_cast<Geom_SurfaceOfRevolution>(copied)) {
+        revolution->SetBasisCurve(spline);
+    }
+    return copy;
+}
+
 // The adaptive pass refines only along a boundary curve. Across the surface it
 // takes one fixed-order rule for each knot span, and it reads spans from BSpline
 // surfaces alone. A swept or an offset surface is one span to it, however many
@@ -2572,7 +2615,7 @@ TopoDS_Face withKnotSpans(const TopoDS_Face& face) {
         return face;
     }
     try {
-        BRepBuilderAPI_NurbsConvert converter(face, false);
+        BRepBuilderAPI_NurbsConvert converter(withSplineBasis(face), false);
         if (converter.IsDone() && converter.Shape().ShapeType() == TopAbs_FACE) {
             return TopoDS::Face(converter.Shape());
         }

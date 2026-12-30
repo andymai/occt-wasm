@@ -397,7 +397,7 @@ static void recoverLostFuse(BRepAlgoAPI_BooleanOperation& op,
     };
     std::vector<double> volumes(operands.size(), -1.0);
     const double asked = op.FuzzyValue();
-    for (double fuzzy : {1.0e-6, 1.0e-5}) {
+    for (double fuzzy : {1.0e-6, 1.0e-5, 1.0e-4}) {
         // A retry never narrows the gaps the caller asked to merge.
         if (fuzzy <= asked) continue;
         if (op.HasErrors()) return;
