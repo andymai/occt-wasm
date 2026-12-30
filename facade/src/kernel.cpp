@@ -3107,33 +3107,71 @@ void prepareStepTransfer(STEPControl_Reader& reader, bool redrawn) {
     }
 }
 
-// How many faces with a seam run further than once around their surface. OCCT can move one side of
-// a seam a period too far, and such a face covers its surface twice.
-int overlongFaces(const TopoDS_Shape& shape) {
-    int count = 0;
-    for (TopExp_Explorer faces(shape, TopAbs_FACE); faces.More(); faces.Next()) {
-        const TopoDS_Face& face = TopoDS::Face(faces.Current());
-        bool hasSeam = false;
-        for (TopExp_Explorer edges(face, TopAbs_EDGE); edges.More() && !hasSeam; edges.Next()) {
-            hasSeam = BRep_Tool::IsClosed(TopoDS::Edge(edges.Current()), face);
-        }
-        if (!hasSeam) {
-            continue;
-        }
-        TopLoc_Location location;
-        const Handle(Geom_Surface)& surface = BRep_Tool::Surface(face, location);
-        double low[2], high[2], first[2], last[2];
-        surface->Bounds(low[0], high[0], low[1], high[1]);
-        BRepTools::UVBounds(face, first[0], last[0], first[1], last[1]);
-        const bool closed[2] = {surface->IsUClosed(), surface->IsVClosed()};
-        for (int i = 0; i < 2; ++i) {
-            if (closed[i] && last[i] - first[i] > 1.1 * (high[i] - low[i])) {
-                ++count;
-                break;
-            }
-        }
+// If a face with a seam runs further than once around its surface. OCCT can move one side of a seam
+// a period too far, and such a face covers its surface twice.
+bool isOverlong(const TopoDS_Face& face) {
+    bool hasSeam = false;
+    for (TopExp_Explorer edges(face, TopAbs_EDGE); edges.More() && !hasSeam; edges.Next()) {
+        hasSeam = BRep_Tool::IsClosed(TopoDS::Edge(edges.Current()), face);
     }
+    if (!hasSeam) {
+        return false;
+    }
+    TopLoc_Location location;
+    const Handle(Geom_Surface)& surface = BRep_Tool::Surface(face, location);
+    double low[2], high[2], first[2], last[2];
+    surface->Bounds(low[0], high[0], low[1], high[1]);
+    BRepTools::UVBounds(face, first[0], last[0], first[1], last[1]);
+    const bool closed[2] = {surface->IsUClosed(), surface->IsVClosed()};
+    return (closed[0] && last[0] - first[0] > 1.1 * (high[0] - low[0])) ||
+           (closed[1] && last[1] - first[1] > 1.1 * (high[1] - low[1]));
+}
+
+struct FaceCount {
+    int all = 0;
+    int overlong = 0;
+};
+
+// Counts a face that an assembly uses many times once, because nested assemblies can use it more
+// often than anyone can count.
+void countFaces(const TopoDS_Shape& shape, std::unordered_set<const TopoDS_TShape*>& seen,
+                FaceCount& count) {
+    if (shape.IsNull() || !seen.insert(shape.TShape().get()).second) {
+        return;
+    }
+    if (shape.ShapeType() == TopAbs_FACE) {
+        ++count.all;
+        count.overlong += isOverlong(TopoDS::Face(shape)) ? 1 : 0;
+        return;
+    }
+    for (TopoDS_Iterator parts(shape); parts.More(); parts.Next()) {
+        countFaces(parts.Value(), seen, count);
+    }
+}
+
+FaceCount countFaces(const TopoDS_Shape& shape) {
+    std::unordered_set<const TopoDS_TShape*> seen;
+    FaceCount count;
+    countFaces(shape, seen, count);
     return count;
+}
+
+// Reads the text once, and a second time from the 3D curves when a face is overlong. The second
+// result must have each face of the first one, because OCCT leaves out a part that it cannot read.
+// `read` gives a shape or a document with its count of faces, and `drop` gets the one that loses.
+template <class Read, class Drop> auto readTwice(const Read& read, const Drop& drop) {
+    const auto [result, faces] = read(false);
+    if (faces.overlong == 0) {
+        return result;
+    }
+    try {
+        const auto [redrawn, redrawnFaces] = read(true);
+        const bool better = redrawnFaces.all == faces.all && redrawnFaces.overlong < faces.overlong;
+        drop(better ? result : redrawn);
+        return better ? redrawn : result;
+    } catch (const std::exception&) {
+        return result;
+    }
 }
 
 } // namespace
@@ -3151,21 +3189,15 @@ TopoDS_Shape readStep(const std::string& data) {
         if (reader.NbShapes() == 0) {
             throw std::runtime_error("importStep: no shapes found in STEP data");
         }
-        return reader.OneShape();
+        const TopoDS_Shape shape = reader.OneShape();
+        return std::make_pair(shape, countFaces(shape));
     };
-    const TopoDS_Shape shape = read(false);
-    const int overlong = overlongFaces(shape);
-    if (overlong == 0) {
-        return shape;
-    }
-    const TopoDS_Shape redrawn = read(true);
-    return overlongFaces(redrawn) < overlong ? redrawn : shape;
+    return readTwice(read, [](const TopoDS_Shape&) {});
 }
 
 Handle(TDocStd_Document)
     readStepDocument(const std::string& data, const Handle(TDocStd_Application) & app) {
-    // The count of overlong faces comes from the reader, which made the shapes of the document.
-    const auto read = [&](bool redrawn, int& overlong) {
+    const auto read = [&](bool redrawn) {
         Handle(TDocStd_Document) doc;
         app->NewDocument("BinXCAF", doc);
         STEPCAFControl_Reader reader;
@@ -3182,18 +3214,9 @@ Handle(TDocStd_Document)
             app->Close(doc);
             throw std::runtime_error("xcafImportSTEP: transfer failed");
         }
-        overlong = overlongFaces(reader.Reader().OneShape());
-        return doc;
+        return std::make_pair(doc, countFaces(reader.Reader().OneShape()));
     };
-    int overlong = 0;
-    const Handle(TDocStd_Document) doc = read(false, overlong);
-    if (overlong == 0) {
-        return doc;
-    }
-    int left = 0;
-    const Handle(TDocStd_Document) redrawn = read(true, left);
-    app->Close(left < overlong ? doc : redrawn);
-    return left < overlong ? redrawn : doc;
+    return readTwice(read, [&app](const Handle(TDocStd_Document) & doc) { app->Close(doc); });
 }
 
 // --- STEP export ---
