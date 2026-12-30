@@ -3,6 +3,7 @@
 #include <BOPAlgo_Operation.hxx>
 #include <BOPAlgo_PaveFiller.hxx>
 #include <BOPDS_DS.hxx>
+#include <BRepCheck_Analyzer.hxx>
 #include <Message_ProgressRange.hxx>
 #include <NCollection_List.hxx>
 #include <Standard_Failure.hxx>
@@ -44,6 +45,31 @@ bool hasOpenCurve(const BOPDS_DS& intersection);
 // The diagonal of the smallest shape. It is 0 when each shape is infinite.
 double smallestSize(const NCollection_List<TopoDS_Shape>& shapes);
 
+// An intersection that sees where OCCT can lose faces.
+class CurveFiller : public BOPAlgo_PaveFiller {
+  public:
+    using BOPAlgo_PaveFiller::BOPAlgo_PaveFiller;
+
+    // If two faces cross from a point where their edges meet. OCCT does not split the curve at that
+    // point, and it can lose the faces there, for example when the edges are partly the same.
+    bool crossesWhereEdgesMeet = false;
+
+  protected:
+    void PerformFF(const Message_ProgressRange& range) override;
+};
+
+struct SolidBoolean {
+    BOPAlgo_PaveFiller& intersection;
+    const NCollection_List<TopoDS_Shape>& objects;
+    const NCollection_List<TopoDS_Shape>& tools;
+    BOPAlgo_Operation operation;
+    const TopoDS_Shape& result;
+};
+// If the result of a boolean of solids agrees with the operands: by volume, and at points near the
+// faces. This is also true for what it cannot check: shells and faces, which have no volume, and
+// solids that are inside out.
+bool agreesWithOperands(const SolidBoolean& boolean);
+
 // A boolean that leaves its operands as they were. OCCT writes wider tolerances into them unless
 // it is told to copy what it changes. The arena still holds the operands, and other shapes share
 // their faces, edges and vertices, so a later call would read those tolerances.
@@ -63,14 +89,43 @@ template <class Boolean> class OnCopies : public Boolean {
         for (const TopoDS_Shape& tool : this->myTools) {
             operands.Append(tool);
         }
+        this->SetNonDestructive(true);
+        buildOnce(operands, curves, range);
+        if (this->HasErrors() || this->Operation() == BOPAlgo_SECTION) {
+            return;
+        }
+        const bool isOpen = hasOpenCurve(*this->myDSFiller->PDS());
+        const auto& filler = static_cast<const CurveFiller&>(*this->myDSFiller);
+        if (!(isOpen || filler.crossesWhereEdgesMeet) || agrees()) {
+            return;
+        }
+
+        // A wider tolerance closes the curves, and joins edges that lie a little apart.
+        const double given = this->myFuzzyValue;
+        const double size = isOpen ? smallestSize(operands) : 0.0;
+        for (const double fuzzy : {isOpen ? 1e-5 * size : 1e-6, isOpen ? 1e-4 * size : 1e-5}) {
+            if (fuzzy <= given) {
+                continue;
+            }
+            this->SetFuzzyValue(fuzzy);
+            buildOnce(operands, curves, range);
+            this->SetFuzzyValue(given);
+            if (!this->HasErrors() && BRepCheck_Analyzer(this->Shape()).IsValid() && agrees()) {
+                return;
+            }
+        }
+        throw Standard_Failure(isOpen ? "the shapes almost touch where they cross, and OCCT found "
+                                        "only a part of their intersection"
+                                      : "the shapes cross from a point where their edges meet, and "
+                                        "OCCT cannot split their faces there");
+    }
+
+  private:
+    void buildOnce(const NCollection_List<TopoDS_Shape>& operands, PlaneCurves& curves,
+                   const Message_ProgressRange& range) {
         this->NotDone();
         this->Clear();
-        this->SetNonDestructive(true);
-        this->IntersectShapes(operands, Message_ProgressRange());
-        if (!this->HasErrors() && this->Operation() != BOPAlgo_SECTION &&
-            hasOpenCurve(*this->myDSFiller->PDS())) {
-            closeIntersection(operands);
-        }
+        intersect(operands);
         if (this->HasErrors()) {
             return;
         }
@@ -89,24 +144,23 @@ template <class Boolean> class OnCopies : public Boolean {
         Boolean::Build(range);
     }
 
-  private:
-    void closeIntersection(const NCollection_List<TopoDS_Shape>& operands) {
-        const double given = this->myFuzzyValue;
-        const double size = smallestSize(operands);
-        bool closed = false;
-        for (const double share : {1e-5, 1e-4}) {
-            this->Clear();
-            this->SetFuzzyValue(std::max(given, share * size));
-            this->IntersectShapes(operands, Message_ProgressRange());
-            closed = !this->HasErrors() && !hasOpenCurve(*this->myDSFiller->PDS());
-            if (closed) {
-                break;
-            }
-        }
-        this->SetFuzzyValue(given);
-        if (!closed) {
-            throw Standard_Failure("the shapes almost touch where they cross, and OCCT found only "
-                                   "a part of their intersection");
-        }
+    bool agrees() {
+        return agreesWithOperands({*this->myDSFiller, this->myArguments, this->myTools,
+                                   this->Operation(), this->Shape()});
+    }
+
+    // What `IntersectShapes` of the base class does, with a `CurveFiller`.
+    void intersect(const NCollection_List<TopoDS_Shape>& operands) {
+        delete this->myDSFiller;
+        this->myDSFiller = new CurveFiller(this->myAllocator);
+        this->myDSFiller->SetArguments(operands);
+        this->myDSFiller->SetRunParallel(this->myRunParallel);
+        this->myDSFiller->SetFuzzyValue(this->myFuzzyValue);
+        this->myDSFiller->SetNonDestructive(this->myNonDestructive);
+        this->myDSFiller->SetGlue(this->myGlue);
+        this->myDSFiller->SetUseOBB(this->myUseOBB);
+        this->SetAttributes();
+        this->myDSFiller->Perform(Message_ProgressRange());
+        this->GetReport()->Merge(this->myDSFiller->GetReport());
     }
 };
