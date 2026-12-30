@@ -641,7 +641,7 @@ void PlaneCurves::addToIntersection(BOPDS_DS& intersection) {
         const BOPDS_FaceInfo& parts = intersection.FaceInfo(i);
         for (const auto* blocks :
              {&parts.PaveBlocksOn(), &parts.PaveBlocksIn(), &parts.PaveBlocksSc()}) {
-            for (const Handle(BOPDS_PaveBlock)& block : *blocks) {
+            for (const Handle(BOPDS_PaveBlock) & block : *blocks) {
                 int index = -1;
                 if (!block->HasEdge(index)) {
                     continue;

@@ -64,8 +64,12 @@ template <class Boolean> class OnCopies : public Boolean {
         // The base class deletes the intersection only while it is marked as its own.
         struct Keep {
             bool& own;
-            explicit Keep(bool& flag) : own(flag) { own = false; }
-            ~Keep() { own = true; }
+            explicit Keep(bool& flag) : own(flag) {
+                own = false;
+            }
+            ~Keep() {
+                own = true;
+            }
         } keep(this->myIsIntersectionNeeded);
         Boolean::Build(range);
     }
