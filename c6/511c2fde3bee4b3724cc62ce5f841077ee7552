@@ -1,0 +1,26 @@
+facade/include/on_copies.h
+  s_3930112fd78d0b::t_d1c97b30ee45cb 1-72
+facade/src/kernel.cpp
+  s_3930112fd78d0b::t_d1c97b30ee45cb 2,5-7,616-618,620,622-629,632,634-655,658,660-669,687-688,695,742-743,807-808,815-816,1940,1944
+xtask/src/codegen/emitter.rs
+  s_3930112fd78d0b::t_069e726191ad2a 1935
+  s_3930112fd78d0b::t_d1c97b30ee45cb 83,716,2400
+xtask/src/codegen/config.rs
+  s_3930112fd78d0b::t_d1c97b30ee45cb 275-276,324,329,401,406,445-447,465,523-525,6514,6540,6665
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c6511c2fde3bee4b3724cc62ce5f841077ee7552",
+  "prompts": {},
+  "sessions": {
+    "s_3930112fd78d0b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4d04feba-b8a6-4a0a-98cc-3c2b5296e400",
+        "model": "unknown"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
