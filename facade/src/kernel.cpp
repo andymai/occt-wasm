@@ -962,6 +962,20 @@ bool pointsAgree(const SolidBoolean& boolean, double size) {
             }
         });
     };
+    // Nearer to a face, a right result can differ from the operands: the boolean closes gaps up to
+    // its fuzzy value and the tolerances of the operands. The tolerance of the result is no measure
+    // for this, because a wrong result can have a large one.
+    double tolerance = 0.0;
+    for (const auto* shapes : {&boolean.objects, &boolean.tools}) {
+        for (const TopoDS_Shape& shape : *shapes) {
+            for (const TopAbs_ShapeEnum type : {TopAbs_FACE, TopAbs_EDGE, TopAbs_VERTEX}) {
+                tolerance = std::max(tolerance, BRep_Tool::MaxTolerance(shape, type));
+            }
+        }
+    }
+    const double gap = boolean.intersection.FuzzyValue() + 2.0 * tolerance;
+    const double distance = std::max(1e-4 * size, 2.0 * gap);
+
     const int steps = std::clamp(static_cast<int>(std::sqrt(200.0 / (faces.size() + 1))), 2, 10);
     int points = 0, faults = 0;
     for (const int index : faces) {
@@ -980,7 +994,7 @@ bool pointsAgree(const SolidBoolean& boolean, double size) {
             if (border.Perform({u, v}) != TopAbs_IN || normal.Magnitude() < gp::Resolution()) {
                 continue;
             }
-            for (const double side : {-1e-4 * size, 1e-4 * size}) {
+            for (const double side : {-distance, distance}) {
                 ++points;
                 faults += !isRight(point.Translated(normal.Normalized() * side));
             }

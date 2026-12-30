@@ -6,6 +6,7 @@
 import { describe, it, expect, beforeAll, afterEach, afterAll } from "vitest";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { BooleanOp } from "../ts/src/types.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -201,5 +202,16 @@ describe("a box that ends on the top of a solid with a Bezier wall", () => {
         const result = kernel[op](prism(), box);
         expect(kernel.isValid(result)).toBe(true);
         expect(Math.abs(kernel.getVolume(result) - volume)).toBeLessThan(2e-3);
+    });
+
+    it("fuse closes a gap that is smaller than the fuzzy value", () => {
+        const fused = (gap: number, fuzzyValue: number) => {
+            const boxes = [4, 5].map((x) => kernel.translate(kernel.makeBox(3, 9, 4), x, 1, 2));
+            const plate = kernel.translate(kernel.makeBox(14, 5, 10), -2, -5 - gap, -2);
+            return kernel.booleanOp(BooleanOp.Fuse, [prism()], [...boxes, plate], { fuzzyValue }).result;
+        };
+        const closed = fused(0.005, 0.01);
+        expect(kernel.subShapeCount(closed, "solid")).toBe(1);
+        expect(Math.abs(kernel.getVolume(closed) - kernel.getVolume(fused(0, 0)))).toBeLessThan(1);
     });
 });
