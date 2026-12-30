@@ -80,7 +80,7 @@ fn emit_boolean_op(buf: &mut String, spec: &MethodSpec) {
         params = param_list(spec.params)
     );
     let _ = writeln!(buf, "    try {{");
-    let _ = writeln!(buf, "        {cls} op;");
+    let _ = writeln!(buf, "        OnCopies<{cls}> op;");
     let _ = writeln!(buf, "        buildBoolean(op, {args});");
     if cls == "BRepAlgoAPI_Fuse" {
         let _ = writeln!(buf, "        recoverLostFuse(op, {{{args}}});");
@@ -704,10 +704,6 @@ fn emit_helper_functions(buf: &mut String, methods: &[&MethodSpec]) {
             "/// shapes and then calling `Build()` computes the whole boolean twice. OBB",
             "/// matches `fuseAll`/`cutAll`: a tighter interference pre-check, used only",
             "/// when both operands are finite.",
-            "///",
-            "/// OCCT writes wider tolerances into the operands unless it is told to copy",
-            "/// what it changes. The arena still holds the operands, and other shapes share",
-            "/// their faces, edges and vertices, so a later call would read those tolerances.",
             "static void buildBoolean(BRepAlgoAPI_BooleanOperation& op, const TopoDS_Shape& a,",
             "                         const TopoDS_Shape& b) {",
             "    NCollection_List<TopoDS_Shape> args;",
@@ -716,7 +712,6 @@ fn emit_helper_functions(buf: &mut String, methods: &[&MethodSpec]) {
             "    tools.Append(b);",
             "    op.SetArguments(args);",
             "    op.SetTools(tools);",
-            "    op.SetNonDestructive(true);",
             "    op.SetUseOBB(allFinite(args) && allFinite(tools));",
             "    op.Build();",
             "}",
@@ -1937,6 +1932,7 @@ pub fn emit_kernel(methods: &[&MethodSpec]) -> String {
     );
     let _ = writeln!(buf);
     let _ = writeln!(buf, "#include \"occt_kernel.h\"");
+    let _ = writeln!(buf, "#include \"on_copies.h\"");
     let _ = writeln!(buf);
 
     // OCCT includes.
@@ -2401,7 +2397,7 @@ mod tests {
         let methods: Vec<&MethodSpec> = vec![&FUSE];
         let output = emit_kernel(&methods);
 
-        assert!(output.contains("BRepAlgoAPI_Fuse op;"));
+        assert!(output.contains("OnCopies<BRepAlgoAPI_Fuse> op;"));
         assert!(output.contains("buildBoolean(op, get(a), get(b));"));
         assert!(output.contains("recoverLostFuse(op, {get(a), get(b)});"));
         assert_eq!(

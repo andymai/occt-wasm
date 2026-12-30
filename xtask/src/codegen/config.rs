@@ -272,8 +272,7 @@ return store(faceMaker.Shape());",
 gp_Pln plane(gp_Pnt(ox, oy, oz), gp_Dir(nx, ny, nz));
 // PerformNow = false: build explicitly so a failure is reported here rather
 // than from the constructor.
-BRepAlgoAPI_Section op(get(shapeId), plane, Standard_False);
-op.SetNonDestructive(true);
+OnCopies<BRepAlgoAPI_Section> op(get(shapeId), plane, Standard_False);
 op.Build();
 if (!op.IsDone() || op.HasErrors()) {
     throw std::runtime_error(\"sectionPlane: section failed\");
@@ -322,10 +321,9 @@ NCollection_List<TopoDS_Shape> tools;
 for (size_t i = 1; i < shapeIds.size(); ++i) {
     tools.Append(get(shapeIds[i]));
 }
-BRepAlgoAPI_Fuse fuser;
+OnCopies<BRepAlgoAPI_Fuse> fuser;
 fuser.SetArguments(args);
 fuser.SetTools(tools);
-fuser.SetNonDestructive(true);
 fuser.SetRunParallel(true);
 fuser.SetUseOBB(allFinite(args) && allFinite(tools));
 fuser.Build();
@@ -400,10 +398,9 @@ NCollection_List<TopoDS_Shape> tools;
 for (uint32_t tid : toolIds) {
     tools.Append(get(tid));
 }
-BRepAlgoAPI_Cut cutter;
+OnCopies<BRepAlgoAPI_Cut> cutter;
 cutter.SetArguments(args);
 cutter.SetTools(tools);
-cutter.SetNonDestructive(true);
 cutter.SetRunParallel(true);
 cutter.SetUseOBB(allFinite(args) && allFinite(tools));
 cutter.Build();
@@ -445,9 +442,9 @@ if (!inputFaceHashes.empty() && hashUpperBound <= 0) {
 }
 std::unique_ptr<BRepAlgoAPI_BooleanOperation> op;
 switch (opCode) {
-case 0: op = std::make_unique<BRepAlgoAPI_Fuse>(); break;
-case 1: op = std::make_unique<BRepAlgoAPI_Cut>(); break;
-case 2: op = std::make_unique<BRepAlgoAPI_Common>(); break;
+case 0: op = std::make_unique<OnCopies<BRepAlgoAPI_Fuse>>(); break;
+case 1: op = std::make_unique<OnCopies<BRepAlgoAPI_Cut>>(); break;
+case 2: op = std::make_unique<OnCopies<BRepAlgoAPI_Common>>(); break;
 default: throw std::runtime_error(\"booleanOp: opCode must be 0 (fuse), 1 (cut) or 2 (common)\");
 }
 NCollection_List<TopoDS_Shape> args;
@@ -456,7 +453,6 @@ NCollection_List<TopoDS_Shape> tools;
 for (uint32_t id : toolIds) tools.Append(get(id));
 op->SetArguments(args);
 op->SetTools(tools);
-op->SetNonDestructive(true);
 switch (glue) {
 case 0: break;
 case 1: op->SetGlue(BOPAlgo_GlueShift); break;
@@ -524,9 +520,9 @@ for (size_t i = 0; i < opCodes.size(); i++) {
     const auto& tool = get(toolIds[i]);
     bool isLast = (i == opCodes.size() - 1);
     switch (opCodes[i]) {
-    case 0: { BRepAlgoAPI_Fuse op; buildBoolean(op, current, tool); if (!op.IsDone() || op.HasErrors()) throw std::runtime_error(\"booleanPipeline: fuse step failed\"); current = op.Shape(); break; }
-    case 1: { BRepAlgoAPI_Cut op; buildBoolean(op, current, tool); if (!op.IsDone() || op.HasErrors()) throw std::runtime_error(\"booleanPipeline: cut step failed\"); current = op.Shape(); break; }
-    case 2: { BRepAlgoAPI_Common op; buildBoolean(op, current, tool); if (!op.IsDone() || op.HasErrors()) throw std::runtime_error(\"booleanPipeline: intersect step failed\"); current = op.Shape(); break; }
+    case 0: { OnCopies<BRepAlgoAPI_Fuse> op; buildBoolean(op, current, tool); if (!op.IsDone() || op.HasErrors()) throw std::runtime_error(\"booleanPipeline: fuse step failed\"); current = op.Shape(); break; }
+    case 1: { OnCopies<BRepAlgoAPI_Cut> op; buildBoolean(op, current, tool); if (!op.IsDone() || op.HasErrors()) throw std::runtime_error(\"booleanPipeline: cut step failed\"); current = op.Shape(); break; }
+    case 2: { OnCopies<BRepAlgoAPI_Common> op; buildBoolean(op, current, tool); if (!op.IsDone() || op.HasErrors()) throw std::runtime_error(\"booleanPipeline: intersect step failed\"); current = op.Shape(); break; }
     default: throw std::runtime_error(\"booleanPipeline: unknown opCode\");
     }
     if (isLast) {
@@ -6517,7 +6513,7 @@ return buildEvolution(maker, resultId, get(resultId), {shape}, inputFaceHashes, 
         setup_code: "\
 const auto& shapeA = get(a);
 const auto& shapeB = get(b);
-BRepAlgoAPI_Fuse op;
+OnCopies<BRepAlgoAPI_Fuse> op;
 buildBoolean(op, shapeA, shapeB);
 if (!op.IsDone() || op.HasErrors()) {
     throw std::runtime_error(\"fuseWithHistory: operation failed\");
@@ -6543,7 +6539,7 @@ return evo;",
         setup_code: "\
 const auto& shapeA = get(a);
 const auto& shapeB = get(b);
-BRepAlgoAPI_Cut op;
+OnCopies<BRepAlgoAPI_Cut> op;
 buildBoolean(op, shapeA, shapeB);
 if (!op.IsDone() || op.HasErrors()) {
     throw std::runtime_error(\"cutWithHistory: operation failed\");
@@ -6668,7 +6664,7 @@ return buildEvolution(maker, resultId, get(resultId), {shape}, inputFaceHashes, 
         setup_code: "\
 const auto& shapeA = get(a);
 const auto& shapeB = get(b);
-BRepAlgoAPI_Common op;
+OnCopies<BRepAlgoAPI_Common> op;
 buildBoolean(op, shapeA, shapeB);
 if (!op.IsDone() || op.HasErrors()) {
     throw std::runtime_error(\"intersectWithHistory: operation failed\");

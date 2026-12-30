@@ -61,6 +61,19 @@ describe("a boolean and its operands", () => {
         });
     }
 
+    // An outward shell around a concave edge is built from booleans.
+    it("shell does not change its solid", () => {
+        const corners = [[0, 0], [20, 0], [20, 10], [10, 10], [10, 20], [0, 20]].map(([x, y]) => ({ x, y, z: 0 }));
+        const edges = corners.map((corner, i) => kernel.makeLineEdge(corner, corners[(i + 1) % corners.length]));
+        const solid = kernel.extrude(kernel.makeFace(kernel.makeWire(edges)), 0, 0, 10);
+        const top = kernel.getSubShapes(solid, "face").find((f: number) => kernel.getSurfaceCenterOfMass(f).z > 9.99);
+        // The flags of a shape say, for example, if it was ever put in a compound.
+        const withoutFlags = () => kernel.toBREP(solid).replace(/^[01]{7}$/gm, "");
+        const before = withoutFlags();
+        expect(kernel.isValid(kernel.shell(solid, [top], -2, 1e-6))).toBe(true);
+        expect(withoutFlags()).toBe(before);
+    });
+
     it("gives the same result before and after another boolean on the same shape", () => {
         const { body, part } = slottedEllipsoid();
         const slice = () => kernel.getVolume(kernel.cut(part, kernel.translate(body, 0.3, 0, 0)));
