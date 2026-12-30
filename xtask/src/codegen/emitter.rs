@@ -35,6 +35,68 @@ fn param_list(params: &[FacadeParam]) -> String {
         .join(", ")
 }
 
+/// Numbers that may be infinite: a cylinder without an end is a valid cutting tool.
+const MAY_BE_INFINITE: &[(&str, &str)] = &[("makeCylinder", "height")];
+
+/// Methods whose own code refuses such a number, with an error that says more.
+const CHECK_THEMSELVES: &[&str] = &[
+    "approximatePointsWithOptions",
+    "exportStl",
+    "fillSurface",
+    "filletConcave",
+    "meshBatch",
+    "meshShape",
+    "nurbsSurface",
+    "offsetFaces",
+    "offsetFacesWithHistory",
+    "stretch",
+    "stretchFace",
+    "stretchFaceWithHistory",
+    "stretchWithHistory",
+    "sweepWithHistory",
+    "tessellate",
+    "tessellateRelative",
+    "xcafExportGLB",
+    "xcafExportGLBWithOptions",
+    "xcafExportGLTF",
+];
+
+/// Open the `try` block, and refuse a number OCCT cannot use before it sees it.
+/// A NaN or infinite size can keep OCCT busy forever, or give a broken shape.
+fn open_try(buf: &mut String, spec: &MethodSpec) {
+    let name = spec.name;
+    let _ = writeln!(buf, "    try {{");
+    if CHECK_THEMSELVES.contains(&name) {
+        return;
+    }
+    let mut finite = Vec::new();
+    for param in spec.params {
+        match param {
+            FacadeParam::Double(value) if MAY_BE_INFINITE.contains(&(name, value)) => {
+                let _ = writeln!(
+                    buf,
+                    "        requireNumber(\"{name}\", \"{value}\", {value});"
+                );
+            }
+            FacadeParam::Double(value) => finite.push(format!("{{\"{value}\", {value}}}")),
+            FacadeParam::VectorDouble(value) => {
+                let _ = writeln!(
+                    buf,
+                    "        requireFinite(\"{name}\", \"{value}\", {value});"
+                );
+            }
+            _ => {}
+        }
+    }
+    if !finite.is_empty() {
+        let _ = writeln!(
+            buf,
+            "        requireFinite(\"{name}\", {{{}}});",
+            finite.join(", ")
+        );
+    }
+}
+
 /// Emit a `SimpleShape` method body.
 fn emit_simple_shape(buf: &mut String, spec: &MethodSpec) {
     let name = spec.name;
@@ -46,7 +108,7 @@ fn emit_simple_shape(buf: &mut String, spec: &MethodSpec) {
         "uint32_t OcctKernel::{name}({params}) {{",
         params = param_list(spec.params)
     );
-    let _ = writeln!(buf, "    try {{");
+    open_try(buf, spec);
     let _ = writeln!(buf, "        {cls} maker({args});");
     let _ = writeln!(buf, "        maker.Build();");
     let _ = writeln!(buf, "        if (!maker.IsDone()) {{");
@@ -79,7 +141,7 @@ fn emit_boolean_op(buf: &mut String, spec: &MethodSpec) {
         "uint32_t OcctKernel::{name}({params}) {{",
         params = param_list(spec.params)
     );
-    let _ = writeln!(buf, "    try {{");
+    open_try(buf, spec);
     let _ = writeln!(buf, "        OnCopies<{cls}> op;");
     let _ = writeln!(buf, "        buildBoolean(op, {args});");
     if cls == "BRepAlgoAPI_Fuse" {
@@ -115,7 +177,7 @@ fn emit_fillet_like(buf: &mut String, spec: &MethodSpec) {
         "uint32_t OcctKernel::{name}({params}) {{",
         params = param_list(spec.params)
     );
-    let _ = writeln!(buf, "    try {{");
+    open_try(buf, spec);
     let _ = writeln!(buf, "        {cls} maker({args});");
 
     // Find the vector param and the scalar param(s) for the Add() call.
@@ -197,7 +259,7 @@ fn emit_setup_shape(buf: &mut String, spec: &MethodSpec) {
         "uint32_t OcctKernel::{name}({params}) {{",
         params = param_list(spec.params)
     );
-    let _ = writeln!(buf, "    try {{");
+    open_try(buf, spec);
 
     // Emit setup code lines with proper indentation.
     if !spec.setup_code.is_empty() {
@@ -252,7 +314,7 @@ fn emit_custom_body(buf: &mut String, spec: &MethodSpec) {
         "{ret_type} OcctKernel::{name}({params}) {{",
         params = param_list(spec.params)
     );
-    let _ = writeln!(buf, "    try {{");
+    open_try(buf, spec);
 
     for line in spec.setup_code.lines() {
         let _ = writeln!(buf, "        {line}");
@@ -2456,6 +2518,7 @@ mod tests {
             "\
 uint32_t OcctKernel::translate(uint32_t id, double dx) {
     try {
+        requireFinite(\"translate\", {{\"dx\", dx}});
         gp_Trsf trsf;
         trsf.SetTranslation(gp_Vec(dx, 0, 0));
         BRepBuilderAPI_Transform maker(get(id), trsf, true);
