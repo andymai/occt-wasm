@@ -1,0 +1,32 @@
+test/facade-features-2.test.ts
+  s_3930112fd78d0b::t_653447f17f09f0 107-143
+ts/src/index.ts
+  s_3930112fd78d0b::t_653447f17f09f0 2553-2556
+xtask/src/codegen/config.rs
+  s_3930112fd78d0b::t_653447f17f09f0 4527,4533
+test/new-features.test.ts
+  s_3930112fd78d0b::t_653447f17f09f0 224-226,241,268-269,271,273,275
+facade/src/kernel.cpp
+  s_3930112fd78d0b::t_653447f17f09f0 78,2661-2724
+  s_3930112fd78d0b::t_78e3c20b679d85 2725
+facade/include/occt_kernel.h
+  s_3930112fd78d0b::t_653447f17f09f0 220-222
+facade/generated/kernel.cpp
+  s_3930112fd78d0b::t_f11830e1ee8474 5021
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9142f33c24a3f7809364db3b6ef795c5c7b2c020",
+  "prompts": {},
+  "sessions": {
+    "s_3930112fd78d0b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4d04feba-b8a6-4a0a-98cc-3c2b5296e400",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": null
+    }
+  }
+}
