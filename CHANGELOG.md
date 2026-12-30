@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.31.2](https://github.com/andymai/occt-wasm/compare/v5.31.1...v5.31.2) (2026-12-30)
+
+
+### Bug Fixes
+
+* **booleans:** accept correct booleans that the check refused ([#694](https://github.com/andymai/occt-wasm/issues/694)) ([90680b5](https://github.com/andymai/occt-wasm/commit/90680b52b56e6a8874428cb265b613c60f9cbb02)), refs [#693](https://github.com/andymai/occt-wasm/issues/693)
+
 ## [5.31.1](https://github.com/andymai/occt-wasm/compare/v5.31.0...v5.31.1) (2026-12-30)
 
 
