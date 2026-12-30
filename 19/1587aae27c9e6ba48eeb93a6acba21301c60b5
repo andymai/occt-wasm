@@ -1,0 +1,34 @@
+facade/src/kernel.cpp
+  s_3930112fd78d0b::t_00dc17277a83cc 111,3165-3166
+  s_3930112fd78d0b::t_c469f28858b334 3198
+  s_3930112fd78d0b::t_eec1a79319fd80 59,102,104,3092-3164,3167-3197
+facade/include/occt_kernel.h
+  s_3930112fd78d0b::t_00dc17277a83cc 282-283
+  s_3930112fd78d0b::t_eec1a79319fd80 280-281
+  s_3930112fd78d0b::t_6797a9a850acbb 284
+facade/generated/kernel.cpp
+  s_3930112fd78d0b::t_8a2906a7899d59 5795,7539-7540
+test/step-seam.test.ts
+  s_3930112fd78d0b::t_5719a232906a55 1-49,51-55,58-59
+  s_3930112fd78d0b::t_d2bd5dfe2bf700 60-62
+  s_3930112fd78d0b::t_10ff91994cd279 50,56-57
+xtask/src/codegen/config.rs
+  s_3930112fd78d0b::t_926f02cf2ad57c 8284
+  s_3930112fd78d0b::t_eec1a79319fd80 5928-5929,8285,8288
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "191587aae27c9e6ba48eeb93a6acba21301c60b5",
+  "prompts": {},
+  "sessions": {
+    "s_3930112fd78d0b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4d04feba-b8a6-4a0a-98cc-3c2b5296e400",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
