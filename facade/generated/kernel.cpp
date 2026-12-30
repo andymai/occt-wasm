@@ -370,6 +370,10 @@ static bool allFinite(const NCollection_List<TopoDS_Shape>& shapes) {
 /// shapes and then calling `Build()` computes the whole boolean twice. OBB
 /// matches `fuseAll`/`cutAll`: a tighter interference pre-check, used only
 /// when both operands are finite.
+///
+/// OCCT writes wider tolerances into the operands unless it is told to copy
+/// what it changes. The arena still holds the operands, and other shapes share
+/// their faces, edges and vertices, so a later call would read those tolerances.
 static void buildBoolean(BRepAlgoAPI_BooleanOperation& op, const TopoDS_Shape& a,
                          const TopoDS_Shape& b) {
     NCollection_List<TopoDS_Shape> args;
@@ -378,6 +382,7 @@ static void buildBoolean(BRepAlgoAPI_BooleanOperation& op, const TopoDS_Shape& a
     tools.Append(b);
     op.SetArguments(args);
     op.SetTools(tools);
+    op.SetNonDestructive(true);
     op.SetUseOBB(allFinite(args) && allFinite(tools));
     op.Build();
 }
@@ -1712,6 +1717,7 @@ uint32_t OcctKernel::sectionPlane(uint32_t shapeId, double ox, double oy, double
         // PerformNow = false: build explicitly so a failure is reported here rather
         // than from the constructor.
         BRepAlgoAPI_Section op(get(shapeId), plane, Standard_False);
+        op.SetNonDestructive(true);
         op.Build();
         if (!op.IsDone() || op.HasErrors()) {
             throw std::runtime_error("sectionPlane: section failed");
@@ -1747,6 +1753,7 @@ uint32_t OcctKernel::fuseAll(std::vector<uint32_t> shapeIds) {
         BRepAlgoAPI_Fuse fuser;
         fuser.SetArguments(args);
         fuser.SetTools(tools);
+        fuser.SetNonDestructive(true);
         fuser.SetRunParallel(true);
         fuser.SetUseOBB(allFinite(args) && allFinite(tools));
         fuser.Build();
@@ -1773,6 +1780,7 @@ uint32_t OcctKernel::intersectionCells(std::vector<uint32_t> shapeIds) {
         }
         BOPAlgo_CellsBuilder builder;
         builder.SetArguments(args);
+        builder.SetNonDestructive(true);
         builder.Perform();
         if (builder.HasErrors()) {
             throw std::runtime_error("intersectionCells: build failed");
@@ -1808,6 +1816,7 @@ uint32_t OcctKernel::cutAll(uint32_t shapeId, std::vector<uint32_t> toolIds) {
         BRepAlgoAPI_Cut cutter;
         cutter.SetArguments(args);
         cutter.SetTools(tools);
+        cutter.SetNonDestructive(true);
         cutter.SetRunParallel(true);
         cutter.SetUseOBB(allFinite(args) && allFinite(tools));
         cutter.Build();
@@ -1841,6 +1850,7 @@ EvolutionData OcctKernel::booleanOp(int opCode, std::vector<uint32_t> argIds, st
         for (uint32_t id : toolIds) tools.Append(get(id));
         op->SetArguments(args);
         op->SetTools(tools);
+        op->SetNonDestructive(true);
         switch (glue) {
         case 0: break;
         case 1: op->SetGlue(BOPAlgo_GlueShift); break;

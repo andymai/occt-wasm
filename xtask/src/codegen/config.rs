@@ -273,6 +273,7 @@ gp_Pln plane(gp_Pnt(ox, oy, oz), gp_Dir(nx, ny, nz));
 // PerformNow = false: build explicitly so a failure is reported here rather
 // than from the constructor.
 BRepAlgoAPI_Section op(get(shapeId), plane, Standard_False);
+op.SetNonDestructive(true);
 op.Build();
 if (!op.IsDone() || op.HasErrors()) {
     throw std::runtime_error(\"sectionPlane: section failed\");
@@ -324,6 +325,7 @@ for (size_t i = 1; i < shapeIds.size(); ++i) {
 BRepAlgoAPI_Fuse fuser;
 fuser.SetArguments(args);
 fuser.SetTools(tools);
+fuser.SetNonDestructive(true);
 fuser.SetRunParallel(true);
 fuser.SetUseOBB(allFinite(args) && allFinite(tools));
 fuser.Build();
@@ -357,6 +359,7 @@ for (uint32_t sid : shapeIds) {
 }
 BOPAlgo_CellsBuilder builder;
 builder.SetArguments(args);
+builder.SetNonDestructive(true);
 builder.Perform();
 if (builder.HasErrors()) {
     throw std::runtime_error(\"intersectionCells: build failed\");
@@ -400,6 +403,7 @@ for (uint32_t tid : toolIds) {
 BRepAlgoAPI_Cut cutter;
 cutter.SetArguments(args);
 cutter.SetTools(tools);
+cutter.SetNonDestructive(true);
 cutter.SetRunParallel(true);
 cutter.SetUseOBB(allFinite(args) && allFinite(tools));
 cutter.Build();
@@ -452,6 +456,7 @@ NCollection_List<TopoDS_Shape> tools;
 for (uint32_t id : toolIds) tools.Append(get(id));
 op->SetArguments(args);
 op->SetTools(tools);
+op->SetNonDestructive(true);
 switch (glue) {
 case 0: break;
 case 1: op->SetGlue(BOPAlgo_GlueShift); break;

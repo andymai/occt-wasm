@@ -4,6 +4,7 @@
 #include <BRepAdaptor_Curve.hxx>
 #include <BRepAdaptor_Curve2d.hxx>
 #include <BRepAdaptor_Surface.hxx>
+#include <BRepAlgoAPI_BooleanOperation.hxx>
 #include <BRepAlgoAPI_Common.hxx>
 #include <BRepAlgoAPI_Cut.hxx>
 #include <BRepBndLib.hxx>
@@ -621,6 +622,20 @@ bool shellsAt(const TopoDS_Shape& solid, const NCollection_List<TopoDS_Shape>& o
     }
 }
 
+// The caller still holds the operands, so the boolean copies what it changes. The two-shape
+// constructors build at once, before this can be asked for.
+void buildOnCopies(BRepAlgoAPI_BooleanOperation& op, const TopoDS_Shape& argument,
+                   const TopoDS_Shape& tool) {
+    NCollection_List<TopoDS_Shape> arguments;
+    arguments.Append(argument);
+    NCollection_List<TopoDS_Shape> tools;
+    tools.Append(tool);
+    op.SetArguments(arguments);
+    op.SetTools(tools);
+    op.SetNonDestructive(true);
+    op.Build();
+}
+
 double volumeOf(const TopoDS_Shape& shape) {
     GProp_GProps props;
     volumeProperties(shape, props);
@@ -665,7 +680,8 @@ TopoDS_Shape regionPastOpenFace(const TopoDS_Shape& solid, const ShapeSet& solid
         if (!prism.IsDone()) {
             return TopoDS_Shape();
         }
-        BRepAlgoAPI_Common reaches(solid, prism.Shape());
+        BRepAlgoAPI_Common reaches;
+        buildOnCopies(reaches, solid, prism.Shape());
         if (!reaches.IsDone() || reaches.HasErrors()) {
             return TopoDS_Shape();
         }
@@ -729,7 +745,8 @@ TopoDS_Shape outwardShellByCut(const TopoDS_Shape& solid,
         if (!offset.IsDone() || offset.Shape().IsNull()) {
             return TopoDS_Shape();
         }
-        BRepAlgoAPI_Cut skin(offset.Shape(), solid);
+        BRepAlgoAPI_Cut skin;
+        buildOnCopies(skin, offset.Shape(), solid);
         if (!skin.IsDone() || skin.HasErrors()) {
             return TopoDS_Shape();
         }
@@ -1862,6 +1879,7 @@ TopoDS_Shape coveEdges(const TopoDS_Shape& given, const std::vector<TopoDS_Shape
     BRepAlgoAPI_Cut cutter;
     cutter.SetArguments(arguments);
     cutter.SetTools(tools);
+    cutter.SetNonDestructive(true);
     cutter.SetRunParallel(true);
     cutter.Build();
     if (!cutter.IsDone() || cutter.HasErrors() || cutter.Shape().IsNull()) {
