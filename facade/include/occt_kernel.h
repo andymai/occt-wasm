@@ -15,6 +15,7 @@
 
 #include <BRepBuilderAPI_MakeShape.hxx>
 #include <BRepBuilderAPI_ModifyShape.hxx>
+#include <BRepTools_History.hxx>
 #include <BRepTools_Modifier.hxx>
 #include <DESTEP_Parameters.hxx>
 #include <GeomAbs_JoinType.hxx>
@@ -27,6 +28,7 @@
 #include <TDocStd_Document.hxx>
 #include <TopAbs_ShapeEnum.hxx>
 #include <TopTools_ShapeMapHasher.hxx>
+#include <TopoDS_Edge.hxx>
 #include <TopoDS_Shape.hxx>
 #include <UnitsMethods_LengthUnit.hxx>
 #include <gp_Pnt.hxx>
@@ -280,6 +282,20 @@ struct StepWriteOptions {
     DESTEP_Parameters::WriteMode_StepSchema schema =
         DESTEP_Parameters::WriteMode_StepSchema_AP214IS;
 };
+
+// The solid for a fillet, and how its shapes come from the solid that came in. `history` is null
+// when they are the same solid.
+struct FilletBase {
+    TopoDS_Shape solid;
+    Handle(BRepTools_History) history;
+};
+// Removes the flat edges that end at a corner of a fillet of `edges`. The two faces of a flat edge
+// lie in one plane, as between two triangles of a mesh. OCCT often builds a wrong corner next to
+// such an edge, or stops with a WASM trap.
+//
+// `edges` become the edges of the new solid. A flat edge that is gone becomes a null edge, because
+// it has nothing to round.
+FilletBase mergeFlatCorners(const TopoDS_Shape& solid, std::vector<TopoDS_Edge>& edges);
 
 // A length unit name for STEP export ("mm", "inch", ...), case-insensitive.
 UnitsMethods_LengthUnit stepLengthUnit(const std::string& name, const char* op);

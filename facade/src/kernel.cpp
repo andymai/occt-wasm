@@ -3448,6 +3448,85 @@ void addPreciseBounds(const TopoDS_Shape& shape, Bnd_Box& box, bool useTriangula
     }
 }
 
+// --- Fillets ---
+
+FilletBase mergeFlatCorners(const TopoDS_Shape& solid, std::vector<TopoDS_Edge>& edges) {
+    using Neighbours = NCollection_IndexedDataMap<TopoDS_Shape, NCollection_List<TopoDS_Shape>,
+                                                  TopTools_ShapeMapHasher>;
+    constexpr double kFlat = 1e-6;
+    Neighbours facesOf;
+    TopExp::MapShapesAndUniqueAncestors(solid, TopAbs_EDGE, TopAbs_FACE, facesOf);
+    Neighbours edgesOf;
+    TopExp::MapShapesAndUniqueAncestors(solid, TopAbs_VERTEX, TopAbs_EDGE, edgesOf);
+
+    const auto isFlat = [&facesOf](const TopoDS_Shape& edge) {
+        const NCollection_List<TopoDS_Shape>* faces = facesOf.Seek(edge);
+        if (faces == nullptr || faces->Extent() != 2) {
+            return false;
+        }
+        const auto normal = [](const TopoDS_Shape& face, gp_Dir& direction) {
+            const BRepAdaptor_Surface surface(TopoDS::Face(face), false);
+            if (surface.GetType() != GeomAbs_Plane) {
+                return false;
+            }
+            const gp_Ax3 frame = surface.Plane().Position();
+            direction = frame.Direct() == (face.Orientation() != TopAbs_REVERSED)
+                            ? frame.Direction()
+                            : frame.Direction().Reversed();
+            return true;
+        };
+        gp_Dir one, other;
+        return normal(faces->First(), one) && normal(faces->Last(), other) &&
+               one.Angle(other) < kFlat;
+    };
+
+    NCollection_Map<TopoDS_Shape, TopTools_ShapeMapHasher> flat;
+    for (const TopoDS_Edge& edge : edges) {
+        if (isFlat(edge)) {
+            continue;
+        }
+        for (const TopoDS_Vertex& vertex : {TopExp::FirstVertex(edge), TopExp::LastVertex(edge)}) {
+            const NCollection_List<TopoDS_Shape>* around = edgesOf.Seek(vertex);
+            if (around == nullptr) {
+                continue;
+            }
+            std::vector<TopoDS_Shape> inPlane;
+            std::copy_if(around->begin(), around->end(), std::back_inserter(inPlane), isFlat);
+            // With fewer than three other edges the vertex is no corner, and OCCT gets it right.
+            if (around->Extent() - static_cast<int>(inPlane.size()) >= 3) {
+                std::for_each(inPlane.begin(), inPlane.end(),
+                              [&flat](const TopoDS_Shape& found) { flat.Add(found); });
+            }
+        }
+    }
+    if (flat.IsEmpty()) {
+        return {solid, nullptr};
+    }
+
+    SharedCopy copy(solid, false);
+    ShapeUpgrade_UnifySameDomain unifier(copy.Shape(), false, true, false);
+    unifier.SetAngularTolerance(kFlat);
+    for (int i = 1; i <= facesOf.Extent(); ++i) {
+        if (!flat.Contains(facesOf.FindKey(i))) {
+            unifier.KeepShape(copy.ModifiedShape(facesOf.FindKey(i)));
+        }
+    }
+    unifier.Build();
+    NCollection_List<TopoDS_Shape> arguments;
+    arguments.Append(solid);
+    Handle(BRepTools_History) history = new BRepTools_History(arguments, copy);
+    history->Merge(unifier.History());
+    for (TopoDS_Edge& edge : edges) {
+        const NCollection_List<TopoDS_Shape>& images = history->Modified(edge);
+        if (!images.IsEmpty()) {
+            edge = TopoDS::Edge(images.First());
+        } else if (history->IsRemoved(edge)) {
+            edge.Nullify();
+        }
+    }
+    return {unifier.Shape(), history};
+}
+
 // --- STEP import ---
 
 namespace {
