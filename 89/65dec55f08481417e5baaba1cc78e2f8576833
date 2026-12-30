@@ -1,0 +1,23 @@
+xtask/src/codegen/emitter.rs
+  s_3930112fd78d0b::t_22b36f7b732a74 46,48-70
+facade/include/occt_kernel.h
+  s_3930112fd78d0b::t_dae9470ea54d93 6,13,131
+facade/src/kernel.cpp
+  s_3930112fd78d0b::t_00aa27d27d1718 577-581,587
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8965dec55f08481417e5baaba1cc78e2f8576833",
+  "prompts": {},
+  "sessions": {
+    "s_3930112fd78d0b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4d04feba-b8a6-4a0a-98cc-3c2b5296e400",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
