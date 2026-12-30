@@ -1,0 +1,21 @@
+test/flat-corner-fillet.test.ts
+  s_3930112fd78d0b::t_e4c350988e1bb7 60-62,80
+facade/src/kernel.cpp
+  s_3930112fd78d0b::t_e4c350988e1bb7 3506-3507,3511,3515-3518
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cc082d2c569474eacc4258bd5daf29476424757d",
+  "prompts": {},
+  "sessions": {
+    "s_3930112fd78d0b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4d04feba-b8a6-4a0a-98cc-3c2b5296e400",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
