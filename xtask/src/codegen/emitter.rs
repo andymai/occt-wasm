@@ -178,7 +178,10 @@ fn emit_fillet_like(buf: &mut String, spec: &MethodSpec) {
         params = param_list(spec.params)
     );
     open_try(buf, spec);
-    let _ = writeln!(buf, "        {cls} maker({args});");
+    let is_fillet = cls == "BRepFilletAPI_MakeFillet";
+    if !is_fillet {
+        let _ = writeln!(buf, "        {cls} maker({args});");
+    }
 
     // Find the vector param and the scalar param(s) for the Add() call.
     let vec_param = spec.params.iter().find_map(|p| {
@@ -213,8 +216,17 @@ fn emit_fillet_like(buf: &mut String, spec: &MethodSpec) {
             let _ = writeln!(buf, "        edges.reserve({vec_name}.size());");
             let _ = writeln!(buf, "        for (uint32_t eid : {vec_name}) {{");
             let _ = writeln!(buf, "            edges.push_back(TopoDS::Edge(get(eid)));");
-            let _ = writeln!(buf, "            maker.Add({scalar_args}, edges.back());");
+            if !is_fillet {
+                let _ = writeln!(buf, "            maker.Add({scalar_args}, edges.back());");
+            }
             let _ = writeln!(buf, "        }}");
+            if is_fillet {
+                let _ = writeln!(
+                    buf,
+                    "        {cls} maker(mergeFlatCorners({args}, edges).solid);"
+                );
+                let _ = writeln!(buf, "        addFilletEdges(maker, edges, {scalar_args});");
+            }
             match (cls, solid_param, scalar_params.first()) {
                 ("BRepFilletAPI_MakeFillet", _, _) => {
                     format!("filletFailure(maker, {vec_name}, edges, \"{name}\")")
@@ -869,6 +881,14 @@ fn emit_helper_functions(buf: &mut String, methods: &[&MethodSpec]) {
             "                                 [&](const TopoDS_Edge& e) { return maker.Contour(e); });",
             "}",
             "",
+            "/// A null edge is a flat edge that `mergeFlatCorners` removed.",
+            "static void addFilletEdges(BRepFilletAPI_MakeFillet& maker,",
+            "                           const std::vector<TopoDS_Edge>& edges, double radius) {",
+            "    for (const TopoDS_Edge& edge : edges) {",
+            "        if (!edge.IsNull()) maker.Add(radius, edge);",
+            "    }",
+            "}",
+            "",
             "/// `<op>: edges a and b are tangent-continuous ...`, naming the caller's ids.",
             "static std::string tangentJoinMessage(const char* op, uint32_t a, uint32_t b,",
             "                                      const std::string& what) {",
@@ -910,6 +930,7 @@ fn emit_helper_functions(buf: &mut String, methods: &[&MethodSpec]) {
             "            throw std::runtime_error(std::string(op) + \": edge \" + std::to_string(edgeIds[i]) +",
             "                                     \" has radius 0 at both ends\");",
             "        }",
+            "        if (edges[i].IsNull()) continue;",
             "        maker.Add(edges[i]);",
             "        if (maker.Contour(edges[i]) == 0) {",
             "            throw std::runtime_error(std::string(op) + \": edge \" + std::to_string(edgeIds[i]) +",
@@ -1958,7 +1979,7 @@ fn emit_sweep_helpers(buf: &mut String, methods: &[&MethodSpec]) {
             let _ = writeln!(buf, "{line}");
         }
     }
-    if any_body_calls(methods, "HistoryMaker ") {
+    if any_body_calls(methods, "HistoryMaker ") || any_body_calls(methods, "filletEvolution(") {
         for line in [
             "/// Presents a BRepTools_History as a maker, so `buildEvolution` can read it.",
             "class HistoryMaker : public BRepBuilderAPI_MakeShape {",
@@ -1975,6 +1996,28 @@ fn emit_sweep_helpers(buf: &mut String, methods: &[&MethodSpec]) {
             "  private:",
             "    Handle(BRepTools_History) history_;",
             "};",
+            "",
+        ] {
+            let _ = writeln!(buf, "{line}");
+        }
+    }
+    if any_body_calls(methods, "filletEvolution(") {
+        for line in [
+            "/// The history of a fillet of `base`, which `mergeFlatCorners` made from `solid`.",
+            "static EvolutionData filletEvolution(BRepFilletAPI_MakeFillet& maker, const FilletBase& base,",
+            "                                     const TopoDS_Shape& solid, uint32_t resultId,",
+            "                                     const TopoDS_Shape& result,",
+            "                                     const std::vector<int>& inputFaceHashes,",
+            "                                     int hashUpperBound) {",
+            "    if (base.history.IsNull()) {",
+            "        return buildEvolution(maker, resultId, result, {solid}, inputFaceHashes, hashUpperBound);",
+            "    }",
+            "    NCollection_List<TopoDS_Shape> arguments;",
+            "    arguments.Append(base.solid);",
+            "    base.history->Merge(new BRepTools_History(arguments, maker));",
+            "    HistoryMaker whole(base.history);",
+            "    return buildEvolution(whole, resultId, result, {solid}, inputFaceHashes, hashUpperBound);",
+            "}",
             "",
         ] {
             let _ = writeln!(buf, "{line}");
@@ -2481,7 +2524,10 @@ mod tests {
 
         assert!(output.contains("for (uint32_t eid : edgeIds)"));
         assert!(output.contains("edges.push_back(TopoDS::Edge(get(eid)));"));
-        assert!(output.contains("maker.Add(radius, edges.back())"));
+        assert!(
+            output.contains("maker(mergeFlatCorners(TopoDS::Solid(get(solidId)), edges).solid)")
+        );
+        assert!(output.contains("addFilletEdges(maker, edges, radius);"));
         assert!(output.contains("#include <TopoDS.hxx>"));
     }
 
