@@ -1,0 +1,21 @@
+facade/src/kernel.cpp
+  s_3930112fd78d0b::t_b50ed6b16db307 722
+test/open-intersection.test.ts
+  s_3930112fd78d0b::t_b50ed6b16db307 33,43,50-58
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "eaceaf64da2fc5cde3262cbce6c1e97c813fe0e3",
+  "prompts": {},
+  "sessions": {
+    "s_3930112fd78d0b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4d04feba-b8a6-4a0a-98cc-3c2b5296e400",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
