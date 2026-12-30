@@ -1,0 +1,25 @@
+test/fill-surface.test.ts
+  s_3930112fd78d0b::t_170866d74a5e47 65-69,84-90,100-101,103,105-110
+  s_3930112fd78d0b::t_2b4ea1656c1f23 102,104,111-113
+  s_3930112fd78d0b::t_16fbc4e4b41dcc 114-115
+xtask/src/codegen/config.rs
+  s_3930112fd78d0b::t_170866d74a5e47 2691-2693
+facade/generated/kernel.cpp
+  s_3930112fd78d0b::t_d49cf61b4e0c80 3515-3517
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9141af61f5c8c7f467a25723545491be34ca85b9",
+  "prompts": {},
+  "sessions": {
+    "s_3930112fd78d0b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4d04feba-b8a6-4a0a-98cc-3c2b5296e400",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": null
+    }
+  }
+}
