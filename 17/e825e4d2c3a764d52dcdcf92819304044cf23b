@@ -1,0 +1,14 @@
+test/open-intersection.test.ts
+  h_b755e1950659f4 57-59
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "17e825e4d2c3a764d52dcdcf92819304044cf23b",
+  "prompts": {},
+  "humans": {
+    "h_b755e1950659f4": {
+      "author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
