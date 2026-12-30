@@ -80,7 +80,7 @@ fn emit_boolean_op(buf: &mut String, spec: &MethodSpec) {
         params = param_list(spec.params)
     );
     let _ = writeln!(buf, "    try {{");
-    let _ = writeln!(buf, "        {cls} op;");
+    let _ = writeln!(buf, "        OnCopies<{cls}> op;");
     let _ = writeln!(buf, "        buildBoolean(op, {args});");
     if cls == "BRepAlgoAPI_Fuse" {
         let _ = writeln!(buf, "        recoverLostFuse(op, {{{args}}});");
@@ -1932,6 +1932,7 @@ pub fn emit_kernel(methods: &[&MethodSpec]) -> String {
     );
     let _ = writeln!(buf);
     let _ = writeln!(buf, "#include \"occt_kernel.h\"");
+    let _ = writeln!(buf, "#include \"on_copies.h\"");
     let _ = writeln!(buf);
 
     // OCCT includes.
@@ -2396,7 +2397,7 @@ mod tests {
         let methods: Vec<&MethodSpec> = vec![&FUSE];
         let output = emit_kernel(&methods);
 
-        assert!(output.contains("BRepAlgoAPI_Fuse op;"));
+        assert!(output.contains("OnCopies<BRepAlgoAPI_Fuse> op;"));
         assert!(output.contains("buildBoolean(op, get(a), get(b));"));
         assert!(output.contains("recoverLostFuse(op, {get(a), get(b)});"));
         assert_eq!(

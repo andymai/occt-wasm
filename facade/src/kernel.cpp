@@ -1,9 +1,14 @@
 #include "occt_kernel.h"
+#include "on_copies.h"
 
 #include <BOPAlgo_ArgumentAnalyzer.hxx>
+#include <BOPDS_DS.hxx>
+#include <BOPDS_FaceInfo.hxx>
+#include <BOPDS_PaveBlock.hxx>
 #include <BRepAdaptor_Curve.hxx>
 #include <BRepAdaptor_Curve2d.hxx>
 #include <BRepAdaptor_Surface.hxx>
+#include <BRepAlgoAPI_BooleanOperation.hxx>
 #include <BRepAlgoAPI_Common.hxx>
 #include <BRepAlgoAPI_Cut.hxx>
 #include <BRepBndLib.hxx>
@@ -23,6 +28,7 @@
 #include <BRepGProp_Sinert.hxx>
 #include <BRepGProp_Vinert.hxx>
 #include <BRepLProp_CLProps.hxx>
+#include <BRepLib.hxx>
 #include <BRepLib_ToolTriangulatedShape.hxx>
 #include <BRepMesh_IncrementalMesh.hxx>
 #include <BRepOffsetAPI_MakeOffsetShape.hxx>
@@ -44,6 +50,7 @@
 #include <BRepTools_WireExplorer.hxx>
 #include <BRepTopAdaptor_FClass2d.hxx>
 #include <BRep_Builder.hxx>
+#include <BRep_TEdge.hxx>
 #include <BRep_Tool.hxx>
 #include <Bnd_Box.hxx>
 #include <ChFiDS_TypeOfConcavity.hxx>
@@ -606,6 +613,62 @@ const TopoDS_Shape& requireInwardResult(const TopoDS_Shape& result, const TopoDS
     return result;
 }
 
+PlaneCurves::~PlaneCurves() {
+    for (auto undo = undo_.rbegin(); undo != undo_.rend(); ++undo) {
+        (*undo)();
+    }
+}
+
+void PlaneCurves::lendTo(const NCollection_List<TopoDS_Shape>& operands) {
+    NCollection_IndexedMap<TopoDS_Shape, TopTools_ShapeMapHasher> faces;
+    for (const TopoDS_Shape& operand : operands) {
+        TopExp::MapShapes(operand, TopAbs_FACE, faces);
+    }
+    for (const TopoDS_Shape& face : faces) {
+        for (TopExp_Explorer edges(face, TopAbs_EDGE); edges.More(); edges.Next()) {
+            lend(TopoDS::Edge(edges.Current()), TopoDS::Face(face));
+        }
+    }
+}
+
+void PlaneCurves::addToIntersection(BOPDS_DS& intersection) {
+    for (int i = 0; i < intersection.NbSourceShapes(); ++i) {
+        const BOPDS_ShapeInfo& info = intersection.ShapeInfo(i);
+        if (info.ShapeType() != TopAbs_FACE || !info.HasReference()) {
+            continue;
+        }
+        const TopoDS_Face& face = TopoDS::Face(info.Shape());
+        const BOPDS_FaceInfo& parts = intersection.FaceInfo(i);
+        for (const auto* blocks :
+             {&parts.PaveBlocksOn(), &parts.PaveBlocksIn(), &parts.PaveBlocksSc()}) {
+            for (const Handle(BOPDS_PaveBlock) & block : *blocks) {
+                int index = -1;
+                if (!block->HasEdge(index)) {
+                    continue;
+                }
+                const TopoDS_Edge& edge = TopoDS::Edge(intersection.Shape(index));
+                if (intersection.IsNewShape(index)) {
+                    BRepLib::BuildPCurveForEdgeOnPlane(edge, face);
+                } else {
+                    lend(edge, face);
+                }
+            }
+        }
+    }
+}
+
+void PlaneCurves::lend(const TopoDS_Edge& edge, const TopoDS_Face& face) {
+    Handle(Geom2d_Curve) curve;
+    bool isNew = false;
+    BRepLib::BuildPCurveForEdgeOnPlane(edge, face, curve, isNew);
+    if (!isNew) {
+        return;
+    }
+    Handle(BRep_TEdge) stored = Handle(BRep_TEdge)::DownCast(edge.TShape());
+    undo_.push_back([stored, before = stored->Curves()] { stored->ChangeCurves() = before; });
+    BRep_Builder().UpdateEdge(edge, curve, face, BRep_Tool::Tolerance(edge));
+}
+
 namespace {
 
 bool shellsAt(const TopoDS_Shape& solid, const NCollection_List<TopoDS_Shape>& openFaces,
@@ -619,6 +682,17 @@ bool shellsAt(const TopoDS_Shape& solid, const NCollection_List<TopoDS_Shape>& o
     } catch (const Standard_Failure&) {
         return false;
     }
+}
+
+void build(BRepAlgoAPI_BooleanOperation& op, const TopoDS_Shape& argument,
+           const TopoDS_Shape& tool) {
+    NCollection_List<TopoDS_Shape> arguments;
+    arguments.Append(argument);
+    NCollection_List<TopoDS_Shape> tools;
+    tools.Append(tool);
+    op.SetArguments(arguments);
+    op.SetTools(tools);
+    op.Build();
 }
 
 double volumeOf(const TopoDS_Shape& shape) {
@@ -665,7 +739,8 @@ TopoDS_Shape regionPastOpenFace(const TopoDS_Shape& solid, const ShapeSet& solid
         if (!prism.IsDone()) {
             return TopoDS_Shape();
         }
-        BRepAlgoAPI_Common reaches(solid, prism.Shape());
+        OnCopies<BRepAlgoAPI_Common> reaches;
+        build(reaches, solid, prism.Shape());
         if (!reaches.IsDone() || reaches.HasErrors()) {
             return TopoDS_Shape();
         }
@@ -729,13 +804,16 @@ TopoDS_Shape outwardShellByCut(const TopoDS_Shape& solid,
         if (!offset.IsDone() || offset.Shape().IsNull()) {
             return TopoDS_Shape();
         }
-        BRepAlgoAPI_Cut skin(offset.Shape(), solid);
+        OnCopies<BRepAlgoAPI_Cut> skin;
+        build(skin, offset.Shape(), solid);
         if (!skin.IsDone() || skin.HasErrors()) {
             return TopoDS_Shape();
         }
         TopoDS_Shape shell = skin.Shape();
         for (const TopoDS_Shape& region : regions) {
-            BRepAlgoAPI_Cut trimmed(shell, region);
+            // The faces of the skin on the solid still share its edges.
+            OnCopies<BRepAlgoAPI_Cut> trimmed;
+            build(trimmed, shell, region);
             if (!trimmed.IsDone() || trimmed.HasErrors()) {
                 return TopoDS_Shape();
             }
@@ -1859,7 +1937,7 @@ TopoDS_Shape coveEdges(const TopoDS_Shape& given, const std::vector<TopoDS_Shape
 
     NCollection_List<TopoDS_Shape> arguments;
     arguments.Append(solid);
-    BRepAlgoAPI_Cut cutter;
+    OnCopies<BRepAlgoAPI_Cut> cutter;
     cutter.SetArguments(arguments);
     cutter.SetTools(tools);
     cutter.SetRunParallel(true);
