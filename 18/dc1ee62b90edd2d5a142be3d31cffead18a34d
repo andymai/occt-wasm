@@ -1,11 +1,15 @@
 test/touch-point.test.ts
   s_3930112fd78d0b::t_b8a1a5a6d4e963 1-48,52,59
   s_3930112fd78d0b::t_06444efde63e08 49-51,53-58
+  s_3930112fd78d0b::t_d4572e65baaf7d 60-70
 facade/src/kernel.cpp
   s_3930112fd78d0b::t_06444efde63e08 72
   s_3930112fd78d0b::t_b8a1a5a6d4e963 757-764,765,767-771,789-790,815,818,822,825-828,831
+  s_3930112fd78d0b::t_2238942c5671b4 785,823-824
+  s_3930112fd78d0b::t_d4572e65baaf7d 755-756,766,772-784,786-788,820-821
 facade/include/on_copies.h
   s_3930112fd78d0b::t_b8a1a5a6d4e963 48-50
+  s_3930112fd78d0b::t_d4572e65baaf7d 59-61,161-163
 ---
 {
   "schema_version": "authorship/3.0.0",
