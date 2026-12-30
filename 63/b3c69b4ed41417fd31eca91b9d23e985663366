@@ -1,0 +1,20 @@
+facade/src/kernel.cpp
+  s_163dee3afa1b9e::t_c08abde84510f1 99,887-892,896,899-900,903-910,915-923
+  s_163dee3afa1b9e::t_5c341ba9ca1d59 893-895
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "63b3c69b4ed41417fd31eca91b9d23e985663366",
+  "prompts": {},
+  "sessions": {
+    "s_163dee3afa1b9e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "cf4dafef-445e-4482-a7c1-286447c42e7d",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
