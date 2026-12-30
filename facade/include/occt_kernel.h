@@ -37,12 +37,15 @@
 #include <gp_Vec.hxx>
 
 class BRepOffset_MakeOffset;
+class BRepOffsetAPI_DraftAngle;
 class BRepOffsetAPI_MakeThickSolid;
 class BRepOffsetAPI_ThruSections;
 class Bnd_Box;
 class Standard_Failure;
 class BRepTools_History;
 class GProp_GProps;
+class gp_Dir;
+class gp_Pln;
 class XCAFDoc_ShapeTool;
 
 // XCAF helpers (defined in kernel.cpp, used by generated xcaf methods)
@@ -134,6 +137,11 @@ std::string failureMessage(const char* op, const Standard_Failure& failure);
 void requireFinite(const char* op, std::initializer_list<std::pair<const char*, double>> params);
 void requireFinite(const char* op, const char* param, const std::vector<double>& values);
 void requireNumber(const char* op, const char* param, double value);
+// Adds a face of `solid` to a draft. Throws an error that names `op` and the face when OCCT cannot
+// draft it.
+void addDraftFace(BRepOffsetAPI_DraftAngle& maker, const TopoDS_Shape& solid,
+                  const TopoDS_Shape& face, uint32_t faceId, const gp_Dir& pull, double angle,
+                  const gp_Pln& neutralPlane, const char* op);
 // An inward shell, offset or thicken of a solid that reaches past the middle of a thin part can
 // leave a solid with no volume, the input as it was, or a solid that is not valid. `depth` is how
 // far the walls move inward. A move outward (not above 0) can only fail by a result that is not

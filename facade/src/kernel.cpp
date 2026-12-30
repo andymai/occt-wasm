@@ -33,6 +33,7 @@
 #include <BRepLib.hxx>
 #include <BRepLib_ToolTriangulatedShape.hxx>
 #include <BRepMesh_IncrementalMesh.hxx>
+#include <BRepOffsetAPI_DraftAngle.hxx>
 #include <BRepOffsetAPI_MakeOffsetShape.hxx>
 #include <BRepOffsetAPI_MakePipeShell.hxx>
 #include <BRepOffsetAPI_MakeThickSolid.hxx>
@@ -617,6 +618,29 @@ void requireFinite(const char* op, const char* param, const std::vector<double>&
 void requireNumber(const char* op, const char* param, double value) {
     if (std::isnan(value)) {
         throw std::runtime_error(std::string(op) + ": " + param + " must be a number");
+    }
+}
+
+void addDraftFace(BRepOffsetAPI_DraftAngle& maker, const TopoDS_Shape& solid,
+                  const TopoDS_Shape& face, uint32_t faceId, const gp_Dir& pull, double angle,
+                  const gp_Pln& neutralPlane, const char* op) {
+    maker.Add(TopoDS::Face(face), pull, angle, neutralPlane);
+    const std::string failure =
+        std::string(op) + ": face " + std::to_string(faceId) + " cannot be drafted";
+    if (!maker.AddDone()) {
+        throw std::runtime_error(failure);
+    }
+    // OCCT reads the curve of each edge that ends at a corner of these faces. The tip of a cone is
+    // an edge without a curve, and that read is a WASM trap.
+    NCollection_IndexedMap<TopoDS_Shape, TopTools_ShapeMapHasher> corners;
+    for (const TopoDS_Shape& drafted : maker.ModifiedFaces()) {
+        TopExp::MapShapes(drafted, TopAbs_VERTEX, corners);
+    }
+    for (TopExp_Explorer edges(solid, TopAbs_EDGE); edges.More(); edges.Next()) {
+        const TopoDS_Edge& edge = TopoDS::Edge(edges.Current());
+        if (BRep_Tool::Degenerated(edge) && corners.Contains(TopExp::FirstVertex(edge))) {
+            throw std::runtime_error(failure + ", because it ends in a tip");
+        }
     }
 }
 

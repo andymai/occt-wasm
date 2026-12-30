@@ -2315,7 +2315,7 @@ uint32_t OcctKernel::draft(uint32_t shapeId, uint32_t faceId, double angleRad, d
         requireFinite("draft", {{"angleRad", angleRad}, {"dx", dx}, {"dy", dy}, {"dz", dz}});
         gp_Dir pullDir(dx, dy, dz);
         BRepOffsetAPI_DraftAngle maker(get(shapeId));
-        maker.Add(TopoDS::Face(get(faceId)), pullDir, angleRad, gp_Pln());
+        addDraftFace(maker, get(shapeId), get(faceId), faceId, pullDir, angleRad, gp_Pln(), "draft");
         maker.Build();
         if (!maker.IsDone()) {
             throw std::runtime_error("draft: operation failed");
@@ -2360,11 +2360,7 @@ uint32_t OcctKernel::draftFaces(uint32_t shapeId, std::vector<uint32_t> faceIds,
             if (!std::isfinite(anglesRad[i]) || std::abs(anglesRad[i]) >= M_PI / 2) {
                 throw std::runtime_error("draftFaces: draft angles must lie strictly between -90 and 90 degrees");
             }
-            maker.Add(TopoDS::Face(face), pull, anglesRad[i], neutralPlane);
-            if (!maker.AddDone()) {
-                throw std::runtime_error("draftFaces: face " + std::to_string(faceIds[i]) +
-                                         " cannot be drafted");
-            }
+            addDraftFace(maker, shape, face, faceIds[i], pull, anglesRad[i], neutralPlane, "draftFaces");
         }
         maker.Build();
         if (!maker.IsDone()) {
@@ -6627,11 +6623,7 @@ EvolutionData OcctKernel::draftFacesWithHistory(uint32_t shapeId, std::vector<ui
             if (!std::isfinite(anglesRad[i]) || std::abs(anglesRad[i]) >= M_PI / 2) {
                 throw std::runtime_error("draftFacesWithHistory: draft angles must lie strictly between -90 and 90 degrees");
             }
-            maker.Add(TopoDS::Face(face), pull, anglesRad[i], neutralPlane);
-            if (!maker.AddDone()) {
-                throw std::runtime_error("draftFacesWithHistory: face " + std::to_string(faceIds[i]) +
-                                         " cannot be drafted");
-            }
+            addDraftFace(maker, shape, face, faceIds[i], pull, anglesRad[i], neutralPlane, "draftFacesWithHistory");
         }
         maker.Build();
         if (!maker.IsDone()) {
