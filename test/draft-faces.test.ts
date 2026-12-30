@@ -102,6 +102,42 @@ describe("draft about a neutral plane", () => {
         expect(() => kernel.draft(box, foreign, deg(3), UP, BASE)).toThrow(/not on the shape/);
     });
 
+    // The tip of a cone is an edge without a curve. OCCT reads that curve, which is a WASM trap.
+    it("names the side of a cone with a tip as a face it cannot draft", () => {
+        const side = (cone: number) => kernel.getSubShapes(cone, "face").find((f: number) => kernel.surfaceType(f) === "cone");
+        const pointed = kernel.makeCone(5, 0, 21);
+        const face = side(pointed);
+        const message = new RegExp(`face ${face} cannot be drafted, because it ends in a tip`);
+        expect(() => kernel.draft(pointed, face, deg(12), UP)).toThrow(message);
+        expect(() => kernel.draftWithHistory(pointed, face, deg(12), UP, [], HASH_BOUND)).toThrow(message);
+        expect(() => raw.draft(pointed, face, deg(12), 0, 0, 1)).toThrow(message);
+
+        const blunt = kernel.makeCone(5, 0.001, 21);
+        const drafted = kernel.draft(blunt, side(blunt), deg(12), UP);
+        expect(kernel.isValid(drafted)).toBe(true);
+        expect(kernel.getVolume(drafted)).toBeCloseTo(615.07, 1);
+    });
+
+    // The edge of the tip is on the side of the cone, and it ends at a corner of the flat face.
+    it("names the flat face of a half cone as a face it cannot draft", () => {
+        const half = kernel.cut(kernel.makeCone(5, 0, 10), kernel.translate(kernel.makeBox(20, 20, 40), 0, -10, -20));
+        const flat = kernel.getSubShapes(half, "face").find((f: number) => Math.abs(kernel.surfaceNormal(f, 0, 0).x) > 0.9);
+        const message = new RegExp(`face ${flat} cannot be drafted, because it ends in a tip`);
+        expect(() => kernel.draft(half, flat, deg(5), UP)).toThrow(message);
+        expect(() => kernel.draft(half, flat, deg(5), UP, BASE)).toThrow(message);
+    });
+
+    // The wall does not reach the tip, so it does not matter.
+    it("drafts the wall of a shape that has a tip somewhere else", () => {
+        const box = raisedCube();
+        const spike = kernel.translate(kernel.makeCone(3, 0, 5), 5, 5, 109);
+        const solid = kernel.fuse(box, spike);
+        const { x } = sideFaces(solid);
+        const drafted = kernel.draft(solid, x[0], deg(5), UP, BASE);
+        expect(kernel.isValid(drafted)).toBe(true);
+        expect(kernel.getVolume(solid) - kernel.getVolume(drafted)).toBeCloseTo(500 * Math.tan(deg(5)), 6);
+    });
+
     it("rejects mismatched angles and a zero pull direction on the raw surface", () => {
         const box = raisedCube();
         const { x } = sideFaces(box);

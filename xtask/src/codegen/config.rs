@@ -1080,13 +1080,13 @@ return store(maker.Shape());",
         setup_code: "\
 gp_Dir pullDir(dx, dy, dz);
 BRepOffsetAPI_DraftAngle maker(get(shapeId));
-maker.Add(TopoDS::Face(get(faceId)), pullDir, angleRad, gp_Pln());
+addDraftFace(maker, get(shapeId), get(faceId), faceId, pullDir, angleRad, gp_Pln(), \"draft\");
 maker.Build();
 if (!maker.IsDone()) {
     throw std::runtime_error(\"draft: operation failed\");
 }
 return store(maker.Shape());",
-        includes: &["BRepOffsetAPI_DraftAngle.hxx", "TopoDS.hxx", "gp_Dir.hxx", "gp_Pln.hxx"],
+        includes: &["BRepOffsetAPI_DraftAngle.hxx", "gp_Dir.hxx", "gp_Pln.hxx"],
         category: "modeling",
         return_type: ReturnType::ShapeId,
     },
@@ -1144,11 +1144,7 @@ for (size_t i = 0; i < faceIds.size(); ++i) {
     if (!std::isfinite(anglesRad[i]) || std::abs(anglesRad[i]) >= M_PI / 2) {
         throw std::runtime_error(\"draftFaces: draft angles must lie strictly between -90 and 90 degrees\");
     }
-    maker.Add(TopoDS::Face(face), pull, anglesRad[i], neutralPlane);
-    if (!maker.AddDone()) {
-        throw std::runtime_error(\"draftFaces: face \" + std::to_string(faceIds[i]) +
-                                 \" cannot be drafted\");
-    }
+    addDraftFace(maker, shape, face, faceIds[i], pull, anglesRad[i], neutralPlane, \"draftFaces\");
 }
 maker.Build();
 if (!maker.IsDone()) {
@@ -6870,11 +6866,7 @@ for (size_t i = 0; i < faceIds.size(); ++i) {
     if (!std::isfinite(anglesRad[i]) || std::abs(anglesRad[i]) >= M_PI / 2) {
         throw std::runtime_error(\"draftFacesWithHistory: draft angles must lie strictly between -90 and 90 degrees\");
     }
-    maker.Add(TopoDS::Face(face), pull, anglesRad[i], neutralPlane);
-    if (!maker.AddDone()) {
-        throw std::runtime_error(\"draftFacesWithHistory: face \" + std::to_string(faceIds[i]) +
-                                 \" cannot be drafted\");
-    }
+    addDraftFace(maker, shape, face, faceIds[i], pull, anglesRad[i], neutralPlane, \"draftFacesWithHistory\");
 }
 maker.Build();
 if (!maker.IsDone()) {
