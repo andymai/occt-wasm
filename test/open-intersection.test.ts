@@ -30,7 +30,7 @@ afterAll(() => kernel[Symbol.dispose]());
 const about = (x: number, y: number, z: number) => ({ point: { x: 0, y: 0, z: 0 }, direction: { x, y, z } });
 
 /** The volumes of fuse, cut and common agree with the volumes of the operands. */
-function expectPartition(a: number, b: number): void {
+function expectPartition(a: number, b: number): number {
     const [fused, rest, shared] = ["fuse", "cut", "common"].map((op) => {
         const result = kernel[op](a, b);
         expect(kernel.isValid(result)).toBe(true);
@@ -40,14 +40,22 @@ function expectPartition(a: number, b: number): void {
     expect(shared).toBeGreaterThan(0);
     expect(Math.abs(rest + shared - volumeA)).toBeLessThan(1e-3 * volumeA);
     expect(Math.abs(fused + shared - volumeA - volumeB)).toBeLessThan(1e-3 * volumeA);
+    return shared;
 }
 
 describe("tori that touch while they cross", () => {
     const ring = (radius: number, turn: number) =>
         kernel.rotate(kernel.rotate(kernel.makeTorus(radius, 4), about(1, 0, 0), Math.PI / 2), about(0, 0, 1), turn);
 
-    it.each([7, 7.5, 7.9, 8.1])("two rings of radius %d on one centre", (radius) => {
-        expectPartition(ring(radius, 0), ring(radius, Math.PI / 4));
+    // The common volumes come from a grid of points, and are correct to about 1%.
+    it.each([
+        [7, 1110],
+        [7.5, 1114],
+        [7.9, 1114.5],
+        [8.1, 1109.8],
+    ])("two rings of radius %d on one centre", (radius, common) => {
+        const shared = expectPartition(ring(radius, 0), ring(radius, Math.PI / 4));
+        expect(Math.abs(shared - common)).toBeLessThan(0.01 * common);
     });
 
     const slotted = () =>

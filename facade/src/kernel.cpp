@@ -719,7 +719,7 @@ double smallestSize(const NCollection_List<TopoDS_Shape>& shapes) {
     double smallest = std::numeric_limits<double>::infinity();
     for (const TopoDS_Shape& shape : shapes) {
         Bnd_Box box;
-        BRepBndLib::AddClose(shape, box);
+        BRepBndLib::Add(shape, box, false);
         if (!box.IsVoid() && !box.IsOpen()) {
             smallest = std::min(smallest, std::sqrt(box.SquareExtent()));
         }
