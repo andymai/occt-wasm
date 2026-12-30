@@ -2688,7 +2688,9 @@ for (size_t i = 0; i < supportedEdgeIds.size(); i++) {
     GeomAbs_Shape order;
     switch (supportOrders[i]) {
         case 1: order = GeomAbs_G1; break;
-        case 2: order = GeomAbs_G2; break;
+        // BRepFill_Filling reads the enum as a number of derivatives, where 2 is
+        // curvature. That is GeomAbs_C1; GeomAbs_G2 is 3, and it refuses it.
+        case 2: order = GeomAbs_C1; break;
         default:
             throw std::runtime_error(\"fillSurface: support order must be 1 (tangent) or 2 (curvature)\");
     }
