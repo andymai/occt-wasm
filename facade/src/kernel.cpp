@@ -673,6 +673,60 @@ void PlaneCurves::lend(const TopoDS_Edge& edge, const TopoDS_Face& face) {
     BRep_Builder().UpdateEdge(edge, curve, face, BRep_Tool::Tolerance(edge));
 }
 
+bool hasOpenCurve(const BOPDS_DS& intersection) {
+    const auto merged = [&](int vertex) {
+        int same = vertex;
+        return intersection.HasShapeSD(vertex, same) ? same : vertex;
+    };
+    // The ends of the curves, and if another edge continues from there on one of the faces.
+    std::unordered_map<int, bool> ends;
+    for (int i = 0; i < intersection.NbSourceShapes(); ++i) {
+        const BOPDS_ShapeInfo& info = intersection.ShapeInfo(i);
+        if (info.ShapeType() != TopAbs_FACE || !info.HasReference()) {
+            continue;
+        }
+        const BOPDS_FaceInfo& parts = intersection.FaceInfo(i);
+        if (parts.PaveBlocksSc().IsEmpty()) {
+            continue;
+        }
+        std::unordered_map<int, int> edgesAt;
+        for (const auto* blocks :
+             {&parts.PaveBlocksOn(), &parts.PaveBlocksIn(), &parts.PaveBlocksSc()}) {
+            for (const Handle(BOPDS_PaveBlock) & block : *blocks) {
+                ++edgesAt[merged(block->Pave1().Index())];
+                ++edgesAt[merged(block->Pave2().Index())];
+            }
+        }
+        // An edge that nothing crosses has no blocks.
+        for (TopExp_Explorer edges(info.Shape(), TopAbs_EDGE); edges.More(); edges.Next()) {
+            const int edge = intersection.Index(edges.Current());
+            if (edge >= 0 && !intersection.ShapeInfo(edge).HasReference()) {
+                for (const int vertex : intersection.ShapeInfo(edge).SubShapes()) {
+                    ++edgesAt[merged(vertex)];
+                }
+            }
+        }
+        for (const Handle(BOPDS_PaveBlock) & block : parts.PaveBlocksSc()) {
+            for (const int end : {block->Pave1().Index(), block->Pave2().Index()}) {
+                ends[merged(end)] |= edgesAt[merged(end)] > 1;
+            }
+        }
+    }
+    return std::any_of(ends.begin(), ends.end(), [](const auto& end) { return !end.second; });
+}
+
+double smallestSize(const NCollection_List<TopoDS_Shape>& shapes) {
+    double smallest = std::numeric_limits<double>::infinity();
+    for (const TopoDS_Shape& shape : shapes) {
+        Bnd_Box box;
+        BRepBndLib::Add(shape, box, false);
+        if (!box.IsVoid() && !box.IsOpen()) {
+            smallest = std::min(smallest, std::sqrt(box.SquareExtent()));
+        }
+    }
+    return std::isfinite(smallest) ? smallest : 0.0;
+}
+
 namespace {
 
 bool shellsAt(const TopoDS_Shape& solid, const NCollection_List<TopoDS_Shape>& openFaces,
