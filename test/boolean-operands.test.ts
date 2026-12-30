@@ -83,3 +83,59 @@ describe("a boolean and its operands", () => {
         expect(slice()).toBeCloseTo(before, 6);
     });
 });
+
+type Point = [x: number, y: number, z?: number];
+const at = ([x, y, z = 0]: Point) => ({ x, y, z });
+const line = (from: Point, to: Point): number => kernel.makeLineEdge(at(from), at(to));
+
+/** A solid from a rectangle at z = 0 to a circle at the height `h`. */
+function rectangleToCircle(x: number, y: number, h: number, radius: number): number {
+    const corners: Point[] = [[-x, -y], [x, -y], [x, y], [-x, y]];
+    const base = kernel.makeWire(corners.map((corner, i) => line(corner, corners[(i + 1) % 4]!)));
+    const top = kernel.makeWire([kernel.makeCircleEdge(at([0, 0, h]), at([0, 0, 1]), radius)]);
+    return kernel.loft([base, top], true, true);
+}
+
+// OCCT needs what it writes into the operands to give the right result for these shapes.
+describe("a boolean that needs wider tolerances in its operands", () => {
+    it("splits a rounded box and a loft with a fuzzy value", () => {
+        const box = kernel.translate(kernel.makeBox(10, 6, 3), -3, 0, 0);
+        const rounded = kernel.fillet(box, kernel.getSubShapes(box, "edge"), 1.1288337612524628);
+        const loft = kernel.translate(rectangleToCircle(5, 7, 3, 5), -1.01343, 6.00326, 0.01317);
+        const volumes = [BooleanOp.Fuse, BooleanOp.Cut, BooleanOp.Common].map((op) =>
+            kernel.getVolume(kernel.booleanOp(op, [rounded], [loft], { fuzzyValue: 0.03 }).result),
+        );
+        [383.26, 57.98, 103.11].forEach((volume, op) => expect(volumes[op], BooleanOp[op]).toBeCloseTo(volume, 1));
+    });
+
+    it("fuses two prisms with curved sides to a valid solid", () => {
+        const spline = (...points: Point[]): number => kernel.interpolatePoints(points.map(at));
+        const prism = (edges: number[]): number => kernel.extrude(kernel.makeFace(kernel.makeWire(edges)), 0, 0, 3);
+        const a = prism([
+            line([0, 0], [8, 0]),
+            line([8, 0], [8, 14]),
+            spline([8, 14], [6, 14], [4, 14.26], [2, 13.79], [0, 14]),
+            spline([0, 14], [2, 12], [-0.58, 10], [0.3, 8], [0, 0]),
+        ]);
+        const top: Point[] = [[9, 13], [6, 14], [3, 14], [0, 13]];
+        const b = prism([
+            line([0, 0], [9, 0]),
+            line([9, 0], [9, 13]),
+            kernel.makeBezierEdge(top.map(at)),
+            line([0, 13], [0, 0]),
+        ]);
+        const both = kernel.fuse(kernel.translate(a, 3, 1, 0), kernel.translate(b, 6, 2, 0));
+        expect(kernel.isValid(both)).toBe(true);
+        expect(kernel.getVolume(both)).toBeCloseTo(444.83, 1);
+    });
+
+    it("fuses a loft with the same loft after a half turn, and leaves both as they were", () => {
+        const loft = rectangleToCircle(7.5, 9.5, 4, 6);
+        const turned = kernel.rotate(loft, { point: at([0, 0]), direction: at([0, 0, 1]) }, Math.PI);
+        const before = [loft, turned].map((shape) => kernel.toBREP(shape));
+        const both = kernel.fuse(loft, turned);
+        expect(kernel.isValid(both)).toBe(true);
+        expect(kernel.getVolume(both)).toBeCloseTo(774.25, 1);
+        expect([loft, turned].map((shape) => kernel.toBREP(shape))).toEqual(before);
+    });
+});

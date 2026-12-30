@@ -108,11 +108,14 @@ describe("shapes that almost touch, with a right first result", () => {
         });
     }
 
-    it("fuse keeps a ring around a ball that is 0.00001 larger than its tube", () => {
+    it("a ring around a ball that is 0.00001 larger than its tube", () => {
         const ring = kernel.makeTorus(8, 2.0345838498324156);
         const ball = kernel.translate(kernel.makeSphere(2.034595986905371), 8, 0, 0);
         const volume = 2 * Math.PI ** 2 * 8 * 2.0345838498324156 ** 2;
-        expect(Math.abs(kernel.getVolume(kernel.fuse(ring, ball)) - volume)).toBeLessThan(1e-2);
+        const shared = (4 / 3) * Math.PI * 2.0345838498324156 ** 3;
+        for (const [op, want] of [["fuse", volume], ["cut", volume - shared], ["common", shared]] as const) {
+            expect(Math.abs(kernel.getVolume(kernel[op](ring, ball)) - want), op).toBeLessThan(1e-2);
+        }
     });
 
     it("two ellipsoids that are inside out", () => {
@@ -155,11 +158,12 @@ describe("two lofts that cross from a point where their edges meet", () => {
         calls.forEach((call) => expect(call).toThrow(failure));
     }, 120_000);
 
-    it("fuse and common throw for two lofts that share a part of a straight edge, and cut is right", () => {
+    it("common throws for two lofts that share a part of a straight edge, and the others are right", () => {
         const solid = loft(8, 5, 7, 3);
         const other = kernel.translate(loft(7, 6, 6, 4), -3, 1, 0);
-        ["fuse", "common"].forEach((op) => expect(() => kernel[op](solid, other)).toThrow(message));
-        // A grid of 160 x 160 rays through a mesh of the lofts gives 204.60.
+        expect(() => kernel.common(solid, other)).toThrow(message);
+        // A grid of 160 x 160 rays through a mesh of the lofts gives 827.79 and 204.60.
+        expect(kernel.getVolume(kernel.fuse(solid, other))).toBeCloseTo(827.95, 1);
         expect(kernel.getVolume(kernel.cut(solid, other))).toBeCloseTo(204.62, 1);
         expectPartition(solid, kernel.translate(other, 0, 0, 0.5));
     });

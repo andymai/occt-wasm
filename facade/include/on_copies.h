@@ -4,37 +4,51 @@
 #include <BOPAlgo_PaveFiller.hxx>
 #include <BOPDS_DS.hxx>
 #include <BRepCheck_Analyzer.hxx>
+#include <BRepTools_History.hxx>
+#include <BRep_CurveRepresentation.hxx>
+#include <BRep_TEdge.hxx>
+#include <BRep_TVertex.hxx>
 #include <Message_ProgressRange.hxx>
 #include <NCollection_List.hxx>
 #include <Standard_Failure.hxx>
 #include <TopoDS_Shape.hxx>
 
 #include <algorithm>
-#include <functional>
 #include <vector>
 
-class TopoDS_Edge;
-class TopoDS_Face;
-
-// The curves of edges on the flat faces of a boolean. OCCT stores them itself, but not in a
-// boolean that leaves its operands alone. That one calculates the same curves again for each use,
-// and takes a third longer on boxes.
-class PlaneCurves {
+// The operands of a boolean, while OCCT writes into them: wider tolerances, and curves of edges on
+// faces. OCCT can also work without that, but then it gives a wrong result for some shapes.
+class BorrowedOperands {
   public:
-    PlaneCurves() = default;
-    PlaneCurves(const PlaneCurves&) = delete;
-    PlaneCurves& operator=(const PlaneCurves&) = delete;
-    // Takes the curves back from the operands.
-    ~PlaneCurves();
+    explicit BorrowedOperands(const NCollection_List<TopoDS_Shape>& operands);
+    BorrowedOperands(const BorrowedOperands&) = delete;
+    BorrowedOperands& operator=(const BorrowedOperands&) = delete;
+    ~BorrowedOperands() {
+        restore();
+    }
 
-    void lendTo(const NCollection_List<TopoDS_Shape>& operands);
-    // Edges that the intersection made keep their curves. The others get them on loan.
-    void addToIntersection(BOPDS_DS& intersection);
+    // Makes the operands as they were. The result keeps what OCCT wrote: it gets copies of the
+    // vertices and edges that changed, and `history` gets the shapes that this replaces.
+    TopoDS_Shape giveBack(const TopoDS_Shape& result, BRepTools_History& history);
+    void restore();
 
   private:
-    void lend(const TopoDS_Edge& edge, const TopoDS_Face& face);
-
-    std::vector<std::function<void()>> undo_;
+    struct Flags {
+        bool isModified, isChecked;
+    };
+    struct Vertex {
+        Handle(BRep_TVertex) stored;
+        double tolerance;
+        Flags flags;
+    };
+    struct Edge {
+        Handle(BRep_TEdge) stored;
+        double tolerance;
+        Flags flags;
+        NCollection_List<Handle(BRep_CurveRepresentation)> curves;
+    };
+    std::vector<Vertex> vertices_;
+    std::vector<Edge> edges_;
 };
 
 // Where two faces cross, the curve between them ends only at the border of one of the faces. This
@@ -72,13 +86,16 @@ bool losesCrossing(BOPDS_DS& intersection, const TopoDS_Shape& result);
 // If two faces cross from a point where their edges meet. OCCT does not split the curve at that
 // point, and it can lose the faces there, for example when the edges are partly the same.
 bool crossesWhereEdgesMeet(BOPDS_DS& intersection);
+// If the box of the result shows that a complete solid is missing, or that one is there too much.
+// Where two solids almost touch, OCCT can find no curve, and then takes one to be in the other.
+bool hasWrongExtent(const SolidBoolean& boolean);
 // If the result of a boolean of solids agrees with the operands at points near the faces. This is
 // also true for what it cannot check: shells, faces, and solids that are inside out.
 bool agreesWithOperands(const SolidBoolean& boolean);
 
-// A boolean that leaves its operands as they were. OCCT writes wider tolerances into them unless
-// it is told to copy what it changes. The arena still holds the operands, and other shapes share
-// their faces, edges and vertices, so a later call would read those tolerances.
+// A boolean that leaves its operands as they were. The arena still holds them, and other shapes
+// share their faces, edges and vertices, so a later call would read the tolerances that OCCT
+// writes into them.
 //
 // The two-shape constructors of `Boolean` build at once, without the copies. Use
 // `SetArguments`, `SetTools` and `Build`.
@@ -87,49 +104,61 @@ template <class Boolean> class OnCopies : public Boolean {
     using Boolean::Boolean;
 
     void Build(const Message_ProgressRange& range = Message_ProgressRange()) override {
-        PlaneCurves curves;
-        curves.lendTo(this->myArguments);
-        curves.lendTo(this->myTools);
-
         NCollection_List<TopoDS_Shape> operands = this->myArguments;
         for (const TopoDS_Shape& tool : this->myTools) {
             operands.Append(tool);
         }
+        // For `SimplifyResult`, which must not change the faces that the result shares.
         this->SetNonDestructive(true);
-        buildOnce(operands, curves, range);
-        if (this->HasErrors() || this->Operation() == BOPAlgo_SECTION) {
+
+        BorrowedOperands borrowed(operands);
+        buildOnce(operands, range);
+        if (this->HasErrors()) {
             return;
         }
         BOPDS_DS& found = *this->myDSFiller->PDS();
-        const bool isOpen = hasOpenCurve(found);
+        const bool isSolid = this->Operation() != BOPAlgo_SECTION;
+        const bool isOpen = isSolid && hasOpenCurve(found);
+        const bool isSwallowed = isSolid && !isOpen && hasWrongExtent(boolean());
         const bool canLoseFaces =
-            isOpen || (losesCrossing(found, this->Shape()) && crossesWhereEdgesMeet(found));
-        if (!canLoseFaces || agrees()) {
+            isOpen || isSwallowed ||
+            (isSolid && losesCrossing(found, this->Shape()) && crossesWhereEdgesMeet(found));
+        this->myShape = borrowed.giveBack(this->myShape, *this->myHistory);
+        if (!canLoseFaces || agreesWithOperands(boolean())) {
             return;
         }
 
         // A wider tolerance closes the curves, and joins edges that lie a little apart.
         const double given = this->myFuzzyValue;
-        const double size = isOpen ? smallestSize(operands) : 0.0;
-        for (const double fuzzy : {isOpen ? 1e-5 * size : 1e-6, isOpen ? 1e-4 * size : 1e-5}) {
+        const double size = isOpen || isSwallowed ? smallestSize(operands) : 0.0;
+        const std::vector<double> wider = isOpen        ? std::vector{1e-5 * size, 1e-4 * size}
+                                          : isSwallowed ? std::vector{1e-6, 3e-5, 1e-4 * size}
+                                                        : std::vector{1e-6, 1e-5};
+        for (const double fuzzy : wider) {
             if (fuzzy <= given) {
                 continue;
             }
             this->SetFuzzyValue(fuzzy);
-            buildOnce(operands, curves, range);
+            buildOnce(operands, range);
             this->SetFuzzyValue(given);
-            if (!this->HasErrors() && BRepCheck_Analyzer(this->Shape()).IsValid() && agrees()) {
+            if (this->HasErrors()) {
+                borrowed.restore();
+                continue;
+            }
+            this->myShape = borrowed.giveBack(this->myShape, *this->myHistory);
+            if (BRepCheck_Analyzer(this->Shape()).IsValid() && agreesWithOperands(boolean())) {
                 return;
             }
         }
-        throw Standard_Failure(isOpen ? "the shapes almost touch where they cross, and OCCT found "
-                                        "only a part of their intersection"
-                                      : "the shapes cross from a point where their edges meet, and "
-                                        "OCCT cannot split their faces there");
+        throw Standard_Failure(size > 0.0
+                                   ? "the shapes almost touch where they cross, and OCCT found "
+                                     "only a part of their intersection"
+                                   : "the shapes cross from a point where their edges meet, and "
+                                     "OCCT cannot split their faces there");
     }
 
   private:
-    void buildOnce(const NCollection_List<TopoDS_Shape>& operands, PlaneCurves& curves,
+    void buildOnce(const NCollection_List<TopoDS_Shape>& operands,
                    const Message_ProgressRange& range) {
         this->NotDone();
         this->Clear();
@@ -137,7 +166,6 @@ template <class Boolean> class OnCopies : public Boolean {
         if (this->HasErrors()) {
             return;
         }
-        curves.addToIntersection(*this->myDSFiller->PDS());
 
         // The base class deletes the intersection only while it is marked as its own.
         struct Keep {
@@ -152,9 +180,9 @@ template <class Boolean> class OnCopies : public Boolean {
         Boolean::Build(range);
     }
 
-    bool agrees() {
-        return agreesWithOperands({*this->myDSFiller, this->myArguments, this->myTools,
-                                   this->Operation(), this->Shape()});
+    SolidBoolean boolean() {
+        return {*this->myDSFiller, this->myArguments, this->myTools, this->Operation(),
+                this->Shape()};
     }
 
     // What `IntersectShapes` of the base class does, with a `CurveFiller`.
@@ -166,7 +194,6 @@ template <class Boolean> class OnCopies : public Boolean {
         this->myDSFiller->SetArguments(operands);
         this->myDSFiller->SetRunParallel(this->myRunParallel);
         this->myDSFiller->SetFuzzyValue(this->myFuzzyValue);
-        this->myDSFiller->SetNonDestructive(this->myNonDestructive);
         this->myDSFiller->SetGlue(this->myGlue);
         this->myDSFiller->SetUseOBB(this->myUseOBB);
         this->SetAttributes();
