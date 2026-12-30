@@ -1,0 +1,19 @@
+ts/package-lock.json
+  s_3930112fd78d0b::t_e44e601d90b313 130-132,136-137,277-279,984-986,990-991,1302-1304,1541-1543,1547-1548
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "919f82503e8e485d16ae06958626215eee666aea",
+  "prompts": {},
+  "sessions": {
+    "s_3930112fd78d0b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4d04feba-b8a6-4a0a-98cc-3c2b5296e400",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
