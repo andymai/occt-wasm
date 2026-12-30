@@ -63,4 +63,14 @@ describe("tori that touch while they cross", () => {
         const moved = kernel.translate(kernel.makeTorus(10, 3), 0.1, 0, 0);
         expect(() => kernel[op](slotted(), moved)).toThrow(/found only a part of their intersection/);
     });
+
+    it("booleanOp gives BOOLEAN_FAILED, as cut does", () => {
+        const moved = kernel.translate(kernel.makeTorus(10, 3), 0.1, 0, 0);
+        expect(() => kernel.booleanOp(1, [slotted()], [moved])).toThrow(
+            expect.objectContaining({
+                code: "BOOLEAN_FAILED",
+                message: expect.stringContaining("found only a part of their intersection"),
+            }),
+        );
+    });
 });
