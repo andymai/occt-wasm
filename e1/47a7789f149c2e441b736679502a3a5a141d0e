@@ -1,0 +1,30 @@
+facade/src/kernel.cpp
+  s_3930112fd78d0b::t_b8a1a5a6d4e963 757-765,767-771,789-790,815,818,822,825-828
+  s_3930112fd78d0b::t_2238942c5671b4 785,823-824
+  s_3930112fd78d0b::t_d4572e65baaf7d 755-756,766,772-784,786-788,820-821
+  s_3930112fd78d0b::t_06444efde63e08 72
+  s_3930112fd78d0b::t_1a561f228ae5c4 57,76
+facade/include/on_copies.h
+  s_3930112fd78d0b::t_b8a1a5a6d4e963 48-50
+  s_3930112fd78d0b::t_d4572e65baaf7d 59-61,161-163
+test/touch-point.test.ts
+  s_3930112fd78d0b::t_b8a1a5a6d4e963 1-48,52,59
+  s_3930112fd78d0b::t_d4572e65baaf7d 60-73
+  s_3930112fd78d0b::t_06444efde63e08 49-51,53-58
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e147a7789f149c2e441b736679502a3a5a141d0e",
+  "prompts": {},
+  "sessions": {
+    "s_3930112fd78d0b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4d04feba-b8a6-4a0a-98cc-3c2b5296e400",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
