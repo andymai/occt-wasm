@@ -1,5 +1,23 @@
 # Changelog
 
+## [8.11.0](https://github.com/andymai/occt-wasm/compare/crate-v8.10.3...crate-v8.11.0) (2026-12-31)
+
+
+### Features
+
+* **facade:** add closestPoints to get the two nearest points of two shapes ([#716](https://github.com/andymai/occt-wasm/issues/716)) ([f6c2419](https://github.com/andymai/occt-wasm/commit/f6c24195fafbc03f68ea68e32c42c1aa68bd95e9))
+
+
+### Bug Fixes
+
+* **booleans:** give an error where OCCT misses a curve between curved faces ([#713](https://github.com/andymai/occt-wasm/issues/713)) ([6220c0f](https://github.com/andymai/occt-wasm/commit/6220c0f8d157b2b4272dc8870ebeb6f63d98dd95))
+* **facade:** round edges that lie next to a flat edge ([#707](https://github.com/andymai/occt-wasm/issues/707)) ([140705b](https://github.com/andymai/occt-wasm/commit/140705b4428d0cd2a79662356161c637182c2aa2))
+
+
+### Performance
+
+* **booleans:** make booleans with a screw thread fast again ([#709](https://github.com/andymai/occt-wasm/issues/709)) ([ff73abb](https://github.com/andymai/occt-wasm/commit/ff73abb40e89e41571dbe1426d835d2b1311e76e))
+
 ## [8.10.3](https://github.com/andymai/occt-wasm/compare/crate-v8.10.2...crate-v8.10.3) (2026-12-30)
 
 
