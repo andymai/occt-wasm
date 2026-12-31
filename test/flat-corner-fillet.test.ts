@@ -107,11 +107,10 @@ describe("fillet of a fuse with flat edges in the floor", () => {
     const solidOf = (compound: number): number => kernel.getSubShapes(compound, "solid")[0];
     const floorOf = (solid: number): number[] =>
         edgesOf(solid).filter((edge) => kernel.getBoundingBox(edge, false).zmax < 0.1);
-    const floorAt = (solid: number, y: number): number[] =>
-        floorOf(solid).filter((edge) => {
-            const { ymin, ymax } = kernel.getBoundingBox(edge, false);
-            return Math.abs(ymin - y) < 1e-3 && Math.abs(ymax - y) < 1e-3;
-        });
+    const floorAt = (solid: number, y: number): number[] => floorOf(solid).filter((edge) => {
+        const { ymin, ymax } = kernel.getBoundingBox(edge, false);
+        return Math.abs(ymin - y) < 1e-3 && Math.abs(ymax - y) < 1e-3;
+    });
 
     /** Each fillet call, with one radius and with a radius for each edge. */
     const fillets = (solid: number, edges: number[], radius: number): number[] => {

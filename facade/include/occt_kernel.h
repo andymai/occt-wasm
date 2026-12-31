@@ -312,8 +312,7 @@ struct FilletBase {
     Handle(BRepTools_History) history;
     // The edges to round, on `solid`. A flat edge is null, because it has nothing to round.
     std::vector<TopoDS_Edge> edges;
-    // How many flat edges are gone.
-    int merged = 0;
+    int merged = 0; // How many flat edges are gone.
 };
 // Removes flat edges before a fillet of `edges`. The two faces of a flat edge are parts of one
 // plane, as between two triangles of a mesh, or of one cylinder.

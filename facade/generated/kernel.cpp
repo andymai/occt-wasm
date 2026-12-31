@@ -1136,9 +1136,8 @@ struct FilletBuild {
 /// other flat edges gone. They are not all gone at first, because the caller can use the faces
 /// that they part.
 static FilletBuild buildFillet(const TopoDS_Shape& solid, const std::vector<uint32_t>& edgeIds,
-                               const std::vector<TopoDS_Edge>& edges,
-                               std::vector<double> starts, std::vector<double> ends,
-                               const std::string& op, bool repair) {
+                               const std::vector<TopoDS_Edge>& edges, std::vector<double> starts,
+                               std::vector<double> ends, const std::string& op, bool repair) {
     const bool isEven = ends.empty();
     if (isEven) starts = ends = std::vector<double>(edges.size(), starts.at(0));
     const auto fillet = [&](FilletBase base) -> FilletBuild {
@@ -1153,8 +1152,7 @@ static FilletBuild buildFillet(const TopoDS_Shape& solid, const std::vector<uint
         if (!maker->IsDone()) {
             throw std::runtime_error(filletFailure(*maker, edgeIds, on, op.c_str()));
         }
-        TopoDS_Shape shape =
-            validateFilletResult(unwrapSingletonSolid(maker->Shape()), solid, op.c_str(), repair);
+        TopoDS_Shape shape = validateFilletResult(unwrapSingletonSolid(maker->Shape()), solid, op.c_str(), repair);
         return {std::move(base), std::move(maker), shape};
     };
     std::exception_ptr failure;

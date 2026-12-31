@@ -3776,7 +3776,8 @@ using ShapeNeighbours = NCollection_IndexedDataMap<TopoDS_Shape, NCollection_Lis
 // How far a fillet of `radius` goes from `edge` on its two faces.
 double filletReach(const TopoDS_Edge& edge, const NCollection_List<TopoDS_Shape>& faces,
                    double radius) {
-    const TopoDS_Face &one = TopoDS::Face(faces.First()), &other = TopoDS::Face(faces.Last());
+    const TopoDS_Face& one = TopoDS::Face(faces.First());
+    const TopoDS_Face& other = TopoDS::Face(faces.Last());
     const BRepAdaptor_Curve curve(edge);
     const double first = curve.FirstParameter(), last = curve.LastParameter();
     double widest = 1.0;
@@ -3898,25 +3899,29 @@ FilletBase mergeFlatEdges(const TopoDS_Shape& solid, const std::vector<TopoDS_Ed
         }
     }
 
-    // Adds the faces that the edges `through` join to `faces`.
-    const auto spread = [&facesOf](ShapeSet faces, const ShapeSet& through) {
-        for (int i = 1; i <= faces.Extent(); ++i) {
-            for (TopExp_Explorer at(faces.FindKey(i), TopAbs_EDGE); at.More(); at.Next()) {
+    for (const TopoDS_Shape& edge : flat) {
+        beside.Add(facesOf.FindFromKey(edge).First());
+    }
+    // Faces that become one get one number. A flat edge that stays between them would keep them
+    // apart.
+    const ShapeSet& through = which == FlatEdges::Beside ? inPlane : flat;
+    NCollection_IndexedDataMap<TopoDS_Shape, int, TopTools_ShapeMapHasher> group;
+    int next = 1;
+    for (const TopoDS_Shape& start : beside) {
+        group.Add(start, next);
+        for (const int number = next; next <= group.Extent(); ++next) {
+            for (TopExp_Explorer at(group.FindKey(next), TopAbs_EDGE); at.More(); at.Next()) {
                 if (through.Contains(at.Current())) {
-                    faces.Add(facesOf.FindFromKey(at.Current()).First());
-                    faces.Add(facesOf.FindFromKey(at.Current()).Last());
+                    group.Add(facesOf.FindFromKey(at.Current()).First(), number);
+                    group.Add(facesOf.FindFromKey(at.Current()).Last(), number);
                 }
             }
         }
-        return faces;
-    };
-    const ShapeSet gone = which == FlatEdges::Beside ? spread(beside, inPlane) : ShapeSet();
-    // A flat edge that stays between two faces that become one would keep them apart.
+    }
     for (const TopoDS_Shape& edge : inPlane) {
-        ShapeSet side;
-        side.Add(facesOf.FindFromKey(edge).First());
-        const TopoDS_Shape& other = facesOf.FindFromKey(edge).Last();
-        if (flat.Contains(edge) || gone.Contains(other) || spread(side, flat).Contains(other)) {
+        const int* one = group.Seek(facesOf.FindFromKey(edge).First());
+        const int* other = group.Seek(facesOf.FindFromKey(edge).Last());
+        if (one != nullptr && other != nullptr && *one == *other) {
             flat.Add(edge);
         }
     }
