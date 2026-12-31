@@ -276,6 +276,7 @@ EMSCRIPTEN_BINDINGS(occt_wasm) {
         .function("subShapeCount", &OcctKernel::subShapeCount)
         .function("subShapeHashes", &OcctKernel::subShapeHashes)
         .function("distanceBetween", &OcctKernel::distanceBetween)
+        .function("closestPoints", &OcctKernel::closestPoints)
         .function("isSame", &OcctKernel::isSame)
         .function("isEqual", &OcctKernel::isEqual)
         .function("isNull", &OcctKernel::isNull)

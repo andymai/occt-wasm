@@ -3271,6 +3271,25 @@ return dist.Value();",
         return_type: ReturnType::Double,
     },
     MethodSpec {
+        name: "closestPoints",
+        kind: MethodKind::CustomBody,
+        params: &[FacadeParam::ShapeId("a"), FacadeParam::ShapeId("b")],
+        occt_class: "",
+        ctor_args: "",
+        // Returns [distance, aX, aY, aZ, bX, bY, bZ].
+        setup_code: "\
+BRepExtrema_DistShapeShape dist(get(a), get(b));
+if (!dist.IsDone() || dist.NbSolution() == 0) {
+    throw std::runtime_error(\"closestPoints: computation failed\");
+}
+const gp_Pnt onA = dist.PointOnShape1(1);
+const gp_Pnt onB = dist.PointOnShape2(1);
+return {dist.Value(), onA.X(), onA.Y(), onA.Z(), onB.X(), onB.Y(), onB.Z()};",
+        includes: &["BRepExtrema_DistShapeShape.hxx", "gp_Pnt.hxx"],
+        category: "topology",
+        return_type: ReturnType::VectorDouble,
+    },
+    MethodSpec {
         name: "isSame",
         kind: MethodKind::CustomBody,
         params: &[FacadeParam::ShapeId("a"), FacadeParam::ShapeId("b")],

@@ -1,0 +1,66 @@
+import { describe, it, expect, beforeAll, afterEach, afterAll } from "vitest";
+import { resolve, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { OcctKernel, type OcctModuleFactory, type ShapeHandle, type Vec3 } from "../ts/src/index.ts";
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const jsPath = resolve(__dirname, "../dist/occt-wasm.js");
+const wasmPath = resolve(__dirname, "../dist/occt-wasm.wasm");
+
+let kernel: OcctKernel;
+
+beforeAll(async () => {
+    const createModule = ((await import(jsPath)) as { default: OcctModuleFactory }).default;
+    kernel = await OcctKernel.init({ createModule, wasm: wasmPath });
+}, 30_000);
+afterEach(() => kernel.releaseAll());
+afterAll(() => kernel?.[Symbol.dispose]());
+
+const apart = (a: Vec3, b: Vec3): number => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+
+describe("closestPoints", () => {
+    it.each([
+        [11.00771, 10], [11.00771, 92.145], [12, 10], [30, 10], [30, 200],
+    ])("cylinders of radius 5 and 6 at a distance of %d and an angle of %d", (distance, degrees) => {
+        const angle = (degrees * Math.PI) / 180;
+        const [x, y] = [Math.cos(angle), Math.sin(angle)];
+        const other = kernel.translate(kernel.makeCylinder(6, 10), distance * x, distance * y, 0);
+        const found = kernel.closestPoints(kernel.makeCylinder(5, 10), other);
+
+        expect(found.distance).toBeCloseTo(distance - 11, 6);
+        expect(apart(found.pointOnA, found.pointOnB)).toBeCloseTo(found.distance, 6);
+        expect(found.pointOnA.x).toBeCloseTo(5 * x, 4);
+        expect(found.pointOnA.y).toBeCloseTo(5 * y, 4);
+        expect(found.pointOnB.x).toBeCloseTo((distance - 6) * x, 4);
+        expect(found.pointOnB.y).toBeCloseTo((distance - 6) * y, 4);
+    });
+
+    it("gives the points in the order of the shapes", () => {
+        const box = kernel.makeBox(10, 10, 10);
+        const ball = kernel.translate(kernel.makeSphere(2), 5, 5, 20);
+        const [there, back] = [kernel.closestPoints(box, ball), kernel.closestPoints(ball, box)];
+        for (const [onBox, onBall] of [[there.pointOnA, there.pointOnB], [back.pointOnB, back.pointOnA]]) {
+            expect(apart(onBox!, { x: 5, y: 5, z: 10 })).toBeLessThan(1e-6);
+            expect(apart(onBall!, { x: 5, y: 5, z: 18 })).toBeLessThan(1e-6);
+        }
+    });
+
+    it("gives one point for both shapes where they touch or overlap", () => {
+        const box = kernel.makeBox(10, 10, 10);
+        const others: ShapeHandle[] = [
+            kernel.makeVertex(5, 5, 5),
+            kernel.translate(kernel.makeBox(10, 10, 10), 10, 0, 0),
+            kernel.translate(kernel.makeCylinder(3, 20), 5, 5, -5),
+        ];
+        for (const other of others) {
+            const found = kernel.closestPoints(box, other);
+            expect(found.distance).toBe(0);
+            expect(apart(found.pointOnA, found.pointOnB)).toBeLessThan(1e-6);
+        }
+    });
+
+    it("throws for a shape without geometry", () => {
+        const nothing = kernel.makeCompound([]);
+        expect(() => kernel.closestPoints(kernel.makeBox(1, 1, 1), nothing)).toThrow(/closestPoints/);
+    });
+});

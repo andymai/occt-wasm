@@ -107,6 +107,7 @@ export interface OcctWorkerProxy {
     subShapesIndexed(shape: ShapeHandle, part: ShapeHandle, type: SubShapeType): Promise<number[]>;
     ancestorsIndexed(shape: ShapeHandle, subType: Exclude<SubShapeType, "compound">, ancestorType: Exclude<SubShapeType, "vertex">): Promise<IndexedAncestors>;
     distanceBetween(a: ShapeHandle, b: ShapeHandle): Promise<number>;
+    closestPoints(a: ShapeHandle, b: ShapeHandle): Promise<{ distance: number; pointOnA: Vec3; pointOnB: Vec3 }>;
     isSame(a: ShapeHandle, b: ShapeHandle): Promise<boolean>;
     isNull(shape: ShapeHandle): Promise<boolean>;
     shapeOrientation(shape: ShapeHandle): Promise<ShapeOrientation>;

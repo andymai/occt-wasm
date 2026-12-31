@@ -835,6 +835,7 @@ class OcctKernel {
     std::vector<int> subShapeHashes(uint32_t id, const std::string& shapeType, int hashUpperBound);
     uint32_t downcast(uint32_t id, const std::string& targetType);
     double distanceBetween(uint32_t a, uint32_t b);
+    std::vector<double> closestPoints(uint32_t a, uint32_t b);
     bool isSame(uint32_t a, uint32_t b);
     bool isEqual(uint32_t a, uint32_t b);
     bool isNull(uint32_t id);

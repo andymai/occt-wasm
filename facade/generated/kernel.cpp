@@ -4090,6 +4090,20 @@ double OcctKernel::distanceBetween(uint32_t a, uint32_t b) {
     }
 }
 
+std::vector<double> OcctKernel::closestPoints(uint32_t a, uint32_t b) {
+    try {
+        BRepExtrema_DistShapeShape dist(get(a), get(b));
+        if (!dist.IsDone() || dist.NbSolution() == 0) {
+            throw std::runtime_error("closestPoints: computation failed");
+        }
+        const gp_Pnt onA = dist.PointOnShape1(1);
+        const gp_Pnt onB = dist.PointOnShape2(1);
+        return {dist.Value(), onA.X(), onA.Y(), onA.Z(), onB.X(), onB.Y(), onB.Z()};
+    } catch (const Standard_Failure& e) {
+        throw std::runtime_error(failureMessage("closestPoints", e));
+    }
+}
+
 bool OcctKernel::isSame(uint32_t a, uint32_t b) {
     try {
         return get(a).IsSame(get(b));
