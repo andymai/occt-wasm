@@ -318,10 +318,10 @@ struct FilletBase {
 // Removes flat edges before a fillet of `edges`. The two faces of a flat edge are parts of one
 // plane, as between two triangles of a mesh, or of one cylinder.
 //
-// When one of them ends at a corner of the fillet, or the fillet reaches it, OCCT often builds a
-// wrong blend or stops with a WASM trap. `InReach` then removes all of them on that surface and on
-// the surfaces beside the fillet. `InPlanes` does this only for planes, because OCCT cannot round
-// each whole cylinder. `Beside` removes those in the planes beside the fillet in each case.
+// Where one of them ends at a corner of the fillet, or the fillet reaches it, OCCT often builds a
+// wrong blend or stops with a WASM trap. `InReach` removes these edges. `InPlanes` keeps those of a
+// cylinder, because OCCT cannot round each whole cylinder. `Beside` removes all the flat edges in
+// the planes beside the fillet.
 //
 // Edges that go on in one line where a flat edge ended become one edge, when their radii are the
 // same. A piece that is shorter than the radius also gives a wrong blend.

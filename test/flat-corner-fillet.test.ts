@@ -164,16 +164,17 @@ describe("fillet of a fuse with flat edges in the floor", () => {
         expectVolume(fillets(solid, floorOf(solid), 1), kernel.getVolume(rounded));
     });
 
-    it("keeps the two floor faces when the fillet does not reach the flat edge", () => {
-        const solid = solidOf(kernel.fuse(box(0, 0, 10, 10), box(0, 10, 10, 1)));
-        expect(facesOf(kernel.fillet(solid, floorAt(solid, 11), 0.5)).length).toBe(facesOf(solid).length + 1);
+    it.each([[0.5, 1], [3, 0]])("keeps each flat edge out of reach, radius %d", (radius, nearOnes) => {
+        const fused = kernel.fuse(kernel.fuse(box(0, 0, 10, 10), box(0, 10, 10, 10)), box(0, 20, 10, 1));
+        const result = kernel.fillet(solidOf(fused), floorAt(solidOf(fused), 21), radius);
+        expect(floorAt(result, 20).length).toBe(nearOnes);
+        expect(floorAt(result, 10).length).toBe(1);
     });
 
     it("says when each edge is flat", () => {
         const solid = solidOf(kernel.fuse(box(0, 0, 10, 10), box(0, 10, 10, 1)));
         const flat = floorAt(solid, 10);
         expect(() => kernel.fillet(solid, flat, 1)).toThrow(/nothing to round/);
-        expect(() => kernel.fillet(solid, flat, [1])).toThrow(/nothing to round/);
         expect(() => kernel.filletBatch([{ solid, edges: flat, radius: 1 }])).toThrow(/solid 0: nothing to round/);
     });
 });

@@ -3853,7 +3853,7 @@ FilletBase mergeFlatEdges(const TopoDS_Shape& solid, const std::vector<TopoDS_Ed
     }
     ShapeNeighbours edgesOf;
     TopExp::MapShapesAndUniqueAncestors(solid, TopAbs_VERTEX, TopAbs_EDGE, edgesOf);
-    ShapeSet flat, faces, keptVertices;
+    ShapeSet flat, beside, keptVertices;
     for (int chain = 1; chain <= chains.NbContours(); ++chain) {
         std::set<double> radii;
         for (size_t i = 0; i < base.edges.size(); ++i) {
@@ -3863,10 +3863,9 @@ FilletBase mergeFlatEdges(const TopoDS_Shape& solid, const std::vector<TopoDS_Ed
         }
         for (int i = 1; i <= chains.NbEdges(chain); ++i) {
             const TopoDS_Edge& edge = chains.Edge(chain, i);
-            const NCollection_List<TopoDS_Shape>& beside = facesOf.FindFromKey(edge);
-            for (const TopoDS_Shape& face : beside) {
-                faces.Add(face);
-            }
+            const NCollection_List<TopoDS_Shape>& faces = facesOf.FindFromKey(edge);
+            beside.Add(faces.First());
+            beside.Add(faces.Last());
             for (const TopoDS_Vertex& vertex :
                  {TopExp::FirstVertex(edge), TopExp::LastVertex(edge)}) {
                 if (radii.size() > 1) {
@@ -3875,8 +3874,7 @@ FilletBase mergeFlatEdges(const TopoDS_Shape& solid, const std::vector<TopoDS_Ed
                 const NCollection_List<TopoDS_Shape>& around = edgesOf.FindFromKey(vertex);
                 const auto isInPlane = [&](const TopoDS_Shape& at) { return inPlane.Contains(at); };
                 const auto flatOnes = std::count_if(around.begin(), around.end(), isInPlane);
-                // With fewer than three other edges the vertex is no corner, and the fillet
-                // crosses the flat edge there.
+                // With fewer than three other edges, the fillet crosses the flat edge there.
                 for (const TopoDS_Shape& ending : around) {
                     if (around.Extent() - flatOnes >= 3 && isInPlane(ending)) {
                         flat.Add(ending);
@@ -3884,41 +3882,42 @@ FilletBase mergeFlatEdges(const TopoDS_Shape& solid, const std::vector<TopoDS_Ed
                 }
             }
             // At a corner that points inward, two fillets meet farther away than each one reaches.
-            const double reach = 1.5 * filletReach(edge, beside, *radii.rbegin());
+            const double reach = 1.5 * filletReach(edge, faces, *radii.rbegin());
             Bnd_Box region;
             BRepBndLib::Add(edge, region, false);
             region.Enlarge(reach);
             for (int j = 1; j <= inPlane.Extent(); ++j) {
                 const TopoDS_Edge& near = TopoDS::Edge(inPlane(j));
                 TopoDS_Vertex shared;
-                if (region.IsOut(boxes[j - 1]) || flat.Contains(near) ||
-                    TopExp::CommonVertex(near, edge, shared)) {
-                    continue;
-                }
-                const BRepExtrema_DistShapeShape gap(near, edge);
-                if (gap.IsDone() && gap.Value() < reach) {
+                if (!region.IsOut(boxes[j - 1]) && !flat.Contains(near) &&
+                    !TopExp::CommonVertex(near, edge, shared) &&
+                    BRepExtrema_DistShapeShape(near, edge).Value() < reach) {
                     flat.Add(near);
                 }
             }
         }
     }
 
-    if (flat.IsEmpty() && which != FlatEdges::Beside) {
-        return base;
-    }
-
-    // One flat edge that stays beside the fillet can still give a wrong solid.
-    for (const TopoDS_Shape& edge : flat) {
-        faces.Add(facesOf.FindFromKey(edge).First());
-        faces.Add(facesOf.FindFromKey(edge).Last());
-    }
-    for (int i = 1; i <= faces.Extent(); ++i) {
-        for (TopExp_Explorer edge(faces.FindKey(i), TopAbs_EDGE); edge.More(); edge.Next()) {
-            if (inPlane.Contains(edge.Current())) {
-                flat.Add(edge.Current());
-                faces.Add(facesOf.FindFromKey(edge.Current()).First());
-                faces.Add(facesOf.FindFromKey(edge.Current()).Last());
+    // Adds the faces that the edges `through` join to `faces`.
+    const auto spread = [&facesOf](ShapeSet faces, const ShapeSet& through) {
+        for (int i = 1; i <= faces.Extent(); ++i) {
+            for (TopExp_Explorer at(faces.FindKey(i), TopAbs_EDGE); at.More(); at.Next()) {
+                if (through.Contains(at.Current())) {
+                    faces.Add(facesOf.FindFromKey(at.Current()).First());
+                    faces.Add(facesOf.FindFromKey(at.Current()).Last());
+                }
             }
+        }
+        return faces;
+    };
+    const ShapeSet gone = which == FlatEdges::Beside ? spread(beside, inPlane) : ShapeSet();
+    // A flat edge that stays between two faces that become one would keep them apart.
+    for (const TopoDS_Shape& edge : inPlane) {
+        ShapeSet side;
+        side.Add(facesOf.FindFromKey(edge).First());
+        const TopoDS_Shape& other = facesOf.FindFromKey(edge).Last();
+        if (flat.Contains(edge) || gone.Contains(other) || spread(side, flat).Contains(other)) {
+            flat.Add(edge);
         }
     }
     if (flat.IsEmpty()) {
