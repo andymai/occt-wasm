@@ -918,7 +918,9 @@ namespace {
 // for one ray through a face that winds many times, such as a screw thread.
 class FreeformFace {
   public:
-    explicit FreeformFace(const TopoDS_Face& face)
+    // Out of line for a repeatable WASI build, as tangentAngle. Inlined into Rays, the order of two
+    // exception handlers changed from one compile to the next.
+    [[gnu::noinline]] explicit FreeformFace(const TopoDS_Face& face)
         : surface_(face), border_(face, Precision::PConfusion()),
           first_(surface_.FirstUParameter(), surface_.FirstVParameter()),
           last_(surface_.LastUParameter(), surface_.LastVParameter()) {
