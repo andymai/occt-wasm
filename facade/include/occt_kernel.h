@@ -310,14 +310,25 @@ bool swings(const Handle(Geom_BSplineCurve) & curve, const Handle(Geom_BSplineCu
 struct FilletBase {
     TopoDS_Shape solid;
     Handle(BRepTools_History) history;
+    // The edges to round, on `solid`. A flat edge is null, because it has nothing to round.
+    std::vector<TopoDS_Edge> edges;
+    // How many flat edges are gone.
+    int merged = 0;
 };
-// Removes the flat edges that end at a corner of a fillet of `edges`. The two faces of a flat edge
-// lie in one plane, as between two triangles of a mesh. OCCT often builds a wrong corner next to
-// such an edge, or stops with a WASM trap.
+// Removes flat edges before a fillet of `edges`. The two faces of a flat edge are parts of one
+// plane, as between two triangles of a mesh, or of one cylinder.
 //
-// `edges` become the edges of the new solid. A flat edge that is gone becomes a null edge, because
-// it has nothing to round.
-FilletBase mergeFlatCorners(const TopoDS_Shape& solid, std::vector<TopoDS_Edge>& edges);
+// When one of them ends at a corner of the fillet, or the fillet reaches it, OCCT often builds a
+// wrong blend or stops with a WASM trap. `InReach` then removes all of them on that surface and on
+// the surfaces beside the fillet. `InPlanes` does this only for planes, because OCCT cannot round
+// each whole cylinder. `Beside` removes those in the planes beside the fillet in each case.
+//
+// Edges that go on in one line where a flat edge ended become one edge, when their radii are the
+// same. A piece that is shorter than the radius also gives a wrong blend.
+enum class FlatEdges { InReach, InPlanes, Beside };
+FilletBase mergeFlatEdges(const TopoDS_Shape& solid, const std::vector<TopoDS_Edge>& edges,
+                          const std::vector<double>& starts, const std::vector<double>& ends,
+                          FlatEdges which);
 
 // A length unit name for STEP export ("mm", "inch", ...), case-insensitive.
 UnitsMethods_LengthUnit stepLengthUnit(const std::string& name, const char* op);

@@ -178,10 +178,7 @@ fn emit_fillet_like(buf: &mut String, spec: &MethodSpec) {
         params = param_list(spec.params)
     );
     open_try(buf, spec);
-    let is_fillet = cls == "BRepFilletAPI_MakeFillet";
-    if !is_fillet {
-        let _ = writeln!(buf, "        {cls} maker({args});");
-    }
+    let _ = writeln!(buf, "        {cls} maker({args});");
 
     // Find the vector param and the scalar param(s) for the Add() call.
     let vec_param = spec.params.iter().find_map(|p| {
@@ -216,21 +213,9 @@ fn emit_fillet_like(buf: &mut String, spec: &MethodSpec) {
             let _ = writeln!(buf, "        edges.reserve({vec_name}.size());");
             let _ = writeln!(buf, "        for (uint32_t eid : {vec_name}) {{");
             let _ = writeln!(buf, "            edges.push_back(TopoDS::Edge(get(eid)));");
-            if !is_fillet {
-                let _ = writeln!(buf, "            maker.Add({scalar_args}, edges.back());");
-            }
+            let _ = writeln!(buf, "            maker.Add({scalar_args}, edges.back());");
             let _ = writeln!(buf, "        }}");
-            if is_fillet {
-                let _ = writeln!(
-                    buf,
-                    "        {cls} maker(mergeFlatCorners({args}, edges).solid);"
-                );
-                let _ = writeln!(buf, "        addFilletEdges(maker, edges, {scalar_args});");
-            }
             match (cls, solid_param, scalar_params.first()) {
-                ("BRepFilletAPI_MakeFillet", _, _) => {
-                    format!("filletFailure(maker, {vec_name}, edges, \"{name}\")")
-                }
                 ("BRepFilletAPI_MakeChamfer", Some(solid), Some(distance)) => format!(
                     "chamferFailure(get({solid}), {distance}, {vec_name}, edges, \"{name}\")"
                 ),
@@ -507,6 +492,61 @@ fn needs_faulty_edges(methods: &[&MethodSpec]) -> bool {
             || m.setup_code.contains("chamferEdgesFailure(")
             || m.setup_code.contains("addFilletRadii(")
     })
+}
+
+/// Emit `buildFillet`, which every fillet method goes through.
+fn emit_fillet_build(buf: &mut String) {
+    for line in [
+        "/// A finished fillet: `shape` is the checked result of `maker` on `base`.",
+        "struct FilletBuild {",
+        "    FilletBase base;",
+        "    std::unique_ptr<BRepFilletAPI_MakeFillet> maker;",
+        "    TopoDS_Shape shape;",
+        "};",
+        "",
+        "/// Without `ends`, `starts` holds one radius for all edges. After a failure, it tries again with",
+        "/// other flat edges gone. They are not all gone at first, because the caller can use the faces",
+        "/// that they part.",
+        "static FilletBuild buildFillet(const TopoDS_Shape& solid, const std::vector<uint32_t>& edgeIds,",
+        "                               const std::vector<TopoDS_Edge>& edges,",
+        "                               std::vector<double> starts, std::vector<double> ends,",
+        "                               const std::string& op, bool repair) {",
+        "    const bool isEven = ends.empty();",
+        "    if (isEven) starts = ends = std::vector<double>(edges.size(), starts.at(0));",
+        "    const auto fillet = [&](FilletBase base) -> FilletBuild {",
+        "        const std::vector<TopoDS_Edge>& on = base.edges;",
+        "        if (!on.empty() && std::all_of(on.begin(), on.end(), [](const TopoDS_Edge& edge) { return edge.IsNull(); })) {",
+        "            throw std::runtime_error(op + \": nothing to round (the two faces of each edge are parts of one surface)\");",
+        "        }",
+        "        auto maker = std::make_unique<BRepFilletAPI_MakeFillet>(base.solid);",
+        "        if (isEven && !on.empty()) addFilletEdges(*maker, on, starts[0]);",
+        "        if (!isEven) addFilletRadii(*maker, edgeIds, on, starts, ends, op.c_str());",
+        "        maker->Build();",
+        "        if (!maker->IsDone()) {",
+        "            throw std::runtime_error(filletFailure(*maker, edgeIds, on, op.c_str()));",
+        "        }",
+        "        TopoDS_Shape shape =",
+        "            validateFilletResult(unwrapSingletonSolid(maker->Shape()), solid, op.c_str(), repair);",
+        "        return {std::move(base), std::move(maker), shape};",
+        "    };",
+        "    std::exception_ptr failure;",
+        "    int merged = -1;",
+        "    for (const FlatEdges which : {FlatEdges::InReach, FlatEdges::InPlanes, FlatEdges::Beside}) {",
+        "        FilletBase base = mergeFlatEdges(solid, edges, starts, ends, which);",
+        "        if (base.merged == merged) continue;",
+        "        merged = base.merged;",
+        "        try {",
+        "            return fillet(std::move(base));",
+        "        } catch (...) {",
+        "            if (!failure) failure = std::current_exception();",
+        "        }",
+        "    }",
+        "    std::rethrow_exception(failure);",
+        "}",
+        "",
+    ] {
+        let _ = writeln!(buf, "{line}");
+    }
 }
 
 /// Do any methods need the `buildBoolean` helper?
@@ -881,7 +921,7 @@ fn emit_helper_functions(buf: &mut String, methods: &[&MethodSpec]) {
             "                                 [&](const TopoDS_Edge& e) { return maker.Contour(e); });",
             "}",
             "",
-            "/// A null edge is a flat edge that `mergeFlatCorners` removed.",
+            "/// A null edge is a flat edge, which has nothing to round (see `mergeFlatEdges`).",
             "static void addFilletEdges(BRepFilletAPI_MakeFillet& maker,",
             "                           const std::vector<TopoDS_Edge>& edges, double radius) {",
             "    for (const TopoDS_Edge& edge : edges) {",
@@ -1558,6 +1598,10 @@ fn emit_helper_functions(buf: &mut String, methods: &[&MethodSpec]) {
             let _ = writeln!(buf, "{line}");
         }
         let _ = writeln!(buf);
+
+        if any_body_calls(methods, "buildFillet(") {
+            emit_fillet_build(buf);
+        }
     }
 
     if needs_evolution {
@@ -2003,7 +2047,7 @@ fn emit_sweep_helpers(buf: &mut String, methods: &[&MethodSpec]) {
     }
     if any_body_calls(methods, "filletEvolution(") {
         for line in [
-            "/// The history of a fillet of `base`, which `mergeFlatCorners` made from `solid`.",
+            "/// The history of a fillet of `base`, which `mergeFlatEdges` made from `solid`.",
             "static EvolutionData filletEvolution(BRepFilletAPI_MakeFillet& maker, const FilletBase& base,",
             "                                     const TopoDS_Shape& solid, uint32_t resultId,",
             "                                     const TopoDS_Shape& result,",
@@ -2468,16 +2512,16 @@ mod tests {
         category: "Booleans",
     };
 
-    static FILLET: MethodSpec = MethodSpec {
-        name: "fillet",
+    static CHAMFER: MethodSpec = MethodSpec {
+        name: "chamfer",
         kind: MethodKind::FilletLike,
         params: &[
             FacadeParam::ShapeId("solidId"),
             FacadeParam::VectorShapeIds("edgeIds"),
-            FacadeParam::Double("radius"),
+            FacadeParam::Double("distance"),
         ],
         return_type: ReturnType::ShapeId,
-        occt_class: "BRepFilletAPI_MakeFillet",
+        occt_class: "BRepFilletAPI_MakeChamfer",
         ctor_args: "TopoDS::Solid(get(solidId))",
         setup_code: "",
         includes: &["TopoDS.hxx"],
@@ -2519,26 +2563,21 @@ mod tests {
 
     #[test]
     fn kernel_fillet_like_iterates_edges() {
-        let methods: Vec<&MethodSpec> = vec![&FILLET];
+        let methods: Vec<&MethodSpec> = vec![&CHAMFER];
         let output = emit_kernel(&methods);
 
         assert!(output.contains("for (uint32_t eid : edgeIds)"));
         assert!(output.contains("edges.push_back(TopoDS::Edge(get(eid)));"));
-        assert!(
-            output.contains("maker(mergeFlatCorners(TopoDS::Solid(get(solidId)), edges).solid)")
-        );
-        assert!(output.contains("addFilletEdges(maker, edges, radius);"));
+        assert!(output.contains("maker.Add(distance, edges.back());"));
         assert!(output.contains("#include <TopoDS.hxx>"));
     }
 
     #[test]
     fn kernel_fillet_like_names_faulty_edges() {
-        let methods: Vec<&MethodSpec> = vec![&FILLET];
+        let methods: Vec<&MethodSpec> = vec![&CHAMFER];
         let output = emit_kernel(&methods);
 
-        assert!(output.contains(
-            "throw std::runtime_error(filletFailure(maker, edgeIds, edges, \"fillet\"));"
-        ));
+        assert!(output.contains("throw std::runtime_error(chamferFailure("));
         assert!(output.contains("static std::string filletFailure("));
         assert!(output.contains("static std::string chamferFailure("));
         assert!(output.contains("[faulty edges: "));
@@ -2614,7 +2653,7 @@ uint32_t OcctKernel::translate(uint32_t id, double dx) {
 
     #[test]
     fn bindings_emits_compilable_embind() {
-        let methods: Vec<&MethodSpec> = vec![&MAKE_BOX, &FUSE, &FILLET];
+        let methods: Vec<&MethodSpec> = vec![&MAKE_BOX, &FUSE, &CHAMFER];
         let output = emit_bindings(&methods);
 
         assert!(output.contains("// AUTO-GENERATED by cargo xtask codegen"));
@@ -2622,7 +2661,7 @@ uint32_t OcctKernel::translate(uint32_t id, double dx) {
         assert!(output.contains("EMSCRIPTEN_BINDINGS(occt_wasm)"));
         assert!(output.contains(".function(\"makeBox\", &OcctKernel::makeBox)"));
         assert!(output.contains(".function(\"fuse\", &OcctKernel::fuse)"));
-        assert!(output.contains(".function(\"fillet\", &OcctKernel::fillet)"));
+        assert!(output.contains(".function(\"chamfer\", &OcctKernel::chamfer)"));
         assert!(output.contains("class_<OcctKernel>(\"OcctKernel\")"));
     }
 
@@ -2679,7 +2718,7 @@ uint32_t OcctKernel::translate(uint32_t id, double dx) {
 
     #[test]
     fn includes_are_deduplicated_and_sorted() {
-        let methods: Vec<&MethodSpec> = vec![&MAKE_BOX, &FUSE, &FILLET];
+        let methods: Vec<&MethodSpec> = vec![&MAKE_BOX, &FUSE, &CHAMFER];
         let output = emit_kernel(&methods);
 
         // All includes should appear exactly once.
