@@ -257,6 +257,7 @@ pub(crate) struct GeneratedFuncs {
     fn_sub_shape_count: TypedFunc<(u32, i32, i32), i32>,
     fn_sub_shape_hashes: TypedFunc<(u32, i32, i32, i32), i32>,
     fn_distance_between: TypedFunc<(u32, u32), f64>,
+    fn_closest_points: TypedFunc<(u32, u32), i32>,
     fn_is_same: TypedFunc<(u32, u32), i32>,
     fn_is_equal: TypedFunc<(u32, u32), i32>,
     fn_is_null: TypedFunc<(u32,), i32>,
@@ -592,6 +593,7 @@ impl GeneratedFuncs {
             fn_sub_shape_count: instance.get_typed_func(&mut store, "occt_sub_shape_count")?,
             fn_sub_shape_hashes: instance.get_typed_func(&mut store, "occt_sub_shape_hashes")?,
             fn_distance_between: instance.get_typed_func(&mut store, "occt_distance_between")?,
+            fn_closest_points: instance.get_typed_func(&mut store, "occt_closest_points")?,
             fn_is_same: instance.get_typed_func(&mut store, "occt_is_same")?,
             fn_is_equal: instance.get_typed_func(&mut store, "occt_is_equal")?,
             fn_is_null: instance.get_typed_func(&mut store, "occt_is_null")?,
@@ -3597,6 +3599,17 @@ impl crate::kernel::OcctKernel {
             .call(&mut self.store, (a.0, b.0))?;
         self.check_error("distance_between")?;
         Ok(result)
+    }
+
+    pub fn closest_points(&mut self, a: ShapeHandle, b: ShapeHandle) -> OcctResult<Vec<f64>> {
+        let len = self
+            .generated
+            .fn_closest_points
+            .call(&mut self.store, (a.0, b.0))?;
+        if len < 0 {
+            return Err(self.read_last_error("closest_points"));
+        }
+        self.read_vec_f64_result()
     }
 
     pub fn is_same(&mut self, a: ShapeHandle, b: ShapeHandle) -> OcctResult<bool> {

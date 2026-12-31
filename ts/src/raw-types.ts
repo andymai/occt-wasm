@@ -376,6 +376,7 @@ export interface OcctRawKernel {
     subShapeHashes(id: number, shapeType: string, hashUpperBound: number): EmbindVectorI32;
     downcast(id: number, targetType: string): number;
     distanceBetween(a: number, b: number): number;
+    closestPoints(a: number, b: number): EmbindVectorF64;
     isSame(a: number, b: number): boolean;
     isEqual(a: number, b: number): boolean;
     isNull(id: number): boolean;

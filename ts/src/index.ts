@@ -1808,6 +1808,24 @@ export class OcctKernel {
         return wrap("distanceBetween", () => this.#raw.distanceBetween(a, b));
     }
 
+    /**
+     * The distance between two shapes, with a point on each shape that is this far from the other
+     * point. Where more than one pair of points is closest, the result is one of them.
+     */
+    closestPoints(
+        a: ShapeHandle,
+        b: ShapeHandle,
+    ): { distance: number; pointOnA: Vec3; pointOnB: Vec3 } {
+        return wrap("closestPoints", () => {
+            const r = this.#drainVector(this.#raw.closestPoints(a, b), Float64Array);
+            return {
+                distance: r[0]!,
+                pointOnA: { x: r[1]!, y: r[2]!, z: r[3]! },
+                pointOnB: { x: r[4]!, y: r[5]!, z: r[6]! },
+            };
+        });
+    }
+
     isSame(a: ShapeHandle, b: ShapeHandle): boolean {
         return wrap("isSame", () => this.#raw.isSame(a, b));
     }
