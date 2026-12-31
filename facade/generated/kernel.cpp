@@ -463,7 +463,7 @@ static std::string filletFailure(const BRepFilletAPI_MakeFillet& maker,
                                  [&](const TopoDS_Edge& e) { return maker.Contour(e); });
 }
 
-/// A null edge is a flat edge that `mergeFlatCorners` removed.
+/// A null edge is a flat edge, which has nothing to round (see `mergeFlatEdges`).
 static void addFilletEdges(BRepFilletAPI_MakeFillet& maker,
                            const std::vector<TopoDS_Edge>& edges, double radius) {
     for (const TopoDS_Edge& edge : edges) {
@@ -1125,6 +1125,51 @@ static TopoDS_Shape validateFilletResult(const TopoDS_Shape& shape,
     throw std::runtime_error(std::string(op) + ": produced an invalid solid");
 }
 
+/// A finished fillet: `shape` is the checked result of `maker` on `base`.
+struct FilletBuild {
+    FilletBase base;
+    std::unique_ptr<BRepFilletAPI_MakeFillet> maker;
+    TopoDS_Shape shape;
+};
+
+/// Without `ends`, `starts` holds one radius for all edges. After a failure, it tries again with
+/// other flat edges gone. They are not all gone at first, because the caller can use the faces
+/// that they part.
+static FilletBuild buildFillet(const TopoDS_Shape& solid, const std::vector<uint32_t>& edgeIds,
+                               const std::vector<TopoDS_Edge>& edges, std::vector<double> starts,
+                               std::vector<double> ends, const std::string& op, bool repair) {
+    const bool isEven = ends.empty();
+    if (isEven) starts = ends = std::vector<double>(edges.size(), starts.at(0));
+    const auto fillet = [&](FilletBase base) -> FilletBuild {
+        const std::vector<TopoDS_Edge>& on = base.edges;
+        if (!on.empty() && std::all_of(on.begin(), on.end(), [](const TopoDS_Edge& edge) { return edge.IsNull(); })) {
+            throw std::runtime_error(op + ": nothing to round (the two faces of each edge are parts of one surface)");
+        }
+        auto maker = std::make_unique<BRepFilletAPI_MakeFillet>(base.solid);
+        if (isEven && !on.empty()) addFilletEdges(*maker, on, starts[0]);
+        if (!isEven) addFilletRadii(*maker, edgeIds, on, starts, ends, op.c_str());
+        maker->Build();
+        if (!maker->IsDone()) {
+            throw std::runtime_error(filletFailure(*maker, edgeIds, on, op.c_str()));
+        }
+        TopoDS_Shape shape = validateFilletResult(unwrapSingletonSolid(maker->Shape()), solid, op.c_str(), repair);
+        return {std::move(base), std::move(maker), shape};
+    };
+    std::exception_ptr failure;
+    int merged = -1;
+    for (const FlatEdges which : {FlatEdges::InReach, FlatEdges::InPlanes, FlatEdges::Beside}) {
+        FilletBase base = mergeFlatEdges(solid, edges, starts, ends, which);
+        if (base.merged == merged) continue;
+        merged = base.merged;
+        try {
+            return fillet(std::move(base));
+        } catch (...) {
+            if (!failure) failure = std::current_exception();
+        }
+    }
+    std::rethrow_exception(failure);
+}
+
 /// One kind of input sub-shape's history, by hash and by position.
 struct EvolutionLists {
     std::vector<int> modified, generated, deleted;
@@ -1517,7 +1562,7 @@ class HistoryMaker : public BRepBuilderAPI_MakeShape {
     Handle(BRepTools_History) history_;
 };
 
-/// The history of a fillet of `base`, which `mergeFlatCorners` made from `solid`.
+/// The history of a fillet of `base`, which `mergeFlatEdges` made from `solid`.
 static EvolutionData filletEvolution(BRepFilletAPI_MakeFillet& maker, const FilletBase& base,
                                      const TopoDS_Shape& solid, uint32_t resultId,
                                      const TopoDS_Shape& result,
@@ -2037,13 +2082,7 @@ uint32_t OcctKernel::fillet(uint32_t solidId, std::vector<uint32_t> edgeIds, dou
         for (uint32_t eid : edgeIds) {
             edges.push_back(TopoDS::Edge(get(eid)));
         }
-        BRepFilletAPI_MakeFillet maker(mergeFlatCorners(TopoDS::Solid(get(solidId)), edges).solid);
-        addFilletEdges(maker, edges, radius);
-        maker.Build();
-        if (!maker.IsDone()) {
-            throw std::runtime_error(filletFailure(maker, edgeIds, edges, "fillet"));
-        }
-        return store(validateFilletResult(unwrapSingletonSolid(maker.Shape()), get(solidId), "fillet", true));
+        return store(buildFillet(TopoDS::Solid(get(solidId)), edgeIds, edges, {radius}, {}, "fillet", true).shape);
     } catch (const Standard_Failure& e) {
         throw std::runtime_error(failureMessage("fillet", e));
     }
@@ -2154,13 +2193,7 @@ uint32_t OcctKernel::filletRadii(uint32_t solidId, std::vector<uint32_t> edgeIds
         for (uint32_t eid : edgeIds) {
             edges.push_back(TopoDS::Edge(get(eid)));
         }
-        BRepFilletAPI_MakeFillet maker(mergeFlatCorners(get(solidId), edges).solid);
-        addFilletRadii(maker, edgeIds, edges, startRadii, endRadii, "filletRadii");
-        maker.Build();
-        if (!maker.IsDone()) {
-            throw std::runtime_error(filletFailure(maker, edgeIds, edges, "filletRadii"));
-        }
-        return store(validateFilletResult(unwrapSingletonSolid(maker.Shape()), get(solidId), "filletRadii", true));
+        return store(buildFillet(get(solidId), edgeIds, edges, startRadii, endRadii, "filletRadii", true).shape);
     } catch (const Standard_Failure& e) {
         throw std::runtime_error(failureMessage("filletRadii", e));
     }
@@ -2468,15 +2501,13 @@ std::vector<uint32_t> OcctKernel::filletBatch(std::vector<uint32_t> solidIds, st
         }
         BatchScope results(*this, solidIds.size());
         for (size_t i = 0; i < solidIds.size(); i++) {
+            std::vector<uint32_t> ids;
             std::vector<TopoDS_Edge> edges;
             for (int j = 0; j < edgeCounts[i]; j++) {
-                edges.push_back(TopoDS::Edge(get(flatEdgeIds[edgeOffset + j])));
+                ids.push_back(flatEdgeIds[edgeOffset + j]);
+                edges.push_back(TopoDS::Edge(get(ids.back())));
             }
-            BRepFilletAPI_MakeFillet maker(mergeFlatCorners(TopoDS::Solid(get(solidIds[i])), edges).solid);
-            addFilletEdges(maker, edges, radii[i]);
-            maker.Build();
-            if (!maker.IsDone()) throw std::runtime_error("filletBatch: fillet failed on solid " + std::to_string(i));
-            results.add(validateFilletResult(unwrapSingletonSolid(maker.Shape()), get(solidIds[i]), "filletBatch", true));
+            results.add(buildFillet(TopoDS::Solid(get(solidIds[i])), ids, edges, {radii[i]}, {}, "filletBatch: solid " + std::to_string(i), true).shape);
             edgeOffset += static_cast<size_t>(edgeCounts[i]);
         }
         return results.take();
@@ -6394,16 +6425,10 @@ EvolutionData OcctKernel::filletWithHistory(uint32_t solidId, std::vector<uint32
         for (uint32_t eid : edgeIds) {
             edges.push_back(TopoDS::Edge(get(eid)));
         }
-        const FilletBase base = mergeFlatCorners(solid, edges);
-        BRepFilletAPI_MakeFillet maker(base.solid);
-        addFilletEdges(maker, edges, radius);
-        maker.Build();
-        if (!maker.IsDone()) {
-            throw std::runtime_error(filletFailure(maker, edgeIds, edges, "filletWithHistory"));
-        }
+        const FilletBuild built = buildFillet(solid, edgeIds, edges, {radius}, {}, "filletWithHistory", false);
         BatchScope result(*this, 1);
-        uint32_t resultId = result.add(validateFilletResult(unwrapSingletonSolid(maker.Shape()), get(solidId), "filletWithHistory", false));
-        EvolutionData evo = filletEvolution(maker, base, solid, resultId, get(resultId), inputFaceHashes, hashUpperBound);
+        uint32_t resultId = result.add(built.shape);
+        EvolutionData evo = filletEvolution(*built.maker, built.base, solid, resultId, get(resultId), inputFaceHashes, hashUpperBound);
         result.take();
         return evo;
     } catch (const Standard_Failure& e) {
@@ -6512,16 +6537,10 @@ EvolutionData OcctKernel::filletRadiiWithHistory(uint32_t solidId, std::vector<u
         for (uint32_t eid : edgeIds) {
             edges.push_back(TopoDS::Edge(get(eid)));
         }
-        const FilletBase base = mergeFlatCorners(solid, edges);
-        BRepFilletAPI_MakeFillet maker(base.solid);
-        addFilletRadii(maker, edgeIds, edges, startRadii, endRadii, "filletRadiiWithHistory");
-        maker.Build();
-        if (!maker.IsDone()) {
-            throw std::runtime_error(filletFailure(maker, edgeIds, edges, "filletRadiiWithHistory"));
-        }
+        const FilletBuild built = buildFillet(solid, edgeIds, edges, startRadii, endRadii, "filletRadiiWithHistory", false);
         BatchScope result(*this, 1);
-        uint32_t resultId = result.add(validateFilletResult(unwrapSingletonSolid(maker.Shape()), get(solidId), "filletRadiiWithHistory", false));
-        EvolutionData evo = filletEvolution(maker, base, solid, resultId, get(resultId), inputFaceHashes, hashUpperBound);
+        uint32_t resultId = result.add(built.shape);
+        EvolutionData evo = filletEvolution(*built.maker, built.base, solid, resultId, get(resultId), inputFaceHashes, hashUpperBound);
         result.take();
         return evo;
     } catch (const Standard_Failure& e) {

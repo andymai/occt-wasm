@@ -1,7 +1,7 @@
 /**
  * Fillets of a solid that has flat edges, as the triangles of a mesh or of a
- * convex hull have. OCCT stopped with a WASM trap, or built an invalid solid,
- * where a flat edge ends at a corner of the fillet.
+ * convex hull have, and a fuse of two solids with one floor. OCCT stopped with a
+ * WASM trap, or built a wrong solid, where such an edge is next to the fillet.
  */
 import { describe, it, expect, beforeAll, afterEach, afterAll } from "vitest";
 import { resolve, dirname } from "node:path";
@@ -98,5 +98,82 @@ describe("fillet of a prism made of triangles", () => {
         const rounded = kernel.fillet(boxes, top, 1);
         expect(kernel.isValid(rounded)).toBe(true);
         expect(facesOf(rounded).length).toBe(12);
+    });
+});
+
+describe("fillet of a fuse with flat edges in the floor", () => {
+    const box = (x: number, y: number, w: number, d: number): number =>
+        kernel.translate(kernel.makeBox(w, d, 5), x, y, 0);
+    const solidOf = (compound: number): number => kernel.getSubShapes(compound, "solid")[0];
+    const floorOf = (solid: number): number[] =>
+        edgesOf(solid).filter((edge) => kernel.getBoundingBox(edge, false).zmax < 0.1);
+    const floorAt = (solid: number, y: number): number[] => floorOf(solid).filter((edge) => {
+        const { ymin, ymax } = kernel.getBoundingBox(edge, false);
+        return Math.abs(ymin - y) < 1e-3 && Math.abs(ymax - y) < 1e-3;
+    });
+
+    /** Each fillet call, with one radius and with a radius for each edge. */
+    const fillets = (solid: number, edges: number[], radius: number): number[] => {
+        const radii = edges.map(() => radius);
+        const hashes = facesOf(solid).map((id) => kernel.hashCode(id, 1 << 30));
+        return [
+            kernel.fillet(solid, edges, radius),
+            kernel.fillet(solid, edges, radii),
+            ...kernel.filletBatch([{ solid, edges, radius }]),
+            kernel.filletWithHistory(solid, edges, radius, hashes, 1 << 30).result,
+            kernel.filletWithHistory(solid, edges, radii, hashes, 1 << 30).result,
+        ];
+    };
+    const expectVolume = (results: number[], volume: number): void => {
+        for (const result of results) {
+            expect(kernel.isValid(result)).toBe(true);
+            expect(kernel.getVolume(result)).toBeCloseTo(volume, 2);
+        }
+    };
+
+    // An integral of the outline over the height, made without the kernel.
+    it.each([
+        [2.3, 1748.359], [1.725, 1785.766], [1.15, 1812.963], [0.575, 1829.565], [0.5, 1830.929],
+    ])("a box and a cylinder, radius %d", (radius, volume) => {
+        const cylinder = kernel.translate(kernel.makeCylinder(8, 5), 26, 18, 0);
+        const solid = solidOf(kernel.fuse(box(5, 12, 20, 12), cylinder));
+        expectVolume(fillets(solid, floorOf(solid), radius), volume);
+    });
+
+    // The second box goes on for 10 mm or for 1 mm. A piece of 1 mm is shorter than most radii.
+    it.each([
+        [2.3, 26], [1.15, 26], [0.5, 26], [2.3, 17], [1.15, 17], [0.5, 17],
+    ])("two boxes in line, radius %d, length %d", (r, length) => {
+        const solid = solidOf(kernel.fuse(box(5, 12, 16, 12), box(15, 12, length - 10, 12)));
+        const corners = 4 * (5 / 3 - Math.PI / 2) * r ** 3;
+        const volume = length * 60 - 2 * (length + 12) * (1 - Math.PI / 4) * r ** 2 + corners;
+        expectVolume(fillets(solid, floorOf(solid), r), volume);
+    });
+
+    it.each([0.5, 1, 1.5, 3])("a flat edge 1 mm from the edge, radius %d", (r) => {
+        const solid = solidOf(kernel.fuse(box(0, 0, 10, 10), box(0, 10, 10, 1)));
+        expectVolume(fillets(solid, floorAt(solid, 11), r), 550 - 10 * (1 - Math.PI / 4) * r ** 2);
+    });
+
+    it("a cylinder with its seam next to the corner", () => {
+        const cylinder = kernel.translate(kernel.makeCylinder(2.4, 5), 6, -0.2, 0);
+        const solid = solidOf(kernel.fuse(box(0, 0, 9, 5), cylinder));
+        const merged = kernel.unifySameDomain(solid);
+        const rounded = kernel.fillet(merged, floorOf(merged), 1);
+        expectVolume(fillets(solid, floorOf(solid), 1), kernel.getVolume(rounded));
+    });
+
+    it.each([[0.5, 1], [3, 0]])("keeps each flat edge out of reach, radius %d", (radius, nearOnes) => {
+        const fused = kernel.fuse(kernel.fuse(box(0, 0, 10, 10), box(0, 10, 10, 10)), box(0, 20, 10, 1));
+        const result = kernel.fillet(solidOf(fused), floorAt(solidOf(fused), 21), radius);
+        expect(floorAt(result, 20).length).toBe(nearOnes);
+        expect(floorAt(result, 10).length).toBe(1);
+    });
+
+    it("says when each edge is flat", () => {
+        const solid = solidOf(kernel.fuse(box(0, 0, 10, 10), box(0, 10, 10, 1)));
+        const flat = floorAt(solid, 10);
+        expect(() => kernel.fillet(solid, flat, 1)).toThrow(/nothing to round/);
+        expect(() => kernel.filletBatch([{ solid, edges: flat, radius: 1 }])).toThrow(/solid 0: nothing to round/);
     });
 });

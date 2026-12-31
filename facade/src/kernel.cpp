@@ -8,6 +8,7 @@
 #include <BOPDS_Interf.hxx>
 #include <BOPDS_PaveBlock.hxx>
 #include <BOPTools_AlgoTools.hxx>
+#include <BOPTools_AlgoTools3D.hxx>
 #include <BRepAdaptor_Curve.hxx>
 #include <BRepAdaptor_Curve2d.hxx>
 #include <BRepAdaptor_Surface.hxx>
@@ -24,6 +25,8 @@
 #include <BRepBuilderAPI_NurbsConvert.hxx>
 #include <BRepBuilderAPI_TransitionMode.hxx>
 #include <BRepCheck_Analyzer.hxx>
+#include <BRepExtrema_DistShapeShape.hxx>
+#include <BRepFilletAPI_MakeFillet.hxx>
 #include <BRepGProp.hxx>
 #include <BRepGProp_Domain.hxx>
 #include <BRepGProp_Face.hxx>
@@ -3894,19 +3897,51 @@ bool swings(const Handle(Geom_BSplineCurve) & curve, const Handle(Geom_BSplineCu
 
 // --- Fillets ---
 
-FilletBase mergeFlatCorners(const TopoDS_Shape& solid, std::vector<TopoDS_Edge>& edges) {
-    using Neighbours = NCollection_IndexedDataMap<TopoDS_Shape, NCollection_List<TopoDS_Shape>,
-                                                  TopTools_ShapeMapHasher>;
-    constexpr double kFlat = 1e-6;
-    Neighbours facesOf;
-    TopExp::MapShapesAndUniqueAncestors(solid, TopAbs_EDGE, TopAbs_FACE, facesOf);
-    Neighbours edgesOf;
-    TopExp::MapShapesAndUniqueAncestors(solid, TopAbs_VERTEX, TopAbs_EDGE, edgesOf);
+namespace {
 
-    const auto isFlat = [&facesOf](const TopoDS_Shape& edge) {
+using ShapeNeighbours = NCollection_IndexedDataMap<TopoDS_Shape, NCollection_List<TopoDS_Shape>,
+                                                   TopTools_ShapeMapHasher>;
+
+// How far a fillet of `radius` goes from `edge` on its two faces.
+double filletReach(const TopoDS_Edge& edge, const NCollection_List<TopoDS_Shape>& faces,
+                   double radius) {
+    const TopoDS_Face& one = TopoDS::Face(faces.First());
+    const TopoDS_Face& other = TopoDS::Face(faces.Last());
+    const BRepAdaptor_Curve curve(edge);
+    const double first = curve.FirstParameter(), last = curve.LastParameter();
+    double widest = 1.0;
+    for (const double at : {0.1, 0.5, 0.9}) {
+        gp_Dir normal, next;
+        BOPTools_AlgoTools3D::GetNormalToFaceOnEdge(edge, one, first + at * (last - first), normal);
+        BOPTools_AlgoTools3D::GetNormalToFaceOnEdge(edge, other, first + at * (last - first), next);
+        const double angle = normal.Angle(next);
+        const double turn = one.Orientation() == other.Orientation() ? angle : M_PI - angle;
+        widest = std::max(widest, std::tan(std::min(turn, 0.95 * M_PI) / 2));
+    }
+    return radius * widest;
+}
+
+} // namespace
+
+FilletBase mergeFlatEdges(const TopoDS_Shape& solid, const std::vector<TopoDS_Edge>& edges,
+                          const std::vector<double>& starts, const std::vector<double>& ends,
+                          FlatEdges which) {
+    constexpr double kFlat = 1e-6;
+    ShapeNeighbours facesOf;
+    TopExp::MapShapesAndUniqueAncestors(solid, TopAbs_EDGE, TopAbs_FACE, facesOf);
+
+    const auto isFlat = [&facesOf, which](const TopoDS_Shape& edge) {
         const NCollection_List<TopoDS_Shape>* faces = facesOf.Seek(edge);
         if (faces == nullptr || faces->Extent() != 2) {
             return false;
+        }
+        const BRepAdaptor_Surface first(TopoDS::Face(faces->First()), false);
+        const BRepAdaptor_Surface last(TopoDS::Face(faces->Last()), false);
+        if (which == FlatEdges::InReach && first.GetType() == GeomAbs_Cylinder &&
+            last.GetType() == GeomAbs_Cylinder) {
+            const gp_Cylinder one = first.Cylinder(), other = last.Cylinder();
+            return one.Axis().IsCoaxial(other.Axis(), kFlat, Precision::Confusion()) &&
+                   std::abs(one.Radius() - other.Radius()) < Precision::Confusion();
         }
         const auto normal = [](const TopoDS_Shape& face, gp_Dir& direction) {
             const BRepAdaptor_Surface surface(TopoDS::Face(face), false);
@@ -3924,35 +3959,119 @@ FilletBase mergeFlatCorners(const TopoDS_Shape& solid, std::vector<TopoDS_Edge>&
                one.Angle(other) < kFlat;
     };
 
-    NCollection_Map<TopoDS_Shape, TopTools_ShapeMapHasher> flat;
-    for (const TopoDS_Edge& edge : edges) {
-        if (isFlat(edge)) {
-            continue;
+    FilletBase base{solid, nullptr, edges};
+    ShapeSet inPlane;
+    std::vector<Bnd_Box> boxes;
+    for (int i = 1; i <= facesOf.Extent(); ++i) {
+        if (isFlat(facesOf.FindKey(i))) {
+            inPlane.Add(facesOf.FindKey(i));
+            BRepBndLib::Add(facesOf.FindKey(i), boxes.emplace_back(), false);
         }
-        for (const TopoDS_Vertex& vertex : {TopExp::FirstVertex(edge), TopExp::LastVertex(edge)}) {
-            const NCollection_List<TopoDS_Shape>* around = edgesOf.Seek(vertex);
-            if (around == nullptr) {
-                continue;
+    }
+    if (inPlane.IsEmpty()) {
+        return base;
+    }
+
+    // The fillet goes on along each edge that continues a given one without a corner.
+    BRepFilletAPI_MakeFillet chains(solid);
+    for (TopoDS_Edge& edge : base.edges) {
+        if (inPlane.Contains(edge)) {
+            edge.Nullify();
+        } else {
+            chains.Add(edge);
+        }
+    }
+    ShapeNeighbours edgesOf;
+    TopExp::MapShapesAndUniqueAncestors(solid, TopAbs_VERTEX, TopAbs_EDGE, edgesOf);
+    ShapeSet flat, beside, keptVertices;
+    for (int chain = 1; chain <= chains.NbContours(); ++chain) {
+        std::set<double> radii;
+        for (size_t i = 0; i < base.edges.size(); ++i) {
+            if (!base.edges[i].IsNull() && chains.Contour(base.edges[i]) == chain) {
+                radii.insert({starts[i], ends[i]});
             }
-            std::vector<TopoDS_Shape> inPlane;
-            std::copy_if(around->begin(), around->end(), std::back_inserter(inPlane), isFlat);
-            // With fewer than three other edges the vertex is no corner, and OCCT gets it right.
-            if (around->Extent() - static_cast<int>(inPlane.size()) >= 3) {
-                std::for_each(inPlane.begin(), inPlane.end(),
-                              [&flat](const TopoDS_Shape& found) { flat.Add(found); });
+        }
+        for (int i = 1; i <= chains.NbEdges(chain); ++i) {
+            const TopoDS_Edge& edge = chains.Edge(chain, i);
+            const NCollection_List<TopoDS_Shape>& faces = facesOf.FindFromKey(edge);
+            beside.Add(faces.First());
+            beside.Add(faces.Last());
+            for (const TopoDS_Vertex& vertex :
+                 {TopExp::FirstVertex(edge), TopExp::LastVertex(edge)}) {
+                if (radii.size() > 1) {
+                    keptVertices.Add(vertex);
+                }
+                const NCollection_List<TopoDS_Shape>& around = edgesOf.FindFromKey(vertex);
+                const auto isInPlane = [&](const TopoDS_Shape& at) { return inPlane.Contains(at); };
+                const auto flatOnes = std::count_if(around.begin(), around.end(), isInPlane);
+                // With fewer than three other edges, the fillet crosses the flat edge there.
+                for (const TopoDS_Shape& ending : around) {
+                    if (around.Extent() - flatOnes >= 3 && isInPlane(ending)) {
+                        flat.Add(ending);
+                    }
+                }
             }
+            // At a corner that points inward, two fillets meet farther away than each one reaches.
+            const double reach = 1.5 * filletReach(edge, faces, *radii.rbegin());
+            Bnd_Box region;
+            BRepBndLib::Add(edge, region, false);
+            region.Enlarge(reach);
+            for (int j = 1; j <= inPlane.Extent(); ++j) {
+                const TopoDS_Edge& near = TopoDS::Edge(inPlane(j));
+                TopoDS_Vertex shared;
+                if (!region.IsOut(boxes[j - 1]) && !flat.Contains(near) &&
+                    !TopExp::CommonVertex(near, edge, shared) &&
+                    BRepExtrema_DistShapeShape(near, edge).Value() < reach) {
+                    flat.Add(near);
+                }
+            }
+        }
+    }
+
+    for (const TopoDS_Shape& edge : flat) {
+        beside.Add(facesOf.FindFromKey(edge).First());
+    }
+    // Faces that become one get one number. A flat edge that stays between them would keep them
+    // apart.
+    const ShapeSet& through = which == FlatEdges::Beside ? inPlane : flat;
+    NCollection_IndexedDataMap<TopoDS_Shape, int, TopTools_ShapeMapHasher> group;
+    int next = 1;
+    for (const TopoDS_Shape& start : beside) {
+        group.Add(start, next);
+        for (const int number = next; next <= group.Extent(); ++next) {
+            for (TopExp_Explorer at(group.FindKey(next), TopAbs_EDGE); at.More(); at.Next()) {
+                if (through.Contains(at.Current())) {
+                    group.Add(facesOf.FindFromKey(at.Current()).First(), number);
+                    group.Add(facesOf.FindFromKey(at.Current()).Last(), number);
+                }
+            }
+        }
+    }
+    for (const TopoDS_Shape& edge : inPlane) {
+        const int* one = group.Seek(facesOf.FindFromKey(edge).First());
+        const int* other = group.Seek(facesOf.FindFromKey(edge).Last());
+        if (one != nullptr && other != nullptr && *one == *other) {
+            flat.Add(edge);
         }
     }
     if (flat.IsEmpty()) {
-        return {solid, nullptr};
+        return base;
     }
 
     SharedCopy copy(solid, false);
-    ShapeUpgrade_UnifySameDomain unifier(copy.Shape(), false, true, false);
+    ShapeUpgrade_UnifySameDomain unifier(copy.Shape(), true, true, false);
     unifier.SetAngularTolerance(kFlat);
     for (int i = 1; i <= facesOf.Extent(); ++i) {
         if (!flat.Contains(facesOf.FindKey(i))) {
             unifier.KeepShape(copy.ModifiedShape(facesOf.FindKey(i)));
+        }
+    }
+    for (int i = 1; i <= edgesOf.Extent(); ++i) {
+        const NCollection_List<TopoDS_Shape>& around = edgesOf(i);
+        if (keptVertices.Contains(edgesOf.FindKey(i)) ||
+            std::none_of(around.begin(), around.end(),
+                         [&flat](const TopoDS_Shape& edge) { return flat.Contains(edge); })) {
+            unifier.KeepShape(copy.ModifiedShape(edgesOf.FindKey(i)));
         }
     }
     unifier.Build();
@@ -3960,7 +4079,10 @@ FilletBase mergeFlatCorners(const TopoDS_Shape& solid, std::vector<TopoDS_Edge>&
     arguments.Append(solid);
     Handle(BRepTools_History) history = new BRepTools_History(arguments, copy);
     history->Merge(unifier.History());
-    for (TopoDS_Edge& edge : edges) {
+    for (TopoDS_Edge& edge : base.edges) {
+        if (edge.IsNull()) {
+            continue;
+        }
         const NCollection_List<TopoDS_Shape>& images = history->Modified(edge);
         if (!images.IsEmpty()) {
             edge = TopoDS::Edge(images.First());
@@ -3968,7 +4090,10 @@ FilletBase mergeFlatCorners(const TopoDS_Shape& solid, std::vector<TopoDS_Edge>&
             edge.Nullify();
         }
     }
-    return {unifier.Shape(), history};
+    base.solid = unifier.Shape();
+    base.history = history;
+    base.merged = flat.Extent();
+    return base;
 }
 
 // --- STEP import ---
