@@ -923,8 +923,12 @@ class FreeformFace {
           first_(surface_.FirstUParameter(), surface_.FirstVParameter()),
           last_(surface_.LastUParameter(), surface_.LastVParameter()) {
         const auto cellsFor = [](int intervals) { return std::clamp(4 * intervals, 12, 400); };
-        const int inU = cellsFor(surface_.NbUIntervals(GeomAbs_CN));
-        const int inV = cellsFor(surface_.NbVIntervals(GeomAbs_CN));
+        int inU = cellsFor(surface_.NbUIntervals(GeomAbs_CN));
+        int inV = cellsFor(surface_.NbVIntervals(GeomAbs_CN));
+        if (inU * inV > 50'000) {
+            inU /= 2;
+            inV /= 2;
+        }
         step_.SetCoord((last_.X() - first_.X()) / inU, (last_.Y() - first_.Y()) / inV);
         // A row is short when it goes across the direction with more cells.
         const bool alongU = inU < inV;
@@ -1041,7 +1045,7 @@ class Rays {
             Face& part = added.faces.emplace_back();
             BRepBndLib::Add(face, part.box, false);
             if (BRepAdaptor_Surface(face, false).GetType() > GeomAbs_Torus) {
-                part.freeform = std::make_unique<FreeformFace>(face);
+                part.freeform = face;
                 continue;
             }
             // Without the tolerance of the edges. With it, OCCT makes a new classifier of the face
@@ -1059,8 +1063,11 @@ class Rays {
                 if (face.box.IsOut(ray)) {
                     continue;
                 }
-                if (face.freeform) {
-                    hits += face.freeform->hits(ray);
+                if (!face.freeform.IsNull()) {
+                    if (!face.grid) {
+                        face.grid = std::make_unique<FreeformFace>(face.freeform);
+                    }
+                    hits += face.grid->hits(ray);
                 } else {
                     face.hits->Perform(ray, 0.0, Precision::Infinite());
                     hits += face.hits->IsDone() ? face.hits->NbPnt() : 0;
@@ -1074,7 +1081,9 @@ class Rays {
     struct Face {
         Bnd_Box box;
         Handle(IntCurvesFace_Intersector) hits;
-        std::unique_ptr<FreeformFace> freeform;
+        TopoDS_Face freeform;
+        // Made for the first ray that comes near the face.
+        mutable std::unique_ptr<FreeformFace> grid;
     };
     struct Shape {
         Bnd_Box box;
