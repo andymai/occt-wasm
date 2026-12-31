@@ -28,7 +28,7 @@ jobs:
   scan-pr:
     name: OSV Scan (report-only)
     if: github.event_name == 'pull_request'
-    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable-pr.yml@a2b667c3c1f146327c5e3ec33cc24173895ae77e # v2.8.0
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable-pr.yml@b063649de1d90608953d3544d68935524358a428 # v2.8.1
     with:
       scan-args: |-
         --lockfile=Cargo.lock
@@ -42,7 +42,7 @@ jobs:
   scan-main:
     name: OSV Scan (blocking)
     if: github.event_name == 'push' || (github.event_name == 'schedule' && github.repository == 'andymai/occt-wasm')
-    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@a2b667c3c1f146327c5e3ec33cc24173895ae77e # v2.8.0
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@b063649de1d90608953d3544d68935524358a428 # v2.8.1
     with:
       scan-args: |-
         --lockfile=Cargo.lock
