@@ -89,6 +89,9 @@ bool crossesWhereEdgesMeet(BOPDS_DS& intersection);
 // If the box of the result shows that a complete solid is missing, or that one is there too much.
 // Where two solids almost touch, OCCT can find no curve, and then takes one to be in the other.
 bool hasWrongExtent(const SolidBoolean& boolean);
+// If a torus or a freeform face meets a curved face. OCCT can miss a curve between them, or a part
+// of it, where they are almost parallel, as between a ball and a tube of the same radius.
+bool canMissCurve(BOPDS_DS& intersection);
 // If the result of a boolean of solids agrees with the operands at points near the faces. This is
 // also true for what it cannot check: shells, faces, and solids that are inside out.
 bool agreesWithOperands(const SolidBoolean& boolean);
@@ -120,9 +123,10 @@ template <class Boolean> class OnCopies : public Boolean {
         const bool isSolid = this->Operation() != BOPAlgo_SECTION;
         const bool isOpen = isSolid && hasOpenCurve(found);
         const bool isSwallowed = isSolid && !isOpen && hasWrongExtent(boolean());
+        const bool isAtCorner = isSolid && !isOpen && !isSwallowed &&
+                                losesCrossing(found, this->Shape()) && crossesWhereEdgesMeet(found);
         const bool canLoseFaces =
-            isOpen || isSwallowed ||
-            (isSolid && losesCrossing(found, this->Shape()) && crossesWhereEdgesMeet(found));
+            isOpen || isSwallowed || isAtCorner || (isSolid && canMissCurve(found));
         this->myShape = borrowed.giveBack(this->myShape, *this->myHistory);
         if (!canLoseFaces || agreesWithOperands(boolean())) {
             return;
@@ -130,10 +134,10 @@ template <class Boolean> class OnCopies : public Boolean {
 
         // A wider tolerance closes the curves, and joins edges that lie a little apart.
         const double given = this->myFuzzyValue;
-        const double size = isOpen || isSwallowed ? smallestSize(operands) : 0.0;
-        const std::vector<double> wider = isOpen        ? std::vector{1e-5 * size, 1e-4 * size}
-                                          : isSwallowed ? std::vector{1e-6, 3e-5, 1e-4 * size}
-                                                        : std::vector{1e-6, 1e-5};
+        const double size = isAtCorner ? 0.0 : smallestSize(operands);
+        const std::vector<double> wider = isOpen       ? std::vector{1e-5 * size, 1e-4 * size}
+                                          : isAtCorner ? std::vector{1e-6, 1e-5}
+                                                       : std::vector{1e-6, 3e-5, 1e-4 * size};
         for (const double fuzzy : wider) {
             if (fuzzy <= given) {
                 continue;
@@ -150,11 +154,11 @@ template <class Boolean> class OnCopies : public Boolean {
                 return;
             }
         }
-        throw Standard_Failure(size > 0.0
-                                   ? "the shapes almost touch where they cross, and OCCT found "
-                                     "only a part of their intersection"
-                                   : "the shapes cross from a point where their edges meet, and "
-                                     "OCCT cannot split their faces there");
+        throw Standard_Failure(isAtCorner
+                                   ? "the shapes cross from a point where their edges meet, and "
+                                     "OCCT cannot split their faces there"
+                                   : "the shapes almost touch where they cross, and OCCT found "
+                                     "only a part of their intersection");
     }
 
   private:
