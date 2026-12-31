@@ -219,3 +219,44 @@ describe("a box that ends on the top of a solid with a Bezier wall", () => {
         expect(Math.abs(kernel.getVolume(closed) - kernel.getVolume(fused(0, 0)))).toBeLessThan(1);
     });
 });
+
+// OCCT finds no curve, or only a part of it, between faces that are almost parallel.
+describe("curved faces that are almost parallel", () => {
+    /** Checks each boolean. The kernel can refuse it, but it must not give a wrong volume. */
+    const expectRightOrRefused = (a: number, b: number, common: number, within: number): void => {
+        const [inA, inB] = [kernel.getVolume(a), kernel.getVolume(b)];
+        const right = { fuse: inA + inB - common, cut: inA - common, common };
+        for (const [op, volume] of Object.entries(right)) {
+            let found = volume;
+            try {
+                found = kernel.getVolume(kernel[op](a, b));
+            } catch (error) {
+                expect((error as Error).message).toMatch(/found only a part of their intersection/);
+            }
+            expect(Math.abs(found - volume), op).toBeLessThan(within);
+        }
+    };
+
+    it.each([
+        [8, 2, 2], [8, 2, 2.00003], [8, 2, 2.00001], [8, 3, 2.999999], [10, 2, 2],
+    ])("a torus of %d / %d and a ball of %d in its tube", (ring, tube, radius) => {
+        const ball = kernel.translate(kernel.makeSphere(radius), ring, 0, 0);
+        expectRightOrRefused(kernel.makeTorus(ring, tube), ball, kernel.getVolume(ball), 0.01);
+    });
+
+    // The common volumes come from 200,000 random points.
+    it.each([
+        [5, 4, 3, 241.6], [5, 4.5, 3, 277.9], [4, 5, 3, 241.1], [10, 8, 6, 1932.5], [5, 3, 4, 227],
+    ])("an ellipsoid of %d, %d, %d and a turned copy", (x, y, z, common) => {
+        const solid = kernel.makeEllipsoid(x, y, z);
+        const axis = { point: { x: 0, y: 0, z: 0 }, direction: { x: 0, y: 0, z: 1 } };
+        expectRightOrRefused(solid, kernel.rotate(solid, axis, 0.3), common, 0.005 * common);
+    });
+
+    it.each(["fuse", "cut", "common"])("%s is still right for a torus of 8 / 3 and a ball of 3", (op) => {
+        const ball = kernel.translate(kernel.makeSphere(3), 8, 0, 0);
+        const [ring, inBall] = [48 * Math.PI * Math.PI * 3, 36 * Math.PI];
+        const right = { fuse: ring, cut: ring - inBall, common: inBall }[op];
+        expect(kernel.getVolume(kernel[op](kernel.makeTorus(8, 3), ball))).toBeCloseTo(right!, 2);
+    });
+});

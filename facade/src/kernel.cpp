@@ -918,7 +918,9 @@ namespace {
 // for one ray through a face that winds many times, such as a screw thread.
 class FreeformFace {
   public:
-    explicit FreeformFace(const TopoDS_Face& face)
+    // Out of line for a repeatable WASI build, as tangentAngle. Inlined into Rays, the order of two
+    // exception handlers changed from one compile to the next.
+    [[gnu::noinline]] explicit FreeformFace(const TopoDS_Face& face)
         : surface_(face), border_(face, Precision::PConfusion()),
           first_(surface_.FirstUParameter(), surface_.FirstVParameter()),
           last_(surface_.LastUParameter(), surface_.LastVParameter()) {
@@ -1168,12 +1170,12 @@ bool pointsAgree(const SolidBoolean& boolean, double size) {
                 ++points;
                 faults += !isRight(point.Translated(normal.Normalized() * side));
             }
-            if (faults > 2 + most / 100) {
+            if (faults > 2 + most / 1000) {
                 return false;
             }
         }
     }
-    return faults <= 2 + points / 100;
+    return faults <= 2 + points / 1000;
 }
 
 } // namespace
@@ -1236,6 +1238,21 @@ bool hasWrongExtent(const SolidBoolean& boolean) {
         const double most = boolean.operation == BOPAlgo_COMMON ? std::min(objects[i], tools[i])
                                                                 : Precision::Infinite();
         if (results[i] < least - slack || results[i] > most + slack) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool canMissCurve(BOPDS_DS& intersection) {
+    const auto typeOf = [&intersection](int face) {
+        return BRepAdaptor_Surface(TopoDS::Face(intersection.Shape(face)), false).GetType();
+    };
+    for (const BOPDS_InterfFF& pair : intersection.InterfFF()) {
+        int one = 0, other = 0;
+        pair.Indices(one, other);
+        const auto [simpler, freer] = std::minmax({typeOf(one), typeOf(other)});
+        if (simpler != GeomAbs_Plane && freer >= GeomAbs_Torus) {
             return true;
         }
     }
