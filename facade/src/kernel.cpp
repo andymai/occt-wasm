@@ -911,6 +911,121 @@ bool crossesWhereEdgesMeet(BOPDS_DS& intersection) {
 
 namespace {
 
+// The points where a ray goes through a freeform face. `IntCurvesFace_Intersector` can take 0.2 s
+// for one ray through a face that winds many times, such as a screw thread.
+class FreeformFace {
+  public:
+    explicit FreeformFace(const TopoDS_Face& face)
+        : surface_(face), border_(face, Precision::PConfusion()),
+          first_(surface_.FirstUParameter(), surface_.FirstVParameter()),
+          last_(surface_.LastUParameter(), surface_.LastVParameter()) {
+        const auto cellsFor = [](int intervals) { return std::clamp(4 * intervals, 12, 400); };
+        const int inU = cellsFor(surface_.NbUIntervals(GeomAbs_CN));
+        const int inV = cellsFor(surface_.NbVIntervals(GeomAbs_CN));
+        step_.SetCoord((last_.X() - first_.X()) / inU, (last_.Y() - first_.Y()) / inV);
+        // A row is short when it goes across the direction with more cells.
+        const bool alongU = inU < inV;
+        rows_.resize(alongU ? inV : inU);
+        for (int i = 0; i < inU; ++i) {
+            for (int j = 0; j < inV; ++j) {
+                Row& row = rows_[alongU ? j : i];
+                Cell& cell = row.cells.emplace_back();
+                cell.middle = first_ + gp_XY((i + 0.5) * step_.X(), (j + 0.5) * step_.Y());
+                gp_XYZ mean;
+                for (const auto& [u, v] :
+                     {std::pair{-0.5, -0.5}, {-0.5, 0.5}, {0.5, -0.5}, {0.5, 0.5}}) {
+                    const gp_Pnt corner = surface_.Value(cell.middle.X() + u * step_.X(),
+                                                         cell.middle.Y() + v * step_.Y());
+                    cell.box.Add(corner);
+                    mean += corner.XYZ() / 4;
+                }
+                const gp_Pnt middle = surface_.Value(cell.middle.X(), cell.middle.Y());
+                cell.box.Add(middle);
+                cell.box.Enlarge(2.0 * middle.Distance(mean) + Precision::Confusion());
+                row.box.Add(cell.box);
+            }
+        }
+    }
+
+    int hits(const gp_Lin& ray) const {
+        const gp_Ax2 across(ray.Location(), ray.Direction());
+        std::vector<gp_XY> found;
+        int count = 0;
+        for (const Row& row : rows_) {
+            if (row.box.IsOut(ray)) {
+                continue;
+            }
+            for (const Cell& cell : row.cells) {
+                if (cell.box.IsOut(ray)) {
+                    continue;
+                }
+                // Where the face folds, a ray can go through one cell more than one time.
+                for (const auto& [u, v] : kStarts) {
+                    gp_XY at = cell.middle + gp_XY(u * step_.X(), v * step_.Y());
+                    if (!follow(across, cell.middle, at) ||
+                        std::any_of(found.begin(), found.end(), [&](const gp_XY& other) {
+                            return std::abs(at.X() - other.X()) < 1e-5 * step_.X() &&
+                                   std::abs(at.Y() - other.Y()) < 1e-5 * step_.Y();
+                        })) {
+                        continue;
+                    }
+                    found.push_back(at);
+                    const gp_Vec way(ray.Location(), surface_.Value(at.X(), at.Y()));
+                    count += way.Dot(ray.Direction()) > 0.0 && border_.Perform(at) != TopAbs_OUT;
+                }
+            }
+        }
+        return count;
+    }
+
+  private:
+    static constexpr std::pair<double, double> kStarts[] = {
+        {0.0, 0.0}, {-0.35, -0.35}, {-0.35, 0.35}, {0.35, -0.35}, {0.35, 0.35}};
+    struct Cell {
+        gp_XY middle;
+        Bnd_Box box;
+    };
+    struct Row {
+        Bnd_Box box;
+        std::vector<Cell> cells;
+    };
+
+    // Moves `at` to the parameters where the line meets the surface. It gives up away from the cell
+    // around `middle`, because the other cells find what is there.
+    bool follow(const gp_Ax2& across, const gp_XY& middle, gp_XY& at) const {
+        const gp_Vec x(across.XDirection()), y(across.YDirection());
+        const auto near = [](double value, double from, double step, double low, double high) {
+            return std::clamp(value, std::max(low, from - step), std::min(high, from + step));
+        };
+        int outside = 0;
+        for (int i = 0; i < 20 && outside < 2; ++i) {
+            gp_Pnt point;
+            gp_Vec du, dv;
+            surface_.D1(at.X(), at.Y(), point, du, dv);
+            const gp_Vec off(across.Location(), point);
+            if (std::hypot(off * x, off * y) < 1e-9) {
+                return true;
+            }
+            const double det = (du * x) * (dv * y) - (dv * x) * (du * y);
+            if (std::abs(det) < gp::Resolution()) {
+                return false;
+            }
+            const gp_XY next = at - gp_XY((off * x) * (dv * y) - (off * y) * (dv * x),
+                                          (off * y) * (du * x) - (off * x) * (du * y)) /
+                                        det;
+            at.SetCoord(near(next.X(), middle.X(), step_.X(), first_.X(), last_.X()),
+                        near(next.Y(), middle.Y(), step_.Y(), first_.Y(), last_.Y()));
+            outside = at.X() == next.X() && at.Y() == next.Y() ? 0 : outside + 1;
+        }
+        return false;
+    }
+
+    BRepAdaptor_Surface surface_;
+    BRepTopAdaptor_FClass2d border_;
+    gp_XY first_, last_, step_;
+    std::vector<Row> rows_;
+};
+
 // The solids that hold a point: a ray from the point goes through their faces an odd number of
 // times.
 class Rays {
@@ -922,6 +1037,10 @@ class Rays {
             const TopoDS_Face& face = TopoDS::Face(ex.Current());
             Face& part = added.faces.emplace_back();
             BRepBndLib::Add(face, part.box, false);
+            if (BRepAdaptor_Surface(face, false).GetType() > GeomAbs_Torus) {
+                part.freeform = std::make_unique<FreeformFace>(face);
+                continue;
+            }
             // Without the tolerance of the edges. With it, OCCT makes a new classifier of the face
             // for each hit outside of it, and a hit near an edge counts for two faces.
             part.hits = new IntCurvesFace_Intersector(face, Precision::Confusion(), true, false);
@@ -934,7 +1053,12 @@ class Rays {
             }
             int hits = 0;
             for (const Face& face : shape.faces) {
-                if (!face.box.IsOut(ray)) {
+                if (face.box.IsOut(ray)) {
+                    continue;
+                }
+                if (face.freeform) {
+                    hits += face.freeform->hits(ray);
+                } else {
                     face.hits->Perform(ray, 0.0, Precision::Infinite());
                     hits += face.hits->IsDone() ? face.hits->NbPnt() : 0;
                 }
@@ -947,6 +1071,7 @@ class Rays {
     struct Face {
         Bnd_Box box;
         Handle(IntCurvesFace_Intersector) hits;
+        std::unique_ptr<FreeformFace> freeform;
     };
     struct Shape {
         Bnd_Box box;
@@ -1009,6 +1134,7 @@ bool pointsAgree(const SolidBoolean& boolean, double size) {
     const double distance = std::max(1e-4 * size, 2.0 * gap);
 
     const int steps = std::clamp(static_cast<int>(std::sqrt(200.0 / (faces.size() + 1))), 2, 10);
+    const int most = 2 * steps * steps * static_cast<int>(faces.size());
     int points = 0, faults = 0;
     for (const int index : faces) {
         const TopoDS_Face& face = TopoDS::Face(intersection.Shape(index));
@@ -1029,6 +1155,9 @@ bool pointsAgree(const SolidBoolean& boolean, double size) {
             for (const double side : {-distance, distance}) {
                 ++points;
                 faults += !isRight(point.Translated(normal.Normalized() * side));
+            }
+            if (faults > 2 + most / 100) {
+                return false;
             }
         }
     }
