@@ -428,8 +428,9 @@ it. Evaluating the pcurve at a parameter gives a 2D point `(u, v)`; passing it
 to `pointOnSurface` returns the 3D point of the edge at that parameter. A seam
 edge has two pcurves, one on each side of the closed surface, and the
 orientation of the edge picks one: `wireEdgesOnFace` gives both uses. A reversed
-edge runs from `last` to `first`. An edge with no stored pcurve on that face,
-such as a free 3D edge, throws.
+edge runs from `last` to `first`. OCCT stores no pcurve on most planar faces, and
+there the result is computed from the edge's 3D curve. An edge that is not on the
+face throws.
 
 ```typescript check kernel,box
 for (const face of kernel.getSubShapes(box, "face")) {

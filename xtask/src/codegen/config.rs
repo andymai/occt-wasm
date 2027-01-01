@@ -4471,7 +4471,7 @@ return result;",
         category: "curve",
         return_type: ReturnType::CurveData,
     },
-    // The stored pcurve of an edge on a face, in the 2D z=0 encoding of
+    // The pcurve of an edge on a face, in the 2D z=0 encoding of
     // `CurveData`: x/y hold the 2D values, every z is 0, a frame's handedness
     // sits in axis.z (+1 or -1) and bspline poles are [u, v, 0].
     MethodSpec {
@@ -4491,7 +4491,13 @@ const TopoDS_Face& f = TopoDS::Face(sFace);
 Standard_Real first = 0.0, last = 0.0;
 bool isStored = false;
 Handle(Geom2d_Curve) c2 = BRep_Tool::CurveOnSurface(e, f, first, last, &isStored);
-if (c2.IsNull() || !isStored)
+// On a plane without a stored pcurve, OCCT projects any edge, also one that is not on the face.
+if (!isStored) {
+    TopExp_Explorer own(f, TopAbs_EDGE);
+    while (own.More() && !own.Current().IsSame(e)) own.Next();
+    if (!own.More()) c2.Nullify();
+}
+if (c2.IsNull())
     throw Standard_ConstructionError(\"edge has no stored native pcurve on face\");
 Geom2dAdaptor_Curve ga(c2, first, last);
 const GeomAbs_CurveType type = ga.GetType();
@@ -4580,9 +4586,10 @@ default: {
             "Geom2d_BezierCurve.hxx", "Geom2d_TrimmedCurve.hxx", "Geom2dConvert.hxx",
             "Convert_ParameterisationType.hxx", "GeomAbs_CurveType.hxx", "gp_Lin2d.hxx",
             "gp_Dir2d.hxx", "gp_Circ2d.hxx", "gp_Elips2d.hxx", "gp_Hypr2d.hxx", "gp_Parab2d.hxx",
-            "gp_Ax22d.hxx", "gp_Pnt2d.hxx", "TopAbs.hxx", "TopoDS.hxx", "TopoDS_Shape.hxx",
-            "TopoDS_Edge.hxx", "TopoDS_Face.hxx", "Standard_ConstructionError.hxx",
-            "Standard_DomainError.hxx", "Standard_Failure.hxx", "vector", "string",
+            "gp_Ax22d.hxx", "gp_Pnt2d.hxx", "TopAbs.hxx", "TopExp_Explorer.hxx", "TopoDS.hxx",
+            "TopoDS_Shape.hxx", "TopoDS_Edge.hxx", "TopoDS_Face.hxx",
+            "Standard_ConstructionError.hxx", "Standard_DomainError.hxx", "Standard_Failure.hxx",
+            "vector", "string",
         ],
         category: "curve",
         return_type: ReturnType::CurveData,

@@ -171,16 +171,32 @@ describe("curveOnSurfaceData", () => {
         }
     });
 
-    it("does not find a stored pcurve on a planar face after a mirror copy (GOTCHA)", () => {
-        const cylinder = kernel.makeCylinder(5, 10);
-        const mirrored = kernel.mirror(cylinder, p(0, 0, 0), p(1, 0, 0));
-        const mFace = faceOfKind(mirrored, "plane");
-        const mEdge = kernel.getSubShapes(mFace, "edge").find((e) => kernel.curveType(e) === "circle");
-        if (mEdge === undefined) throw new Error("no mirrored circle edge");
-        // GOTCHA: BRepTools_TrsfModification::NewCurve2d skips planar faces, so
-        // a transform copy drops their stored pcurves; CurveOnSurface falls back
-        // to projecting onto the plane and reports isStored = false.
-        expect(() => kernel.curveOnSurfaceData(mEdge, mFace)).toThrow(/no stored native pcurve/);
+    it("reads the planar faces of a transformed or imported solid, which store no pcurve", () => {
+        const source = kernel.cut(kernel.makeBox(10, 20, 30), kernel.makeCylinder(5, 40));
+        const solids = [
+            kernel.translate(source, 1, 2, 3),
+            kernel.rotate(source, { point: p(1, 0, 0), direction: p(1, 1, 0) }, 0.7),
+            kernel.mirror(source, p(0, 0, 0), p(1, 0, 0)),
+            kernel.scale(source, p(0, 0, 0), 2),
+            kernel.importStep(kernel.exportStep(source)),
+        ];
+        let checked = 0;
+        for (const solid of solids) {
+            for (const face of kernel.getSubShapes(solid, "face")) {
+                if (kernel.surfaceType(face) !== "plane") continue;
+                for (const edge of kernel.getSubShapes(face, "edge")) {
+                    const data = kernel.curveOnSurfaceData(edge, face);
+                    expectPlanarCurveData(data);
+                    for (const fraction of [0, 0.3, 1]) {
+                        const param = data.first + (data.last - data.first) * fraction;
+                        const uv = pcurvePoint(data, param);
+                        expectVec(kernel.pointOnSurface(face, uv.u, uv.v), kernel.curvePointAtParam(edge, param), 6);
+                    }
+                    checked++;
+                }
+            }
+        }
+        expect(checked).toBe(5 * 26);
     });
 
     it("reads the lateral face of a cylinder: lines for the seam and both rims", () => {

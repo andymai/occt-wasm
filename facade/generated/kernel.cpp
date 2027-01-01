@@ -5032,7 +5032,13 @@ CurveData OcctKernel::curveOnSurfaceData(uint32_t edgeId, uint32_t faceId) {
         Standard_Real first = 0.0, last = 0.0;
         bool isStored = false;
         Handle(Geom2d_Curve) c2 = BRep_Tool::CurveOnSurface(e, f, first, last, &isStored);
-        if (c2.IsNull() || !isStored)
+        // On a plane without a stored pcurve, OCCT projects any edge, also one that is not on the face.
+        if (!isStored) {
+            TopExp_Explorer own(f, TopAbs_EDGE);
+            while (own.More() && !own.Current().IsSame(e)) own.Next();
+            if (!own.More()) c2.Nullify();
+        }
+        if (c2.IsNull())
             throw Standard_ConstructionError("edge has no stored native pcurve on face");
         Geom2dAdaptor_Curve ga(c2, first, last);
         const GeomAbs_CurveType type = ga.GetType();

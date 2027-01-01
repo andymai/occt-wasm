@@ -2844,8 +2844,9 @@ export class OcctKernel {
      * parameters (`bezier`, `offset`, `other`) carries its B-spline form in
      * `bspline` when OCCT can convert it.
      *
-     * Only a pcurve stored with the edge on that face is returned. A seam edge
-     * has two, one on each side of the closed surface, and the orientation of
+     * OCCT stores no pcurve on most planar faces, for example after a transform
+     * or a STEP import. There the result is computed from the edge's 3D curve.
+     * A seam edge has two pcurves, one on each side of the closed surface, and the orientation of
      * the edge on the face picks one: {@link wireEdgesOnFace} gives both uses.
      * For every other edge the orientations do not change the result.
      * Evaluating the returned curve at a parameter gives a 2D point `(u, v)`
@@ -2856,7 +2857,7 @@ export class OcctKernel {
      * @param face - Face in whose parameter plane the pcurve is defined.
      * @returns The pcurve as a {@link CurveData} value in the 2D z = 0 encoding.
      * @throws OcctError if `edge` is not an edge, `face` is not a face, or the
-     *   edge has no stored pcurve on the face.
+     *   edge is not on the face.
      * @example
      * ```ts
      * for (const face of kernel.getSubShapes(box, "face")) {
