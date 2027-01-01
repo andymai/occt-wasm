@@ -132,6 +132,8 @@
 #include <ShapeFix_Solid.hxx>
 #include <ShapeFix_Wire.hxx>
 #include <ShapeUpgrade_UnifySameDomain.hxx>
+#include <Standard_ConstructionError.hxx>
+#include <Standard_DomainError.hxx>
 #include <Standard_Failure.hxx>
 #include <Standard_Real.hxx>
 #include <StlAPI_Reader.hxx>
@@ -142,6 +144,7 @@
 #include <TDataStd_Name.hxx>
 #include <TDocStd_Application.hxx>
 #include <TDocStd_Document.hxx>
+#include <TopAbs.hxx>
 #include <TopAbs_Orientation.hxx>
 #include <TopAbs_ShapeEnum.hxx>
 #include <TopAbs_State.hxx>
@@ -3715,6 +3718,52 @@ uint32_t OcctKernel::edgeOnSurface(uint32_t faceId, std::vector<double> flatPoin
         return store(edge);
     } catch (const Standard_Failure& e) {
         throw std::runtime_error(failureMessage("edgeOnSurface", e));
+    }
+}
+
+uint32_t OcctKernel::interpolateUVCurveOnSurface(uint32_t faceId, std::vector<double> uvFlat, std::vector<double> paramsFlat, bool periodic, double tolerance) {
+    try {
+        requireFinite("interpolateUVCurveOnSurface", "uvFlat", uvFlat);
+        requireFinite("interpolateUVCurveOnSurface", "paramsFlat", paramsFlat);
+        requireFinite("interpolateUVCurveOnSurface", {{"tolerance", tolerance}});
+        const TopoDS_Shape& sFace = get(faceId);
+        if (sFace.IsNull() || sFace.ShapeType() != TopAbs_FACE)
+            throw Standard_DomainError("expected face");
+        TopoDS_Face face = TopoDS::Face(sFace);
+        if (uvFlat.size() < 4 || uvFlat.size() % 2 != 0)
+            throw Standard_ConstructionError("uvFlat must be n>=2 pairs");
+        const size_t n = uvFlat.size() / 2;
+        if (n > 1000000 || paramsFlat.size() > 1000001)
+            throw Standard_DomainError("too many points (max 1000000)");
+        if (periodic ? (n < 3 || paramsFlat.size() != n + 1) : (paramsFlat.size() != n))
+            throw Standard_ConstructionError("params length mismatch or periodic n < 3");
+        if (!(tolerance > 0.0))
+            throw Standard_ConstructionError("tolerance must be positive");
+        Handle(Geom_Surface) surf = BRep_Tool::Surface(face);
+        if (surf.IsNull())
+            throw Standard_ConstructionError("face has no surface");
+        Handle(NCollection_HArray1<gp_Pnt2d>) pts = new NCollection_HArray1<gp_Pnt2d>(1, static_cast<int>(n));
+        for (size_t k = 0; k < n; ++k)
+            pts->SetValue(static_cast<int>(k) + 1, gp_Pnt2d(uvFlat[2*k], uvFlat[2*k+1]));
+        Handle(NCollection_HArray1<Standard_Real>) par = new NCollection_HArray1<Standard_Real>(1, static_cast<int>(paramsFlat.size()));
+        for (size_t k = 0; k < paramsFlat.size(); ++k)
+            par->SetValue(static_cast<int>(k) + 1, paramsFlat[k]);
+        Handle(Geom2dAPI_Interpolate) interp = new Geom2dAPI_Interpolate(pts, par, periodic, tolerance);
+        interp->Perform();
+        if (!interp->IsDone())
+            throw Standard_ConstructionError("Geom2dAPI_Interpolate failed");
+        Handle(Geom2d_Curve) curve = interp->Curve();
+        if (curve.IsNull())
+            throw Standard_ConstructionError("interpolate returned null curve");
+        BRepBuilderAPI_MakeEdge mk(curve, surf);
+        if (!mk.IsDone())
+            throw Standard_ConstructionError("MakeEdge failed");
+        TopoDS_Edge edge = mk.Edge();
+        if (!BRepLib::BuildCurves3d(edge, 1e-7, GeomAbs_C1, 14, 2000))
+            throw Standard_ConstructionError("BuildCurves3d failed");
+        return store(edge);
+    } catch (const Standard_Failure& e) {
+        throw std::runtime_error(failureMessage("interpolateUVCurveOnSurface", e));
     }
 }
 

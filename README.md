@@ -411,6 +411,40 @@ import { OcctKernel } from "occt-wasm";
 const kernel = await OcctKernel.init();
 ```
 
+## Edges from Points on a Face
+
+`interpolateUVCurveOnSurface(face, points2d, options?)` builds an edge on a
+face's surface from points in the face's (u, v) parameter plane. The points are
+interpolated by a 2D B-spline; the edge keeps that B-spline as its pcurve on
+the face, and its 3D curve is built from the pcurve to a tolerance of 1e-7.
+
+- `points2d` holds `{ x, y }` points: at least 2, or at least 3 when `periodic`
+  is true. Every `x` and `y` must be finite.
+- `options.params` gives the parameter of each point: `points2d.length` values,
+  or one more when `periodic` is true, where the first and last values bracket
+  the closing point. It must be finite and strictly increasing, and defaults to
+  uniform values from 0 to 1.
+- `options.periodic` closes the curve back to the first point. Defaults to false.
+- `options.tolerance` is the interpolation tolerance, positive and finite.
+  Defaults to `1e-3`.
+
+Invalid input throws before the kernel runs. The returned edge is a new handle
+owned by the caller.
+
+```typescript check kernel,face
+const bounds = kernel.uvBounds(face);
+const cu = (bounds.uMin + bounds.uMax) / 2;
+const cv = (bounds.vMin + bounds.vMax) / 2;
+const ru = (bounds.uMax - bounds.uMin) / 4;
+const rv = (bounds.vMax - bounds.vMin) / 4;
+const points = Array.from({ length: 8 }, (_, i) => {
+  const angle = (2 * Math.PI * i) / 8;
+  return { x: cu + ru * Math.cos(angle), y: cv + rv * Math.sin(angle) };
+});
+const ring = kernel.interpolateUVCurveOnSurface(face, points, { periodic: true, tolerance: 1e-6 });
+console.log(kernel.curveIsClosed(ring));
+```
+
 ## API Reference
 
 To generate the full docs locally, run `cd ts && npm run docs` (TypeDoc output).
@@ -421,7 +455,7 @@ To generate the full docs locally, run `cd ts && npm run docs` (TypeDoc output).
 | **Booleans**     | Fuse, cut, common, intersect, section (by shape or plane) + multi-shape variants, intersection cells           |
 | **Modeling**     | Extrude, revolve, fillet and chamfer (per-edge radii/distances, tapered fillets), concave fillet, shell, offset, offset of selected faces, stretch at a plane or behind a face, multi-face draft |
 | **Sweeps**       | Pipe, loft, sweep, oriented sweep (fixed/Frenet/up-axis/auxiliary), draft prism, extrusion laws                |
-| **Construction** | Vertices, edges (line/arc/circle/ellipse/bezier/helix), wires, faces, solids, compounds, sewing                |
+| **Construction** | Vertices, edges (line/arc/circle/ellipse/bezier/helix), wires, faces, solids, compounds, sewing, edges interpolated from UV points on a face (`interpolateUVCurveOnSurface`) |
 | **Transforms**   | Translate, rotate, scale, mirror, align to bounding box, 3x4 matrix, linear/circular patterns                  |
 | **Topology**     | Shape type queries, type predicates, sub-shape extraction, sub-shape positions and ancestors, adjacency, hash codes |
 | **Tessellation** | Triangle meshes (absolute or relative deflection), wireframe polylines (curve-sampled or mesh-aligned), per-face and per-edge groups named by hash and position, batched meshing |

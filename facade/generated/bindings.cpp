@@ -260,6 +260,7 @@ EMSCRIPTEN_BINDINGS(occt_wasm) {
         .function("makeNonPlanarFace", &OcctKernel::makeNonPlanarFace)
         .function("fillSurface", &OcctKernel::fillSurface)
         .function("edgeOnSurface", &OcctKernel::edgeOnSurface)
+        .function("interpolateUVCurveOnSurface", &OcctKernel::interpolateUVCurveOnSurface)
         .function("addHolesInFace", &OcctKernel::addHolesInFace)
         .function("removeHolesFromFace", &OcctKernel::removeHolesFromFace)
         .function("solidFromShell", &OcctKernel::solidFromShell)

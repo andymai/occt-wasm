@@ -1411,6 +1411,109 @@ export class OcctKernel {
         });
     }
 
+    /**
+     * Build an edge on `face`'s surface through `points2d`, points in the
+     * face's (u, v) parameter plane interpolated by a 2D B-spline through
+     * `params` (uniform parameters from 0 to 1 by default).
+     *
+     * The edge keeps the interpolated B-spline as its pcurve on the face, and
+     * its 3D curve is built from that pcurve to a tolerance of 1e-7. With
+     * `periodic: true` the curve closes from the last point back to the first;
+     * `params` then takes `points2d.length + 1` values whose first and last
+     * values are the shared parameter of the closing point. Without `periodic`,
+     * `params` takes one value per point.
+     *
+     * @param face - Face on whose surface the edge lies.
+     * @param points2d - Points `{ x, y }` in the face's (u, v) plane: at least
+     *   2, or at least 3 when `periodic` is true. Each `x` and `y` must be finite.
+     * @param options - Optional interpolation settings.
+     * @param options.params - Parameter of each point: `points2d.length` values,
+     *   or `points2d.length + 1` when `periodic`. Must be finite and strictly
+     *   increasing. Defaults to uniform values from 0 to 1.
+     * @param options.periodic - Close the curve back to the first point.
+     *   Defaults to false.
+     * @param options.tolerance - Interpolation tolerance, positive and finite.
+     *   Defaults to 1e-3.
+     * @returns A new edge handle, owned by the caller, with the interpolated
+     *   B-spline as its pcurve on `face`.
+     * @throws OcctError if `points2d`, `params` or `tolerance` is invalid,
+     *   `face` is not a face, or the interpolation or 3D curve construction fails.
+     * @example
+     * ```ts
+     * const bounds = kernel.uvBounds(face);
+     * const cu = (bounds.uMin + bounds.uMax) / 2;
+     * const cv = (bounds.vMin + bounds.vMax) / 2;
+     * const ru = (bounds.uMax - bounds.uMin) / 4;
+     * const rv = (bounds.vMax - bounds.vMin) / 4;
+     * const points = Array.from({ length: 8 }, (_, i) => {
+     *   const angle = (2 * Math.PI * i) / 8;
+     *   return { x: cu + ru * Math.cos(angle), y: cv + rv * Math.sin(angle) };
+     * });
+     * // a closed loop on the face, kept as a pcurve on it
+     * const ring = kernel.interpolateUVCurveOnSurface(face, points, { periodic: true });
+     * ```
+     */
+    interpolateUVCurveOnSurface(
+        face: ShapeHandle,
+        points2d: Array<{ x: number; y: number }>,
+        options: { params?: number[]; periodic?: boolean; tolerance?: number } = {},
+    ): ShapeHandle {
+        return wrap("interpolateUVCurveOnSurface", () => {
+            if (!Array.isArray(points2d)) {
+                throw new Error("interpolateUVCurveOnSurface: points2d must be an array");
+            }
+            if (options.periodic !== undefined && typeof options.periodic !== "boolean") {
+                throw new Error("interpolateUVCurveOnSurface: periodic must be a boolean");
+            }
+            const periodic = options.periodic ?? false;
+            if (options.params !== undefined && !Array.isArray(options.params)) {
+                throw new Error("interpolateUVCurveOnSurface: params must be an array");
+            }
+            const tolerance = options.tolerance ?? 1e-3;
+            if (!Number.isFinite(tolerance) || !(tolerance > 0)) {
+                throw new Error(
+                    `interpolateUVCurveOnSurface: tolerance must be a positive finite number, got ${tolerance}`,
+                );
+            }
+            const n = points2d.length;
+            const minPoints = periodic ? 3 : 2;
+            if (n < minPoints) {
+                throw new Error(
+                    `interpolateUVCurveOnSurface: points2d needs at least ${minPoints} points, got ${n}`,
+                );
+            }
+            const uvFlat: number[] = [];
+            for (const point of points2d) {
+                if (point === null || typeof point !== "object" || !Number.isFinite(point.x) || !Number.isFinite(point.y)) {
+                    throw new Error("interpolateUVCurveOnSurface: points2d must hold finite x and y");
+                }
+                uvFlat.push(point.x, point.y);
+            }
+            const expected = periodic ? n + 1 : n;
+            const params = options.params
+                ?? Array.from({ length: expected }, (_, i) => i / (expected - 1));
+            if (params.length !== expected) {
+                throw new Error(
+                    `interpolateUVCurveOnSurface: params must have ${expected} values, got ${params.length}`,
+                );
+            }
+            for (let i = 0; i < params.length; i++) {
+                const value = params[i]!;
+                if (!Number.isFinite(value)) {
+                    throw new Error("interpolateUVCurveOnSurface: params must be finite");
+                }
+                if (i > 0 && !(value > params[i - 1]!)) {
+                    throw new Error("interpolateUVCurveOnSurface: params must be strictly increasing");
+                }
+            }
+            return this.#withF64(uvFlat, (uvVec) =>
+                this.#withF64(params, (parVec) =>
+                    handle(this.#raw.interpolateUVCurveOnSurface(face, uvVec, parVec, periodic, tolerance)),
+                ),
+            );
+        });
+    }
+
     addHolesInFace(face: ShapeHandle, holeWires: ShapeHandle[]): ShapeHandle {
         return wrap("addHolesInFace", () => {
             return this.#withU32(holeWires, (vec) => handle(this.#raw.addHolesInFace(face, vec)));
