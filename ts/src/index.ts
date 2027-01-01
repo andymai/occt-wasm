@@ -2369,25 +2369,25 @@ export class OcctKernel {
     }
 
     /**
-     * Whether `shape` is an edge that OCCT flags as degenerated: its 3D curve
+     * Whether OCCT flags `edge` as degenerated: its 3D curve
      * collapses to a point, as on the pole edges of a sphere or the apex of a
      * cone. This reads the flag stored on the edge (`BRep_Tool::Degenerated`);
      * it does not measure the edge's geometry.
      *
-     * @param shape - Edge to query.
+     * @param edge - Edge to query.
      * @returns `true` if the edge is flagged degenerated, `false` otherwise.
-     * @throws OcctError if `shape` is not an edge.
+     * @throws OcctError if `edge` is not an edge.
      * @example
      * ```ts
      * for (const edge of kernel.getSubShapes(sphere, "edge")) {
-     *   if (kernel.degeneratedShape(edge)) {
+     *   if (kernel.isDegenerate(edge)) {
      *     console.log("degenerate pole edge");
      *   }
      * }
      * ```
      */
-    degeneratedShape(shape: ShapeHandle): boolean {
-        return wrap("degeneratedShape", () => this.#raw.degeneratedShape(shape));
+    isDegenerate(edge: ShapeHandle): boolean {
+        return wrap("isDegenerate", () => this.#raw.isDegenerate(edge));
     }
 
     /**

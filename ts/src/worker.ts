@@ -138,7 +138,7 @@ export interface OcctWorkerProxy {
     getLength(shape: ShapeHandle): Promise<number>;
     getCenterOfMass(shape: ShapeHandle): Promise<Vec3>;
     shapeTolerance(shape: ShapeHandle): Promise<number>;
-    degeneratedShape(shape: ShapeHandle): Promise<boolean>;
+    isDegenerate(edge: ShapeHandle): Promise<boolean>;
     surfaceCurvature(face: ShapeHandle, u: number, v: number): Promise<CurvatureData>;
 
     // Surfaces

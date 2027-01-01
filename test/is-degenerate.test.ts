@@ -1,5 +1,5 @@
 /**
- * degeneratedShape: whether an edge carries OCCT's degenerated flag (its 3D
+ * isDegenerate: whether an edge carries OCCT's degenerated flag (its 3D
  * curve collapses to a point, as on the poles of a sphere), and rejection of
  * every non-edge shape.
  */
@@ -28,12 +28,12 @@ beforeAll(async () => {
 afterEach(() => kernel.releaseAll());
 afterAll(() => kernel[Symbol.dispose]());
 
-describe("degeneratedShape", () => {
+describe("isDegenerate", () => {
     it("flags the pole edges of a sphere as degenerated", () => {
         const sphere = kernel.makeSphere(5);
         const edges = kernel.getSubShapes(sphere, "edge");
         expect(edges.length).toBeGreaterThan(0);
-        const flags = edges.map((edge) => kernel.degeneratedShape(edge));
+        const flags = edges.map((edge) => kernel.isDegenerate(edge));
         expect(flags).toContain(true);
         // The sphere's non-pole boundary is its seam meridian, which is a real curve.
         expect(flags).toContain(false);
@@ -41,10 +41,10 @@ describe("degeneratedShape", () => {
 
     it("does not flag an ordinary circular edge", () => {
         const circle = kernel.makeCircleEdge({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 }, 5);
-        expect(kernel.degeneratedShape(circle)).toBe(false);
+        expect(kernel.isDegenerate(circle)).toBe(false);
         const box = kernel.makeBox(1, 2, 3);
         for (const edge of kernel.getSubShapes(box, "edge")) {
-            expect(kernel.degeneratedShape(edge)).toBe(false);
+            expect(kernel.isDegenerate(edge)).toBe(false);
         }
     });
 
@@ -52,7 +52,7 @@ describe("degeneratedShape", () => {
         const box = kernel.makeBox(1, 2, 3);
         const edge = kernel.getSubShapes(box, "edge")[0]!;
         const before = kernel.shapeCount;
-        kernel.degeneratedShape(edge);
+        kernel.isDegenerate(edge);
         expect(kernel.shapeCount).toBe(before);
     });
 
@@ -61,15 +61,15 @@ describe("degeneratedShape", () => {
         const vertex = kernel.getSubShapes(box, "vertex")[0]!;
         const face = kernel.getSubShapes(box, "face")[0]!;
         const before = kernel.shapeCount;
-        expect(() => kernel.degeneratedShape(vertex)).toThrow(/expected edge/);
-        expect(() => kernel.degeneratedShape(face)).toThrow(/expected edge/);
-        expect(() => kernel.degeneratedShape(box)).toThrow(/expected edge/);
+        expect(() => kernel.isDegenerate(vertex)).toThrow(/expected edge/);
+        expect(() => kernel.isDegenerate(face)).toThrow(/expected edge/);
+        expect(() => kernel.isDegenerate(box)).toThrow(/expected edge/);
         expect(kernel.shapeCount).toBe(before);
     });
 
     it("flags the apex edge of a cone as degenerated", () => {
         const cone = kernel.makeCone(4, 0, 10);
-        const flags = kernel.getSubShapes(cone, "edge").map((edge) => kernel.degeneratedShape(edge));
+        const flags = kernel.getSubShapes(cone, "edge").map((edge) => kernel.isDegenerate(edge));
         expect(flags).toContain(true);
         expect(flags).toContain(false);
     });
@@ -79,20 +79,20 @@ describe("degeneratedShape", () => {
         const face = kernel.getSubShapes(box, "face")[0]!;
         let error: unknown;
         try {
-            kernel.degeneratedShape(face);
+            kernel.isDegenerate(face);
         } catch (e) {
             error = e;
         }
         expect(error).toBeInstanceOf(mod.OcctError);
         const occtError = error as InstanceType<typeof mod.OcctError>;
-        expect(occtError.operation).toBe("degeneratedShape");
-        expect(occtError.message).toBe("degeneratedShape: expected edge");
+        expect(occtError.operation).toBe("isDegenerate");
+        expect(occtError.message).toBe("isDegenerate: expected edge");
     });
 
     it("rejects an unknown shape id as InvalidShapeId", () => {
         let error: unknown;
         try {
-            kernel.degeneratedShape(0xffffffff as ShapeHandle);
+            kernel.isDegenerate(0xffffffff as ShapeHandle);
         } catch (e) {
             error = e;
         }
@@ -105,9 +105,9 @@ describe("degeneratedShape", () => {
         const edges = kernel.getSubShapes(sphere, "edge");
         const raw = kernel.getRawKernel();
         for (const edge of edges) {
-            expect(raw.degeneratedShape(edge)).toBe(kernel.degeneratedShape(edge));
+            expect(raw.isDegenerate(edge)).toBe(kernel.isDegenerate(edge));
         }
-        expect(edges.some((edge) => raw.degeneratedShape(edge))).toBe(true);
-        expect(() => raw.degeneratedShape(sphere)).toThrow(/expected edge/);
+        expect(edges.some((edge) => raw.isDegenerate(edge))).toBe(true);
+        expect(() => raw.isDegenerate(sphere)).toThrow(/expected edge/);
     });
 });

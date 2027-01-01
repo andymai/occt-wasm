@@ -10,7 +10,7 @@ type Promised<K extends keyof OcctKernel> = OcctKernel[K] extends (...args: infe
     ? (...args: A) => Promise<R>
     : never;
 
-const SHARED = ["curveOnSurfaceData", "interpolateUVCurveOnSurface", "wireEdgesOnFace", "shapeTolerance", "degeneratedShape"] as const;
+const SHARED = ["curveOnSurfaceData", "interpolateUVCurveOnSurface", "wireEdgesOnFace", "shapeTolerance", "isDegenerate"] as const;
 type Shared = (typeof SHARED)[number];
 
 const proxyMatchesKernel = (proxy: OcctWorkerProxy): { [K in Shared]: Promised<K> } => proxy;

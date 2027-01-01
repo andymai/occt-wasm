@@ -3795,7 +3795,7 @@ return {com.X(), com.Y(), com.Z()};",
     },
     // Whether an edge is flagged degenerated (e.g. the pole edge of a sphere).
     MethodSpec {
-        name: "degeneratedShape",
+        name: "isDegenerate",
         kind: MethodKind::CustomBody,
         params: &[FacadeParam::ShapeId("id")],
         occt_class: "",

@@ -300,7 +300,7 @@ EMSCRIPTEN_BINDINGS(occt_wasm) {
         .function("getLength", &OcctKernel::getLength)
         .function("shapeTolerance", &OcctKernel::shapeTolerance)
         .function("getCenterOfMass", &OcctKernel::getCenterOfMass)
-        .function("degeneratedShape", &OcctKernel::degeneratedShape)
+        .function("isDegenerate", &OcctKernel::isDegenerate)
         .function("getInertia", &OcctKernel::getInertia)
         .function("containsPoint", &OcctKernel::containsPoint)
         .function("castRays", &OcctKernel::castRays)

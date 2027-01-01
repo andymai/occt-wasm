@@ -525,7 +525,7 @@ for (const kind of ["vertex", "edge", "face"] as const) {
 
 ## Degenerate Edges
 
-`degeneratedShape(shape)` reports whether OCCT flags an edge as degenerate: its
+`isDegenerate(edge)` reports whether OCCT flags an edge as degenerate: its
 3D curve collapses to a point, as on the pole edges of a sphere or the apex of
 a cone. It reads the flag stored on the edge (`BRep_Tool::Degenerated`) instead
 of measuring the geometry. Only edges carry this flag; any other shape type is
@@ -533,7 +533,7 @@ rejected.
 
 ```typescript check kernel,shape
 for (const edge of kernel.getSubShapes(shape, "edge")) {
-  if (kernel.degeneratedShape(edge)) {
+  if (kernel.isDegenerate(edge)) {
     console.log("degenerate edge", kernel.shapeOrientation(edge));
   }
 }
