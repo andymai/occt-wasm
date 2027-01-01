@@ -62,6 +62,7 @@
 #include <BRepSweep_Revol.hxx>
 #include <BRepTools.hxx>
 #include <BRepTools_History.hxx>
+#include <BRepTools_WireExplorer.hxx>
 #include <BRep_Builder.hxx>
 #include <BRep_Tool.hxx>
 #include <BinTools.hxx>
@@ -132,6 +133,7 @@
 #include <ShapeFix_Solid.hxx>
 #include <ShapeFix_Wire.hxx>
 #include <ShapeUpgrade_UnifySameDomain.hxx>
+#include <Standard_DomainError.hxx>
 #include <Standard_Failure.hxx>
 #include <Standard_Real.hxx>
 #include <StlAPI_Reader.hxx>
@@ -142,6 +144,7 @@
 #include <TDataStd_Name.hxx>
 #include <TDocStd_Application.hxx>
 #include <TDocStd_Document.hxx>
+#include <TopAbs.hxx>
 #include <TopAbs_Orientation.hxx>
 #include <TopAbs_ShapeEnum.hxx>
 #include <TopAbs_State.hxx>
@@ -4166,6 +4169,24 @@ std::vector<uint32_t> OcctKernel::iterShapes(uint32_t id) {
         return result.take();
     } catch (const Standard_Failure& e) {
         throw std::runtime_error(failureMessage("iterShapes", e));
+    }
+}
+
+std::vector<uint32_t> OcctKernel::wireEdgesOnFace(uint32_t wireId, uint32_t faceId) {
+    try {
+        const TopoDS_Shape& sWire = get(wireId);
+        const TopoDS_Shape& sFace = get(faceId);
+        if (sWire.IsNull() || sWire.ShapeType() != TopAbs_WIRE)
+            throw Standard_DomainError("wireId is not a wire");
+        if (sFace.IsNull() || sFace.ShapeType() != TopAbs_FACE)
+            throw Standard_DomainError("faceId is not a face");
+        TopoDS_Wire w = TopoDS::Wire(sWire);
+        TopoDS_Face f = TopoDS::Face(sFace);
+        BatchScope result(*this, 64);
+        for (BRepTools_WireExplorer ex(w, f); ex.More(); ex.Next()) result.add(ex.Current());
+        return result.take();
+    } catch (const Standard_Failure& e) {
+        throw std::runtime_error(failureMessage("wireEdgesOnFace", e));
     }
 }
 

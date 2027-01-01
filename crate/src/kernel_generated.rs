@@ -264,6 +264,7 @@ pub(crate) struct GeneratedFuncs {
     fn_hash_code: TypedFunc<(u32, i32), i32>,
     fn_shape_orientation: TypedFunc<(u32,), i32>,
     fn_iter_shapes: TypedFunc<(u32,), i32>,
+    fn_wire_edges_on_face: TypedFunc<(u32, u32), i32>,
     fn_edge_to_face_map: TypedFunc<(u32, i32), i32>,
     fn_sub_shapes_indexed: TypedFunc<(u32, u32, i32, i32), i32>,
     fn_ancestors_indexed: TypedFunc<(u32, i32, i32, i32, i32), i32>,
@@ -600,6 +601,8 @@ impl GeneratedFuncs {
             fn_hash_code: instance.get_typed_func(&mut store, "occt_hash_code")?,
             fn_shape_orientation: instance.get_typed_func(&mut store, "occt_shape_orientation")?,
             fn_iter_shapes: instance.get_typed_func(&mut store, "occt_iter_shapes")?,
+            fn_wire_edges_on_face: instance
+                .get_typed_func(&mut store, "occt_wire_edges_on_face")?,
             fn_edge_to_face_map: instance.get_typed_func(&mut store, "occt_edge_to_face_map")?,
             fn_sub_shapes_indexed: instance
                 .get_typed_func(&mut store, "occt_sub_shapes_indexed")?,
@@ -3669,6 +3672,21 @@ impl crate::kernel::OcctKernel {
             .call(&mut self.store, (id.0,))?;
         if len < 0 {
             return Err(self.read_last_error("iter_shapes"));
+        }
+        self.read_vec_shape_result()
+    }
+
+    pub fn wire_edges_on_face(
+        &mut self,
+        wire_id: ShapeHandle,
+        face_id: ShapeHandle,
+    ) -> OcctResult<Vec<ShapeHandle>> {
+        let len = self
+            .generated
+            .fn_wire_edges_on_face
+            .call(&mut self.store, (wire_id.0, face_id.0))?;
+        if len < 0 {
+            return Err(self.read_last_error("wire_edges_on_face"));
         }
         self.read_vec_shape_result()
     }
