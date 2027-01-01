@@ -512,7 +512,7 @@ kernel.release(wire);
 `shapeTolerance(shape)` returns the tolerance OCCT stores on a single vertex,
 edge or face, in model units (mm): that shape's own `BRep_Tool::Tolerance`
 value, not the largest tolerance among its sub-shapes
-(`BRep_Tool::MaxTolerance`). Only those three shape types store a tolerance of
+(`BRep_Tool::MaxTolerance`). It is never less than 1e-7. Only those three shape types store a tolerance of
 their own; wires, shells, solids, compounds and compsolids are rejected.
 
 ```typescript check kernel,box

@@ -2340,9 +2340,10 @@ export class OcctKernel {
      * a traversal and is not what this returns).
      *
      * Only vertices, edges and faces store a tolerance of their own; a wire,
-     * shell, solid, compound or compsolid is rejected. A freshly built shape
-     * usually reports `Precision::Confusion()` (1e-7 mm); operations that merge
-     * or approximate geometry can raise it.
+     * shell, solid, compound or compsolid is rejected. OCCT never reports less
+     * than `Precision::Confusion()` (1e-7 mm), also when the shape stores a
+     * smaller value. A fresh shape usually has that value, and operations that
+     * merge or approximate geometry can raise it.
      *
      * @param shape - Vertex, edge or face whose stored tolerance to read.
      * @returns The tolerance stored on that shape, in mm.

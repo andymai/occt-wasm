@@ -56,6 +56,18 @@ describe("shapeTolerance", () => {
         }
     });
 
+    it("reads a raised tolerance, and never less than 1e-7", () => {
+        const sheet = kernel.makeRectangle(10, 10);
+        const sewn = kernel.sew([sheet, kernel.translate(kernel.makeRectangle(10, 10), 10.0005, 0, 0)], 1e-2);
+        const raised = kernel.getSubShapes(sewn, "edge").map((edge) => kernel.shapeTolerance(edge));
+        expect(Math.max(...raised)).toBeGreaterThan(1e-4);
+
+        // The faces of a fillet store a tolerance of 0.
+        const box = kernel.makeBox(10, 20, 30);
+        const filleted = kernel.fillet(box, kernel.getSubShapes(box, "edge"), 2);
+        for (const face of kernel.getSubShapes(filleted, "face")) expect(kernel.shapeTolerance(face)).toBe(1e-7);
+    });
+
     it("does not add arena handles to the call", () => {
         const box = kernel.makeBox(10, 20, 30);
         const face = kernel.getSubShapes(box, "face")[0]!;
