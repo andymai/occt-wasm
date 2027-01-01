@@ -322,6 +322,7 @@ EMSCRIPTEN_BINDINGS(occt_wasm) {
         // curve
         .function("curveType", &OcctKernel::curveType)
         .function("curveData", &OcctKernel::curveData)
+        .function("curveOnSurfaceData", &OcctKernel::curveOnSurfaceData)
         .function("curvePointAtParam", &OcctKernel::curvePointAtParam)
         .function("curveTangent", &OcctKernel::curveTangent)
         .function("curveParameters", &OcctKernel::curveParameters)

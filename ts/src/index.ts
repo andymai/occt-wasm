@@ -171,6 +171,7 @@ import type {
     OcctRawKernel,
     RawMeshData,
     RawEvolutionData,
+    RawCurveData,
     RawNurbsCurveData,
     RawNurbsSurfaceData,
     EmbindVectorU32,
@@ -2643,44 +2644,48 @@ export class OcctKernel {
 
     /** Read the exact parameters of an edge's curve. See {@link CurveData}. */
     curveData(edge: ShapeHandle): CurveData {
-        return wrap("curveData", () => {
-            const raw = this.#raw.curveData(edge);
-            try {
-                const range = { first: raw.first, last: raw.last };
-                const p = this.#drainVector(raw.params, Float64Array);
-                const vec3 = (i: number): Vec3 => ({ x: p[i]!, y: p[i + 1]!, z: p[i + 2]! });
-                const bspline = raw.hasBSpline ? this.#extractNurbsCurve(raw.bspline) : undefined;
-                switch (raw.kind) {
-                    case "line":
-                        return { kind: "line", ...range, point: vec3(0), direction: vec3(3) };
-                    case "circle":
-                        return { kind: "circle", ...range, center: vec3(0), axis: vec3(3), xDirection: vec3(6), radius: p[9]! };
-                    case "ellipse":
-                    case "hyperbola":
-                        return {
-                            kind: raw.kind,
-                            ...range,
-                            center: vec3(0),
-                            axis: vec3(3),
-                            majorDirection: vec3(6),
-                            majorRadius: p[9]!,
-                            minorRadius: p[10]!,
-                        };
-                    case "parabola":
-                        return { kind: "parabola", ...range, vertex: vec3(0), axis: vec3(3), xDirection: vec3(6), focal: p[9]! };
-                    case "bspline":
-                        return { kind: "bspline", ...range, bspline: bspline! };
-                    default:
-                        return {
-                            kind: raw.kind as "bezier" | "offset" | "other",
-                            ...range,
-                            ...(bspline === undefined ? {} : { bspline }),
-                        };
-                }
-            } finally {
-                raw.delete();
-            }
-        });
+        return wrap("curveData", () => this.#decodeCurveData(this.#raw.curveData(edge)));
+    }
+
+    /**
+     * Read the pcurve of `edge` on `face`: the edge's curve in the face's
+     * (u, v) parameter plane, decoded to the same {@link CurveData} union that
+     * {@link curveData} returns.
+     *
+     * The values are the 2D z = 0 encoding: every point, direction and axis
+     * carries its 2D value in `x` and `y` with `z === 0`, a frame's handedness
+     * sits in `axis.z` (`+1` or `-1`), and a B-spline's `poles` are `[u, v, 0]`
+     * triples. `first` and `last` are the pcurve's parameter range, and `kind`
+     * uses the names of {@link curveData}. A curve kind without exact
+     * parameters (`bezier`, `offset`, `other`) carries its B-spline form in
+     * `bspline` when OCCT can convert it.
+     *
+     * Only a pcurve stored with the edge on that face is returned; the
+     * orientations of both handles are ignored, so a reversed face handle
+     * gives the same data. Evaluating the returned curve at a parameter gives
+     * a 2D point `(u, v)` whose {@link pointOnSurface} value is the 3D point
+     * of the edge at that parameter.
+     *
+     * @param edge - Edge whose pcurve on `face` to read.
+     * @param face - Face in whose parameter plane the pcurve is defined.
+     * @returns The pcurve as a {@link CurveData} value in the 2D z = 0 encoding.
+     * @throws OcctError if `edge` is not an edge, `face` is not a face, or the
+     *   edge has no stored pcurve on the face.
+     * @example
+     * ```ts
+     * for (const face of kernel.getSubShapes(box, "face")) {
+     *   for (const edge of kernel.getSubShapes(face, "edge")) {
+     *     const pcurve = kernel.curveOnSurfaceData(edge, face);
+     *     if (pcurve.kind === "line") {
+     *       // point and direction live in the (u, v) plane: z is always 0
+     *       console.log(pcurve.point.x, pcurve.point.y, pcurve.direction.x, pcurve.direction.y);
+     *     }
+     *   }
+     * }
+     * ```
+     */
+    curveOnSurfaceData(edge: ShapeHandle, face: ShapeHandle): CurveData {
+        return wrap("curveOnSurfaceData", () => this.#decodeCurveData(this.#raw.curveOnSurfaceData(edge, face)));
     }
 
     curveDegreeElevate(edge: ShapeHandle, elevateBy: number): ShapeHandle {
@@ -3773,6 +3778,44 @@ export class OcctKernel {
                 mesh.faceCount = raw.faceGroupCount / 3;
             }
             return mesh;
+        } finally {
+            raw.delete();
+        }
+    }
+
+    #decodeCurveData(raw: RawCurveData): CurveData {
+        try {
+            const range = { first: raw.first, last: raw.last };
+            const p = this.#drainVector(raw.params, Float64Array);
+            const vec3 = (i: number): Vec3 => ({ x: p[i]!, y: p[i + 1]!, z: p[i + 2]! });
+            const bspline = raw.hasBSpline ? this.#extractNurbsCurve(raw.bspline) : undefined;
+            switch (raw.kind) {
+                case "line":
+                    return { kind: "line", ...range, point: vec3(0), direction: vec3(3) };
+                case "circle":
+                    return { kind: "circle", ...range, center: vec3(0), axis: vec3(3), xDirection: vec3(6), radius: p[9]! };
+                case "ellipse":
+                case "hyperbola":
+                    return {
+                        kind: raw.kind,
+                        ...range,
+                        center: vec3(0),
+                        axis: vec3(3),
+                        majorDirection: vec3(6),
+                        majorRadius: p[9]!,
+                        minorRadius: p[10]!,
+                    };
+                case "parabola":
+                    return { kind: "parabola", ...range, vertex: vec3(0), axis: vec3(3), xDirection: vec3(6), focal: p[9]! };
+                case "bspline":
+                    return { kind: "bspline", ...range, bspline: bspline! };
+                default:
+                    return {
+                        kind: raw.kind as "bezier" | "offset" | "other",
+                        ...range,
+                        ...(bspline === undefined ? {} : { bspline }),
+                    };
+            }
         } finally {
             raw.delete();
         }

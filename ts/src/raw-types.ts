@@ -473,6 +473,7 @@ export interface OcctRawKernel {
     approximatePointsWithOptions(flatPoints: EmbindVectorF64, tolerance: number, minDegree: number, maxDegree: number, smoothingWeights: EmbindVectorF64): number;
     getNurbsCurveData(edgeId: number): RawNurbsCurveData;
     curveData(edgeId: number): RawCurveData;
+    curveOnSurfaceData(edgeId: number, faceId: number): RawCurveData;
     surfaceData(faceId: number): RawSurfaceData;
     curveDegreeElevate(edgeId: number, elevateBy: number): number;
     curveKnotInsert(edgeId: number, knot: number, times: number): number;

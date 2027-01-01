@@ -67,6 +67,7 @@
 #include <BinTools.hxx>
 #include <Bnd_Box.hxx>
 #include <ChFi3d_ChBuilder.hxx>
+#include <Convert_ParameterisationType.hxx>
 #include <Extrema_GenLocateExtPS.hxx>
 #include <Extrema_POnSurf.hxx>
 #include <GCPnts_AbscissaPoint.hxx>
@@ -74,9 +75,13 @@
 #include <GC_MakeArcOfCircle.hxx>
 #include <GProp_GProps.hxx>
 #include <Geom2dAPI_Interpolate.hxx>
+#include <Geom2dAdaptor_Curve.hxx>
+#include <Geom2dConvert.hxx>
 #include <Geom2d_BSplineCurve.hxx>
+#include <Geom2d_BezierCurve.hxx>
 #include <Geom2d_Curve.hxx>
 #include <Geom2d_Line.hxx>
+#include <Geom2d_TrimmedCurve.hxx>
 #include <GeomAPI_Interpolate.hxx>
 #include <GeomAPI_PointsToBSpline.hxx>
 #include <GeomAPI_PointsToBSplineSurface.hxx>
@@ -132,6 +137,8 @@
 #include <ShapeFix_Solid.hxx>
 #include <ShapeFix_Wire.hxx>
 #include <ShapeUpgrade_UnifySameDomain.hxx>
+#include <Standard_ConstructionError.hxx>
+#include <Standard_DomainError.hxx>
 #include <Standard_Failure.hxx>
 #include <Standard_Real.hxx>
 #include <StlAPI_Reader.hxx>
@@ -142,6 +149,7 @@
 #include <TDataStd_Name.hxx>
 #include <TDocStd_Application.hxx>
 #include <TDocStd_Document.hxx>
+#include <TopAbs.hxx>
 #include <TopAbs_Orientation.hxx>
 #include <TopAbs_ShapeEnum.hxx>
 #include <TopAbs_State.hxx>
@@ -168,18 +176,24 @@
 #include <gp.hxx>
 #include <gp_Ax1.hxx>
 #include <gp_Ax2.hxx>
+#include <gp_Ax22d.hxx>
 #include <gp_Ax3.hxx>
 #include <gp_Circ.hxx>
+#include <gp_Circ2d.hxx>
 #include <gp_Cone.hxx>
 #include <gp_Cylinder.hxx>
 #include <gp_Dir.hxx>
 #include <gp_Dir2d.hxx>
 #include <gp_Elips.hxx>
+#include <gp_Elips2d.hxx>
 #include <gp_GTrsf.hxx>
 #include <gp_Hypr.hxx>
+#include <gp_Hypr2d.hxx>
 #include <gp_Lin.hxx>
+#include <gp_Lin2d.hxx>
 #include <gp_Mat.hxx>
 #include <gp_Parab.hxx>
+#include <gp_Parab2d.hxx>
 #include <gp_Pln.hxx>
 #include <gp_Pnt.hxx>
 #include <gp_Pnt2d.hxx>
@@ -191,6 +205,7 @@
 #include <nearest_points.h>
 #include <point_in_solid.h>
 #include <stdexcept>
+#include <string>
 #include <thread_groove.h>
 #include <unordered_set>
 #include <vector>
@@ -4908,6 +4923,108 @@ CurveData OcctKernel::curveData(uint32_t edgeId) {
         return result;
     } catch (const Standard_Failure& e) {
         throw std::runtime_error(failureMessage("curveData", e));
+    }
+}
+
+CurveData OcctKernel::curveOnSurfaceData(uint32_t edgeId, uint32_t faceId) {
+    try {
+        const TopoDS_Shape& sEdge = get(edgeId);
+        const TopoDS_Shape& sFace = get(faceId);
+        if (sEdge.IsNull() || sEdge.ShapeType() != TopAbs_EDGE || sFace.IsNull() || sFace.ShapeType() != TopAbs_FACE)
+            throw Standard_DomainError("expected (edge, face)");
+        TopoDS_Edge e = TopoDS::Edge(sEdge);
+        e.Orientation(TopAbs_FORWARD);
+        TopoDS_Face f = TopoDS::Face(sFace);
+        f.Orientation(TopAbs_FORWARD);
+        Standard_Real first = 0.0, last = 0.0;
+        bool isStored = false;
+        Handle(Geom2d_Curve) c2 = BRep_Tool::CurveOnSurface(e, f, first, last, &isStored);
+        if (c2.IsNull() || !isStored)
+            throw Standard_ConstructionError("edge has no stored native pcurve on face");
+        Geom2dAdaptor_Curve ga(c2, first, last);
+        const GeomAbs_CurveType type = ga.GetType();
+        CurveData result;
+        result.kind = curveKindName(type);
+        result.first = first;
+        result.last = last;
+        auto pushFrame2D = [&result](const gp_Ax22d& ax, const gp_Pnt2d& loc) {
+            const double s = (ax.XDirection().X()*ax.YDirection().Y()
+                            - ax.XDirection().Y()*ax.YDirection().X()) >= 0.0 ? 1.0 : -1.0;
+            result.params = {loc.X(), loc.Y(), 0.0, 0.0, 0.0, s,
+                             ax.XDirection().X(), ax.XDirection().Y(), 0.0};
+        };
+        auto fillBspline = [&result](const Handle(Geom2d_BSplineCurve)& b) {
+            NurbsCurveData& out = result.bspline;
+            out.degree = b->Degree();
+            out.rational = b->IsRational();
+            out.periodic = b->IsPeriodic();
+            out.knots.clear();
+            out.multiplicities.clear();
+            out.poles.clear();
+            out.weights.clear();
+            for (int i = 1; i <= b->NbKnots(); ++i) {
+                out.knots.push_back(b->Knot(i));
+                out.multiplicities.push_back(b->Multiplicity(i));
+            }
+            for (int i = 1; i <= b->NbPoles(); ++i) {
+                out.poles.push_back(b->Pole(i).X());
+                out.poles.push_back(b->Pole(i).Y());
+                out.poles.push_back(0.0);
+                if (out.rational) out.weights.push_back(b->Weight(i));
+            }
+            result.hasBSpline = true;
+        };
+        switch (type) {
+        case GeomAbs_Line: {
+            const gp_Lin2d lin = ga.Line();
+            const gp_Pnt2d p = lin.Location();
+            const gp_Dir2d d = lin.Direction();
+            result.params = {p.X(), p.Y(), 0.0, d.X(), d.Y(), 0.0};
+            return result;
+        }
+        case GeomAbs_Circle: {
+            const gp_Circ2d c = ga.Circle();
+            pushFrame2D(c.Position(), c.Location());
+            result.params.push_back(c.Radius());
+            return result;
+        }
+        case GeomAbs_Ellipse: {
+            const gp_Elips2d el = ga.Ellipse();
+            pushFrame2D(el.Axis(), el.Location());
+            result.params.insert(result.params.end(), {el.MajorRadius(), el.MinorRadius()});
+            return result;
+        }
+        case GeomAbs_Hyperbola: {
+            const gp_Hypr2d hy = ga.Hyperbola();
+            pushFrame2D(hy.Axis(), hy.Location());
+            result.params.insert(result.params.end(), {hy.MajorRadius(), hy.MinorRadius()});
+            return result;
+        }
+        case GeomAbs_Parabola: {
+            const gp_Parab2d pa = ga.Parabola();
+            pushFrame2D(pa.Axis(), pa.Location());
+            result.params.push_back(pa.Focal());
+            return result;
+        }
+        case GeomAbs_BSplineCurve:
+            fillBspline(ga.BSpline());
+            return result;
+        case GeomAbs_BezierCurve:
+            fillBspline(Geom2dConvert::CurveToBSplineCurve(Handle(Geom2d_Curve)(ga.Bezier())));
+            return result;
+        default: {
+            try {
+                Handle(Geom2d_Curve) trimmed = new Geom2d_TrimmedCurve(c2, first, last);
+                Handle(Geom2d_BSplineCurve) conv = Geom2dConvert::CurveToBSplineCurve(trimmed);
+                if (!conv.IsNull()) fillBspline(conv);
+            } catch (const Standard_Failure&) {
+                result.hasBSpline = false;
+            }
+            return result;
+        }
+        }
+    } catch (const Standard_Failure& e) {
+        throw std::runtime_error(failureMessage("curveOnSurfaceData", e));
     }
 }
 

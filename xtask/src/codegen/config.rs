@@ -4332,6 +4332,123 @@ return result;",
         category: "curve",
         return_type: ReturnType::CurveData,
     },
+    // The stored pcurve of an edge on a face, in the 2D z=0 encoding of
+    // `CurveData`: x/y hold the 2D values, every z is 0, a frame's handedness
+    // sits in axis.z (+1 or -1) and bspline poles are [u, v, 0].
+    MethodSpec {
+        name: "curveOnSurfaceData",
+        kind: MethodKind::CustomBody,
+        params: &[FacadeParam::ShapeId("edgeId"), FacadeParam::ShapeId("faceId")],
+        occt_class: "",
+        ctor_args: "",
+        setup_code: "\
+const TopoDS_Shape& sEdge = get(edgeId);
+const TopoDS_Shape& sFace = get(faceId);
+if (sEdge.IsNull() || sEdge.ShapeType() != TopAbs_EDGE || sFace.IsNull() || sFace.ShapeType() != TopAbs_FACE)
+    throw Standard_DomainError(\"expected (edge, face)\");
+TopoDS_Edge e = TopoDS::Edge(sEdge);
+e.Orientation(TopAbs_FORWARD);
+TopoDS_Face f = TopoDS::Face(sFace);
+f.Orientation(TopAbs_FORWARD);
+Standard_Real first = 0.0, last = 0.0;
+bool isStored = false;
+Handle(Geom2d_Curve) c2 = BRep_Tool::CurveOnSurface(e, f, first, last, &isStored);
+if (c2.IsNull() || !isStored)
+    throw Standard_ConstructionError(\"edge has no stored native pcurve on face\");
+Geom2dAdaptor_Curve ga(c2, first, last);
+const GeomAbs_CurveType type = ga.GetType();
+CurveData result;
+result.kind = curveKindName(type);
+result.first = first;
+result.last = last;
+auto pushFrame2D = [&result](const gp_Ax22d& ax, const gp_Pnt2d& loc) {
+    const double s = (ax.XDirection().X()*ax.YDirection().Y()
+                    - ax.XDirection().Y()*ax.YDirection().X()) >= 0.0 ? 1.0 : -1.0;
+    result.params = {loc.X(), loc.Y(), 0.0, 0.0, 0.0, s,
+                     ax.XDirection().X(), ax.XDirection().Y(), 0.0};
+};
+auto fillBspline = [&result](const Handle(Geom2d_BSplineCurve)& b) {
+    NurbsCurveData& out = result.bspline;
+    out.degree = b->Degree();
+    out.rational = b->IsRational();
+    out.periodic = b->IsPeriodic();
+    out.knots.clear();
+    out.multiplicities.clear();
+    out.poles.clear();
+    out.weights.clear();
+    for (int i = 1; i <= b->NbKnots(); ++i) {
+        out.knots.push_back(b->Knot(i));
+        out.multiplicities.push_back(b->Multiplicity(i));
+    }
+    for (int i = 1; i <= b->NbPoles(); ++i) {
+        out.poles.push_back(b->Pole(i).X());
+        out.poles.push_back(b->Pole(i).Y());
+        out.poles.push_back(0.0);
+        if (out.rational) out.weights.push_back(b->Weight(i));
+    }
+    result.hasBSpline = true;
+};
+switch (type) {
+case GeomAbs_Line: {
+    const gp_Lin2d lin = ga.Line();
+    const gp_Pnt2d p = lin.Location();
+    const gp_Dir2d d = lin.Direction();
+    result.params = {p.X(), p.Y(), 0.0, d.X(), d.Y(), 0.0};
+    return result;
+}
+case GeomAbs_Circle: {
+    const gp_Circ2d c = ga.Circle();
+    pushFrame2D(c.Position(), c.Location());
+    result.params.push_back(c.Radius());
+    return result;
+}
+case GeomAbs_Ellipse: {
+    const gp_Elips2d el = ga.Ellipse();
+    pushFrame2D(el.Axis(), el.Location());
+    result.params.insert(result.params.end(), {el.MajorRadius(), el.MinorRadius()});
+    return result;
+}
+case GeomAbs_Hyperbola: {
+    const gp_Hypr2d hy = ga.Hyperbola();
+    pushFrame2D(hy.Axis(), hy.Location());
+    result.params.insert(result.params.end(), {hy.MajorRadius(), hy.MinorRadius()});
+    return result;
+}
+case GeomAbs_Parabola: {
+    const gp_Parab2d pa = ga.Parabola();
+    pushFrame2D(pa.Axis(), pa.Location());
+    result.params.push_back(pa.Focal());
+    return result;
+}
+case GeomAbs_BSplineCurve:
+    fillBspline(ga.BSpline());
+    return result;
+case GeomAbs_BezierCurve:
+    fillBspline(Geom2dConvert::CurveToBSplineCurve(Handle(Geom2d_Curve)(ga.Bezier())));
+    return result;
+default: {
+    try {
+        Handle(Geom2d_Curve) trimmed = new Geom2d_TrimmedCurve(c2, first, last);
+        Handle(Geom2d_BSplineCurve) conv = Geom2dConvert::CurveToBSplineCurve(trimmed);
+        if (!conv.IsNull()) fillBspline(conv);
+    } catch (const Standard_Failure&) {
+        result.hasBSpline = false;
+    }
+    return result;
+}
+}",
+        includes: &[
+            "BRep_Tool.hxx", "Geom2dAdaptor_Curve.hxx", "Geom2d_Curve.hxx", "Geom2d_BSplineCurve.hxx",
+            "Geom2d_BezierCurve.hxx", "Geom2d_TrimmedCurve.hxx", "Geom2dConvert.hxx",
+            "Convert_ParameterisationType.hxx", "GeomAbs_CurveType.hxx", "gp_Lin2d.hxx",
+            "gp_Dir2d.hxx", "gp_Circ2d.hxx", "gp_Elips2d.hxx", "gp_Hypr2d.hxx", "gp_Parab2d.hxx",
+            "gp_Ax22d.hxx", "gp_Pnt2d.hxx", "TopAbs.hxx", "TopoDS.hxx", "TopoDS_Shape.hxx",
+            "TopoDS_Edge.hxx", "TopoDS_Face.hxx", "Standard_ConstructionError.hxx",
+            "Standard_DomainError.hxx", "Standard_Failure.hxx", "vector", "string",
+        ],
+        category: "curve",
+        return_type: ReturnType::CurveData,
+    },
     MethodSpec {
         name: "curvePointAtParam",
         kind: MethodKind::CustomBody,
