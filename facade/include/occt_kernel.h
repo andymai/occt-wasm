@@ -910,6 +910,7 @@ class OcctKernel {
     // --- Curve ops ---
     std::string curveType(uint32_t edgeId);
     CurveData curveData(uint32_t edgeId);
+    CurveData curveOnSurfaceData(uint32_t edgeId, uint32_t faceId);
     std::vector<double> curvePointAtParam(uint32_t edgeId, double param);
     std::vector<double> curveTangent(uint32_t edgeId, double param);
     std::vector<double> curveParameters(uint32_t edgeId);

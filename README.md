@@ -411,6 +411,42 @@ import { OcctKernel } from "occt-wasm";
 const kernel = await OcctKernel.init();
 ```
 
+## Edge Pcurves on a Face
+
+An edge that lies on a face can carry a pcurve: the edge's curve in the face's
+(u, v) parameter plane. `curveOnSurfaceData(edge, face)` returns that pcurve in
+the same `CurveData` union as `curveData`, using a 2D z = 0 encoding:
+
+- every point, direction and axis holds its 2D value in `x` and `y`, with `z === 0`;
+- a frame's handedness sits in `axis.z`, `+1` or `-1`;
+- a B-spline's `poles` are `[u, v, 0]` triples.
+
+`first` and `last` are the pcurve's parameter range, and `kind` uses the same
+names as `curveData`. A curve kind without exact parameters (`bezier`,
+`offset`, `other`) carries its B-spline form in `bspline` when OCCT can convert
+it. Evaluating the pcurve at a parameter gives a 2D point `(u, v)`; passing it
+to `pointOnSurface` returns the 3D point of the edge at that parameter. The
+orientations of the handles are ignored, so a reversed face handle gives the
+same data. An edge with no stored pcurve on that face, such as a free 3D edge,
+throws.
+
+```typescript check kernel,box
+for (const face of kernel.getSubShapes(box, "face")) {
+  for (const edge of kernel.getSubShapes(face, "edge")) {
+    const pcurve = kernel.curveOnSurfaceData(edge, face);
+    if (pcurve.kind === "line") {
+      // A 2D line: x and y are the (u, v) coordinates, z is always 0
+      const mid = (pcurve.first + pcurve.last) / 2;
+      const u = pcurve.point.x + pcurve.direction.x * mid;
+      const v = pcurve.point.y + pcurve.direction.y * mid;
+      const onFace = kernel.pointOnSurface(face, u, v);
+      const onEdge = kernel.curvePointAtParam(edge, mid);
+      console.log(onFace, onEdge);
+    }
+  }
+}
+```
+
 ## API Reference
 
 To generate the full docs locally, run `cd ts && npm run docs` (TypeDoc output).
@@ -428,7 +464,7 @@ To generate the full docs locally, run `cd ts && npm run docs` (TypeDoc output).
 | **I/O**          | STEP (choice of length unit and AP203/AP214/AP242 protocol), STL (ASCII + binary), BREP (text + binary) import/export |
 | **Query**        | Bounding box, volume, surface area, length, center of mass, inertia tensor, point-in-solid, curvature          |
 | **Surfaces**     | Type, exact parameters, normal, UV bounds, point classification, B-spline construction                         |
-| **Curves**       | Type, exact parameters, point/tangent eval, parameters, NURBS data, interpolation (incl. clamped tangents), approximation (degree range, smoothing), project point |
+| **Curves**       | Type, exact parameters (incl. an edge's pcurve on a face via `curveOnSurfaceData`), point/tangent eval, parameters, NURBS data, interpolation (incl. clamped tangents), approximation (degree range, smoothing), project point |
 | **Projection**   | Hidden line removal (HLR), multiview SVG render (Front/Top/Right/Iso)                                          |
 | **Modifiers**    | Thicken, defeature, reverse, simplify, variable fillet, 2D wire offset                                         |
 | **Evolution**    | Face and edge history for extrude, revolve, pipe, sweep, loft, fuse, cut, fillet, chamfer, draft, shell, offset, face offset, stretch, thicken, unify, and the transforms |

@@ -298,6 +298,7 @@ pub(crate) struct GeneratedFuncs {
     fn_classify_point: TypedFunc<(u32, f64, f64, f64, f64), i32>,
     fn_curve_type: TypedFunc<(u32,), i32>,
     fn_curve_data: TypedFunc<(u32,), i32>,
+    fn_curve_on_surface_data: TypedFunc<(u32, u32), i32>,
     fn_curve_point_at_param: TypedFunc<(u32, f64), i32>,
     fn_curve_tangent: TypedFunc<(u32, f64), i32>,
     fn_curve_parameters: TypedFunc<(u32,), i32>,
@@ -643,6 +644,8 @@ impl GeneratedFuncs {
             fn_classify_point: instance.get_typed_func(&mut store, "occt_classify_point")?,
             fn_curve_type: instance.get_typed_func(&mut store, "occt_curve_type")?,
             fn_curve_data: instance.get_typed_func(&mut store, "occt_curve_data")?,
+            fn_curve_on_surface_data: instance
+                .get_typed_func(&mut store, "occt_curve_on_surface_data")?,
             fn_curve_point_at_param: instance
                 .get_typed_func(&mut store, "occt_curve_point_at_param")?,
             fn_curve_tangent: instance.get_typed_func(&mut store, "occt_curve_tangent")?,
@@ -4159,6 +4162,21 @@ impl crate::kernel::OcctKernel {
             .call(&mut self.store, (edge_id.0,))?;
         if status < 0 {
             return Err(self.read_last_error("curve_data"));
+        }
+        self.read_curve_result()
+    }
+
+    pub fn curve_on_surface_data(
+        &mut self,
+        edge_id: ShapeHandle,
+        face_id: ShapeHandle,
+    ) -> OcctResult<CurveData> {
+        let status = self
+            .generated
+            .fn_curve_on_surface_data
+            .call(&mut self.store, (edge_id.0, face_id.0))?;
+        if status < 0 {
+            return Err(self.read_last_error("curve_on_surface_data"));
         }
         self.read_curve_result()
     }
