@@ -225,6 +225,7 @@ pub(crate) struct GeneratedFuncs {
         u32,
     >,
     fn_edge_on_surface: TypedFunc<(u32, i32, i32, f64, i32), u32>,
+    fn_interpolate_uv_curve_on_surface: TypedFunc<(u32, i32, i32, i32, i32, i32, f64), u32>,
     fn_add_holes_in_face: TypedFunc<(u32, i32, i32), u32>,
     fn_remove_holes_from_face: TypedFunc<(u32, i32, i32), u32>,
     fn_solid_from_shell: TypedFunc<(u32,), u32>,
@@ -264,6 +265,7 @@ pub(crate) struct GeneratedFuncs {
     fn_hash_code: TypedFunc<(u32, i32), i32>,
     fn_shape_orientation: TypedFunc<(u32,), i32>,
     fn_iter_shapes: TypedFunc<(u32,), i32>,
+    fn_wire_edges_on_face: TypedFunc<(u32, u32), i32>,
     fn_edge_to_face_map: TypedFunc<(u32, i32), i32>,
     fn_sub_shapes_indexed: TypedFunc<(u32, u32, i32, i32), i32>,
     fn_ancestors_indexed: TypedFunc<(u32, i32, i32, i32, i32), i32>,
@@ -275,7 +277,9 @@ pub(crate) struct GeneratedFuncs {
     fn_get_volume: TypedFunc<(u32,), f64>,
     fn_get_surface_area: TypedFunc<(u32,), f64>,
     fn_get_length: TypedFunc<(u32,), f64>,
+    fn_shape_tolerance: TypedFunc<(u32,), f64>,
     fn_get_center_of_mass: TypedFunc<(u32,), i32>,
+    fn_is_degenerate: TypedFunc<(u32,), i32>,
     fn_get_inertia: TypedFunc<(u32,), i32>,
     fn_contains_point: TypedFunc<(u32, f64, f64, f64, f64), i32>,
     fn_cast_rays: TypedFunc<(u32, i32, i32, f64), i32>,
@@ -298,6 +302,7 @@ pub(crate) struct GeneratedFuncs {
     fn_classify_point: TypedFunc<(u32, f64, f64, f64, f64), i32>,
     fn_curve_type: TypedFunc<(u32,), i32>,
     fn_curve_data: TypedFunc<(u32,), i32>,
+    fn_curve_on_surface_data: TypedFunc<(u32, u32), i32>,
     fn_curve_point_at_param: TypedFunc<(u32, f64), i32>,
     fn_curve_tangent: TypedFunc<(u32, f64), i32>,
     fn_curve_parameters: TypedFunc<(u32,), i32>,
@@ -577,6 +582,8 @@ impl GeneratedFuncs {
                 .get_typed_func(&mut store, "occt_make_non_planar_face")?,
             fn_fill_surface: instance.get_typed_func(&mut store, "occt_fill_surface")?,
             fn_edge_on_surface: instance.get_typed_func(&mut store, "occt_edge_on_surface")?,
+            fn_interpolate_uv_curve_on_surface: instance
+                .get_typed_func(&mut store, "occt_interpolate_uv_curve_on_surface")?,
             fn_add_holes_in_face: instance.get_typed_func(&mut store, "occt_add_holes_in_face")?,
             fn_remove_holes_from_face: instance
                 .get_typed_func(&mut store, "occt_remove_holes_from_face")?,
@@ -600,6 +607,8 @@ impl GeneratedFuncs {
             fn_hash_code: instance.get_typed_func(&mut store, "occt_hash_code")?,
             fn_shape_orientation: instance.get_typed_func(&mut store, "occt_shape_orientation")?,
             fn_iter_shapes: instance.get_typed_func(&mut store, "occt_iter_shapes")?,
+            fn_wire_edges_on_face: instance
+                .get_typed_func(&mut store, "occt_wire_edges_on_face")?,
             fn_edge_to_face_map: instance.get_typed_func(&mut store, "occt_edge_to_face_map")?,
             fn_sub_shapes_indexed: instance
                 .get_typed_func(&mut store, "occt_sub_shapes_indexed")?,
@@ -613,8 +622,10 @@ impl GeneratedFuncs {
             fn_get_volume: instance.get_typed_func(&mut store, "occt_get_volume")?,
             fn_get_surface_area: instance.get_typed_func(&mut store, "occt_get_surface_area")?,
             fn_get_length: instance.get_typed_func(&mut store, "occt_get_length")?,
+            fn_shape_tolerance: instance.get_typed_func(&mut store, "occt_shape_tolerance")?,
             fn_get_center_of_mass: instance
                 .get_typed_func(&mut store, "occt_get_center_of_mass")?,
+            fn_is_degenerate: instance.get_typed_func(&mut store, "occt_is_degenerate")?,
             fn_get_inertia: instance.get_typed_func(&mut store, "occt_get_inertia")?,
             fn_contains_point: instance.get_typed_func(&mut store, "occt_contains_point")?,
             fn_cast_rays: instance.get_typed_func(&mut store, "occt_cast_rays")?,
@@ -643,6 +654,8 @@ impl GeneratedFuncs {
             fn_classify_point: instance.get_typed_func(&mut store, "occt_classify_point")?,
             fn_curve_type: instance.get_typed_func(&mut store, "occt_curve_type")?,
             fn_curve_data: instance.get_typed_func(&mut store, "occt_curve_data")?,
+            fn_curve_on_surface_data: instance
+                .get_typed_func(&mut store, "occt_curve_on_surface_data")?,
             fn_curve_point_at_param: instance
                 .get_typed_func(&mut store, "occt_curve_point_at_param")?,
             fn_curve_tangent: instance.get_typed_func(&mut store, "occt_curve_tangent")?,
@@ -3236,6 +3249,48 @@ impl crate::kernel::OcctKernel {
         Ok(ShapeHandle(result))
     }
 
+    pub fn interpolate_uv_curve_on_surface(
+        &mut self,
+        face_id: ShapeHandle,
+        uv_flat: &[f64],
+        params_flat: &[f64],
+        periodic: bool,
+        tolerance: f64,
+    ) -> OcctResult<ShapeHandle> {
+        let uv_flat_bytes: Vec<u8> = uv_flat.iter().flat_map(|v| v.to_le_bytes()).collect();
+        let uv_flat_ptr = self.write_bytes(&uv_flat_bytes)?;
+        let uv_flat_len = uv_flat.len() as u32;
+        let params_flat_bytes: Vec<u8> = params_flat.iter().flat_map(|v| v.to_le_bytes()).collect();
+        let params_flat_ptr = match self.write_bytes(&params_flat_bytes) {
+            Ok(ptr) => ptr,
+            Err(e) => {
+                let _ = self.free_bytes(uv_flat_ptr);
+                return Err(e);
+            }
+        };
+        let params_flat_len = params_flat.len() as u32;
+        let result = self.generated.fn_interpolate_uv_curve_on_surface.call(
+            &mut self.store,
+            (
+                face_id.0,
+                uv_flat_ptr as i32,
+                uv_flat_len as i32,
+                params_flat_ptr as i32,
+                params_flat_len as i32,
+                i32::from(periodic),
+                tolerance,
+            ),
+        );
+        self.free_bytes(uv_flat_ptr)?;
+        self.free_bytes(params_flat_ptr)?;
+        let result = result?;
+        self.check_error("interpolate_uv_curve_on_surface")?;
+        if result == 0 {
+            return Err(self.read_last_error("interpolate_uv_curve_on_surface"));
+        }
+        Ok(ShapeHandle(result))
+    }
+
     pub fn add_holes_in_face(
         &mut self,
         face_id: ShapeHandle,
@@ -3673,6 +3728,21 @@ impl crate::kernel::OcctKernel {
         self.read_vec_shape_result()
     }
 
+    pub fn wire_edges_on_face(
+        &mut self,
+        wire_id: ShapeHandle,
+        face_id: ShapeHandle,
+    ) -> OcctResult<Vec<ShapeHandle>> {
+        let len = self
+            .generated
+            .fn_wire_edges_on_face
+            .call(&mut self.store, (wire_id.0, face_id.0))?;
+        if len < 0 {
+            return Err(self.read_last_error("wire_edges_on_face"));
+        }
+        self.read_vec_shape_result()
+    }
+
     pub fn edge_to_face_map(
         &mut self,
         id: ShapeHandle,
@@ -3851,6 +3921,15 @@ impl crate::kernel::OcctKernel {
         Ok(result)
     }
 
+    pub fn shape_tolerance(&mut self, id: ShapeHandle) -> OcctResult<f64> {
+        let result = self
+            .generated
+            .fn_shape_tolerance
+            .call(&mut self.store, (id.0,))?;
+        self.check_error("shape_tolerance")?;
+        Ok(result)
+    }
+
     pub fn get_center_of_mass(&mut self, id: ShapeHandle) -> OcctResult<Vec<f64>> {
         let len = self
             .generated
@@ -3860,6 +3939,17 @@ impl crate::kernel::OcctKernel {
             return Err(self.read_last_error("get_center_of_mass"));
         }
         self.read_vec_f64_result()
+    }
+
+    pub fn is_degenerate(&mut self, id: ShapeHandle) -> OcctResult<bool> {
+        let result = self
+            .generated
+            .fn_is_degenerate
+            .call(&mut self.store, (id.0,))?;
+        if result < 0 {
+            return Err(self.read_last_error("is_degenerate"));
+        }
+        Ok(result != 0)
     }
 
     pub fn get_inertia(&mut self, id: ShapeHandle) -> OcctResult<Vec<f64>> {
@@ -4159,6 +4249,21 @@ impl crate::kernel::OcctKernel {
             .call(&mut self.store, (edge_id.0,))?;
         if status < 0 {
             return Err(self.read_last_error("curve_data"));
+        }
+        self.read_curve_result()
+    }
+
+    pub fn curve_on_surface_data(
+        &mut self,
+        edge_id: ShapeHandle,
+        face_id: ShapeHandle,
+    ) -> OcctResult<CurveData> {
+        let status = self
+            .generated
+            .fn_curve_on_surface_data
+            .call(&mut self.store, (edge_id.0, face_id.0))?;
+        if status < 0 {
+            return Err(self.read_last_error("curve_on_surface_data"));
         }
         self.read_curve_result()
     }

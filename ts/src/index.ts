@@ -171,6 +171,7 @@ import type {
     OcctRawKernel,
     RawMeshData,
     RawEvolutionData,
+    RawCurveData,
     RawNurbsCurveData,
     RawNurbsSurfaceData,
     EmbindVectorU32,
@@ -1411,6 +1412,110 @@ export class OcctKernel {
         });
     }
 
+    /**
+     * Build an edge on `face`'s surface through `points2d`, points in the
+     * face's (u, v) parameter plane interpolated by a 2D B-spline through
+     * `params` (uniform parameters from 0 to 1 by default).
+     *
+     * The edge keeps the interpolated B-spline as its pcurve on the face, and
+     * its 3D curve is built from that pcurve to a tolerance of 1e-7. With
+     * `periodic: true` the curve closes from the last point back to the first,
+     * so do not repeat the first point. `params` then takes one value more, the
+     * parameter at which the curve is back at the first point.
+     *
+     * @param face - Face on whose surface the edge lies.
+     * @param points2d - Points `{ u, v }` on the face, as {@link uvFromPoint}
+     *   gives them: at least 2, or at least 3 when `periodic` is true. Each `u`
+     *   and `v` must be finite.
+     * @param options - Optional interpolation settings.
+     * @param options.params - Parameter of each point: `points2d.length` values,
+     *   or `points2d.length + 1` when `periodic`. Must be finite and strictly
+     *   increasing. Defaults to uniform values from 0 to 1.
+     * @param options.periodic - Close the curve back to the first point.
+     *   Defaults to false.
+     * @param options.tolerance - Smallest distance between two consecutive
+     *   points, in (u, v) units. Closer points throw. It does not change the
+     *   curve, which passes through each point. Defaults to 1e-9.
+     * @returns A new edge handle, owned by the caller, with the interpolated
+     *   B-spline as its pcurve on `face`.
+     * @throws OcctError if `points2d`, `params` or `tolerance` is invalid,
+     *   `face` is not a face, or the interpolation or 3D curve construction fails.
+     * @example
+     * ```ts
+     * const bounds = kernel.uvBounds(face);
+     * const cu = (bounds.uMin + bounds.uMax) / 2;
+     * const cv = (bounds.vMin + bounds.vMax) / 2;
+     * const ru = (bounds.uMax - bounds.uMin) / 4;
+     * const rv = (bounds.vMax - bounds.vMin) / 4;
+     * const points = Array.from({ length: 8 }, (_, i) => {
+     *   const angle = (2 * Math.PI * i) / 8;
+     *   return { u: cu + ru * Math.cos(angle), v: cv + rv * Math.sin(angle) };
+     * });
+     * // a closed loop on the face, kept as a pcurve on it
+     * const ring = kernel.interpolateUVCurveOnSurface(face, points, { periodic: true });
+     * ```
+     */
+    interpolateUVCurveOnSurface(
+        face: ShapeHandle,
+        points2d: Array<{ u: number; v: number }>,
+        options: { params?: number[]; periodic?: boolean; tolerance?: number } = {},
+    ): ShapeHandle {
+        return wrap("interpolateUVCurveOnSurface", () => {
+            if (!Array.isArray(points2d)) {
+                throw new Error("interpolateUVCurveOnSurface: points2d must be an array");
+            }
+            if (options.periodic !== undefined && typeof options.periodic !== "boolean") {
+                throw new Error("interpolateUVCurveOnSurface: periodic must be a boolean");
+            }
+            const periodic = options.periodic ?? false;
+            if (options.params !== undefined && !Array.isArray(options.params)) {
+                throw new Error("interpolateUVCurveOnSurface: params must be an array");
+            }
+            const tolerance = options.tolerance ?? 1e-9;
+            if (!Number.isFinite(tolerance) || !(tolerance > 0)) {
+                throw new Error(
+                    `interpolateUVCurveOnSurface: tolerance must be a positive finite number, got ${tolerance}`,
+                );
+            }
+            const n = points2d.length;
+            const minPoints = periodic ? 3 : 2;
+            if (n < minPoints) {
+                throw new Error(
+                    `interpolateUVCurveOnSurface: points2d needs at least ${minPoints} points, got ${n}`,
+                );
+            }
+            const uvFlat: number[] = [];
+            for (const point of points2d) {
+                if (point === null || typeof point !== "object" || !Number.isFinite(point.u) || !Number.isFinite(point.v)) {
+                    throw new Error("interpolateUVCurveOnSurface: points2d must hold finite u and v");
+                }
+                uvFlat.push(point.u, point.v);
+            }
+            const expected = periodic ? n + 1 : n;
+            const params = options.params
+                ?? Array.from({ length: expected }, (_, i) => i / (expected - 1));
+            if (params.length !== expected) {
+                throw new Error(
+                    `interpolateUVCurveOnSurface: params must have ${expected} values, got ${params.length}`,
+                );
+            }
+            for (let i = 0; i < params.length; i++) {
+                const value = params[i]!;
+                if (!Number.isFinite(value)) {
+                    throw new Error("interpolateUVCurveOnSurface: params must be finite");
+                }
+                if (i > 0 && !(value > params[i - 1]!)) {
+                    throw new Error("interpolateUVCurveOnSurface: params must be strictly increasing");
+                }
+            }
+            return this.#withF64(uvFlat, (uvVec) =>
+                this.#withF64(params, (parVec) =>
+                    handle(this.#raw.interpolateUVCurveOnSurface(face, uvVec, parVec, periodic, tolerance)),
+                ),
+            );
+        });
+    }
+
     addHolesInFace(face: ShapeHandle, holeWires: ShapeHandle[]): ShapeHandle {
         return wrap("addHolesInFace", () => {
             return this.#withU32(holeWires, (vec) => handle(this.#raw.addHolesInFace(face, vec)));
@@ -1864,6 +1969,40 @@ export class OcctKernel {
         return wrap("iterShapes", () => this.#vecToHandles(this.#raw.iterShapes(shape)));
     }
 
+    /**
+     * The edges of `wire` as `face` uses them, in boundary traversal order:
+     * one handle per edge use, so an edge used twice (a seam edge) appears
+     * twice.
+     *
+     * Orientation reflects the input wire's orientation, which is composed
+     * into each edge; the face orientation affects branch traversal only, not
+     * the orientation of the returned edges. A wire taken from
+     * `getSubShapes(face, "wire")` already has the face's orientation composed
+     * into it, so its edge handles then carry the orientation the face's
+     * boundary uses. To check membership against the wire's edges, compare with
+     * `getSubShapes(wire, "edge")`, which lists each distinct edge once. Edges
+     * that are internal or external to the wire are left out.
+     *
+     * @param wire - Wire whose edge uses to walk.
+     * @param face - Face the wire bounds; used for boundary traversal order.
+     * @returns New edge handles, one per edge use, owned by the caller.
+     * @throws OcctError if `wire` is not a wire, `face` is not a face, or the
+     *   edges do not form one chain on the face, for example because the wire
+     *   belongs to another face.
+     * @example
+     * ```ts
+     * const wire = kernel.outerWire(face);
+     * for (const edge of kernel.wireEdgesOnFace(wire, face)) {
+     *   console.log(kernel.shapeOrientation(edge), kernel.getLength(edge));
+     *   kernel.release(edge);
+     * }
+     * kernel.release(wire);
+     * ```
+     */
+    wireEdgesOnFace(wire: ShapeHandle, face: ShapeHandle): ShapeHandle[] {
+        return wrap("wireEdgesOnFace", () => this.#vecToHandles(this.#raw.wireEdgesOnFace(wire, face)));
+    }
+
     /** Returns a flat array mapping edge hashes to face hashes. */
     edgeToFaceMap(shape: ShapeHandle, hashUpperBound: number): number[] {
         return wrap("edgeToFaceMap", () => {
@@ -2195,11 +2334,63 @@ export class OcctKernel {
         return wrap("getLength", () => this.#raw.getLength(shape));
     }
 
+    /**
+     * The tolerance OCCT stores on a single vertex, edge or face, in model
+     * units (mm): that shape's own `BRep_Tool::Tolerance`. It is not the
+     * largest tolerance among its sub-shapes (`BRep_Tool::MaxTolerance` needs
+     * a traversal and is not what this returns).
+     *
+     * Only vertices, edges and faces store a tolerance of their own; a wire,
+     * shell, solid, compound or compsolid is rejected. OCCT never reports less
+     * than `Precision::Confusion()` (1e-7 mm), also when the shape stores a
+     * smaller value. A fresh shape usually has that value, and operations that
+     * merge or approximate geometry can raise it.
+     *
+     * @param shape - Vertex, edge or face whose stored tolerance to read.
+     * @returns The tolerance stored on that shape, in mm.
+     * @throws OcctError if `shape` is not a vertex, edge or face.
+     * @example
+     * ```ts
+     * for (const kind of ["vertex", "edge", "face"] as const) {
+     *   for (const sub of kernel.getSubShapes(box, kind)) {
+     *     console.log(kind, kernel.shapeTolerance(sub));
+     *     kernel.release(sub);
+     *   }
+     * }
+     * ```
+     */
+    shapeTolerance(shape: ShapeHandle): number {
+        return wrap("shapeTolerance", () => this.#raw.shapeTolerance(shape));
+    }
+
     getCenterOfMass(shape: ShapeHandle): Vec3 {
         return wrap("getCenterOfMass", () => {
             const v = this.#raw.getCenterOfMass(shape);
             return this.#vec3FromEmbind(v);
         });
+    }
+
+    /**
+     * Whether OCCT flags `edge` as degenerated: its 3D curve
+     * collapses to a point, as on the pole edges of a sphere or the apex of a
+     * cone. This reads the flag stored on the edge (`BRep_Tool::Degenerated`);
+     * it does not measure the edge's geometry.
+     *
+     * @param edge - Edge to query.
+     * @returns `true` if the edge is flagged degenerated, `false` otherwise.
+     * @throws OcctError if `edge` is not an edge.
+     * @example
+     * ```ts
+     * for (const edge of kernel.getSubShapes(sphere, "edge")) {
+     *   if (kernel.isDegenerate(edge)) {
+     *     console.log("degenerate pole edge");
+     *   }
+     *   kernel.release(edge);
+     * }
+     * ```
+     */
+    isDegenerate(edge: ShapeHandle): boolean {
+        return wrap("isDegenerate", () => this.#raw.isDegenerate(edge));
     }
 
     /**
@@ -2643,44 +2834,59 @@ export class OcctKernel {
 
     /** Read the exact parameters of an edge's curve. See {@link CurveData}. */
     curveData(edge: ShapeHandle): CurveData {
-        return wrap("curveData", () => {
-            const raw = this.#raw.curveData(edge);
-            try {
-                const range = { first: raw.first, last: raw.last };
-                const p = this.#drainVector(raw.params, Float64Array);
-                const vec3 = (i: number): Vec3 => ({ x: p[i]!, y: p[i + 1]!, z: p[i + 2]! });
-                const bspline = raw.hasBSpline ? this.#extractNurbsCurve(raw.bspline) : undefined;
-                switch (raw.kind) {
-                    case "line":
-                        return { kind: "line", ...range, point: vec3(0), direction: vec3(3) };
-                    case "circle":
-                        return { kind: "circle", ...range, center: vec3(0), axis: vec3(3), xDirection: vec3(6), radius: p[9]! };
-                    case "ellipse":
-                    case "hyperbola":
-                        return {
-                            kind: raw.kind,
-                            ...range,
-                            center: vec3(0),
-                            axis: vec3(3),
-                            majorDirection: vec3(6),
-                            majorRadius: p[9]!,
-                            minorRadius: p[10]!,
-                        };
-                    case "parabola":
-                        return { kind: "parabola", ...range, vertex: vec3(0), axis: vec3(3), xDirection: vec3(6), focal: p[9]! };
-                    case "bspline":
-                        return { kind: "bspline", ...range, bspline: bspline! };
-                    default:
-                        return {
-                            kind: raw.kind as "bezier" | "offset" | "other",
-                            ...range,
-                            ...(bspline === undefined ? {} : { bspline }),
-                        };
-                }
-            } finally {
-                raw.delete();
-            }
-        });
+        return wrap("curveData", () => this.#decodeCurveData(this.#raw.curveData(edge)));
+    }
+
+    /**
+     * Read the pcurve of `edge` on `face`: the edge's curve in the face's
+     * (u, v) parameter plane, decoded to the same {@link CurveData} union that
+     * {@link curveData} returns.
+     *
+     * The values are the 2D z = 0 encoding: every point, direction and axis
+     * carries its 2D value in `x` and `y` with `z === 0`, a frame's handedness
+     * sits in `axis.z` (`+1` or `-1`), and a B-spline's `poles` are `[u, v, 0]`
+     * triples. `first` and `last` are the pcurve's parameter range, and `kind`
+     * uses the names of {@link curveData}. A curve kind without exact
+     * parameters (`bezier`, `offset`, `other`) carries its B-spline form in
+     * `bspline` when OCCT can convert it.
+     *
+     * OCCT stores no pcurve on most planar faces, for example after a transform
+     * or a STEP import. There the result is computed from the edge's 3D curve,
+     * for an edge of that face. An edge with a stored pcurve does not have to
+     * bound the face: an edge from {@link interpolateUVCurveOnSurface} works
+     * before it is part of a face.
+     *
+     * A seam edge has two pcurves, one on each side of the closed surface, and
+     * the orientation of the edge on the face picks one: {@link wireEdgesOnFace}
+     * gives both uses. For every other edge the orientations do not change the
+     * result.
+     *
+     * Evaluating the returned curve at a parameter gives a 2D point `(u, v)`
+     * whose {@link pointOnSurface} value is the 3D point of the edge at that
+     * parameter. A reversed edge runs from `last` to `first`.
+     *
+     * @param edge - Edge whose pcurve on `face` to read.
+     * @param face - Face in whose parameter plane the pcurve is defined.
+     * @returns The pcurve as a {@link CurveData} value in the 2D z = 0 encoding.
+     * @throws OcctError if `edge` is not an edge, `face` is not a face, or the
+     *   edge has no stored pcurve on the face and is not an edge of a planar face.
+     * @example
+     * ```ts
+     * for (const face of kernel.getSubShapes(box, "face")) {
+     *   for (const edge of kernel.getSubShapes(face, "edge")) {
+     *     const pcurve = kernel.curveOnSurfaceData(edge, face);
+     *     if (pcurve.kind === "line") {
+     *       // point and direction live in the (u, v) plane: z is always 0
+     *       console.log(pcurve.point.x, pcurve.point.y, pcurve.direction.x, pcurve.direction.y);
+     *     }
+     *     kernel.release(edge);
+     *   }
+     *   kernel.release(face);
+     * }
+     * ```
+     */
+    curveOnSurfaceData(edge: ShapeHandle, face: ShapeHandle): CurveData {
+        return wrap("curveOnSurfaceData", () => this.#decodeCurveData(this.#raw.curveOnSurfaceData(edge, face)));
     }
 
     curveDegreeElevate(edge: ShapeHandle, elevateBy: number): ShapeHandle {
@@ -3773,6 +3979,44 @@ export class OcctKernel {
                 mesh.faceCount = raw.faceGroupCount / 3;
             }
             return mesh;
+        } finally {
+            raw.delete();
+        }
+    }
+
+    #decodeCurveData(raw: RawCurveData): CurveData {
+        try {
+            const range = { first: raw.first, last: raw.last };
+            const p = this.#drainVector(raw.params, Float64Array);
+            const vec3 = (i: number): Vec3 => ({ x: p[i]!, y: p[i + 1]!, z: p[i + 2]! });
+            const bspline = raw.hasBSpline ? this.#extractNurbsCurve(raw.bspline) : undefined;
+            switch (raw.kind) {
+                case "line":
+                    return { kind: "line", ...range, point: vec3(0), direction: vec3(3) };
+                case "circle":
+                    return { kind: "circle", ...range, center: vec3(0), axis: vec3(3), xDirection: vec3(6), radius: p[9]! };
+                case "ellipse":
+                case "hyperbola":
+                    return {
+                        kind: raw.kind,
+                        ...range,
+                        center: vec3(0),
+                        axis: vec3(3),
+                        majorDirection: vec3(6),
+                        majorRadius: p[9]!,
+                        minorRadius: p[10]!,
+                    };
+                case "parabola":
+                    return { kind: "parabola", ...range, vertex: vec3(0), axis: vec3(3), xDirection: vec3(6), focal: p[9]! };
+                case "bspline":
+                    return { kind: "bspline", ...range, bspline: bspline! };
+                default:
+                    return {
+                        kind: raw.kind as "bezier" | "offset" | "other",
+                        ...range,
+                        ...(bspline === undefined ? {} : { bspline }),
+                    };
+            }
         } finally {
             raw.delete();
         }

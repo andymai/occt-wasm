@@ -335,6 +335,7 @@ export interface OcctRawKernel {
     makeNonPlanarFace(wireId: number): number;
     fillSurface(freeEdgeIds: EmbindVectorU32, supportedEdgeIds: EmbindVectorU32, supportFaceIds: EmbindVectorU32, supportOrders: EmbindVectorI32, guideEdgeIds: EmbindVectorU32, flatPoints: EmbindVectorF64, initFaceId: number, params: EmbindVectorF64): number;
     edgeOnSurface(faceId: number, flatPoints: EmbindVectorF64, tolerance: number, closed: boolean): number;
+    interpolateUVCurveOnSurface(faceId: number, uvFlat: EmbindVectorF64, paramsFlat: EmbindVectorF64, periodic: boolean, tolerance: number): number;
     addHolesInFace(faceId: number, holeWireIds: EmbindVectorU32): number;
     removeHolesFromFace(faceId: number, holeIndices: EmbindVectorI32): number;
     solidFromShell(shellId: number): number;
@@ -385,6 +386,7 @@ export interface OcctRawKernel {
     sharedEdges(faceA: number, faceB: number): EmbindVectorU32;
     adjacentFaces(shapeId: number, faceId: number): EmbindVectorU32;
     iterShapes(id: number): EmbindVectorU32;
+    wireEdgesOnFace(wireId: number, faceId: number): EmbindVectorU32;
     edgeToFaceMap(id: number, hashUpperBound: number): EmbindVectorI32;
     subShapesIndexed(shapeId: number, partId: number, shapeType: string): EmbindVectorI32;
     ancestorsIndexed(id: number, subType: string, ancestorType: string): EmbindVectorI32;
@@ -426,7 +428,9 @@ export interface OcctRawKernel {
     getVolume(id: number): number;
     getSurfaceArea(id: number): number;
     getLength(id: number): number;
+    shapeTolerance(id: number): number;
     getCenterOfMass(id: number): EmbindVectorF64;
+    isDegenerate(id: number): boolean;
     getInertia(id: number): EmbindVectorF64;
     containsPoint(id: number, x: number, y: number, z: number, tolerance: number): boolean;
     castRays(id: number, rays: EmbindVectorF64, tolerance: number): EmbindVectorF64;
@@ -473,6 +477,7 @@ export interface OcctRawKernel {
     approximatePointsWithOptions(flatPoints: EmbindVectorF64, tolerance: number, minDegree: number, maxDegree: number, smoothingWeights: EmbindVectorF64): number;
     getNurbsCurveData(edgeId: number): RawNurbsCurveData;
     curveData(edgeId: number): RawCurveData;
+    curveOnSurfaceData(edgeId: number, faceId: number): RawCurveData;
     surfaceData(faceId: number): RawSurfaceData;
     curveDegreeElevate(edgeId: number, elevateBy: number): number;
     curveKnotInsert(edgeId: number, knot: number, times: number): number;

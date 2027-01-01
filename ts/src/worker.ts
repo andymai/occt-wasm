@@ -111,6 +111,7 @@ export interface OcctWorkerProxy {
     isSame(a: ShapeHandle, b: ShapeHandle): Promise<boolean>;
     isNull(shape: ShapeHandle): Promise<boolean>;
     shapeOrientation(shape: ShapeHandle): Promise<ShapeOrientation>;
+    wireEdgesOnFace(wire: ShapeHandle, face: ShapeHandle): Promise<ShapeHandle[]>;
 
     // Tessellation
     tessellate(shape: ShapeHandle, options?: TessellateOptions): Promise<Mesh>;
@@ -136,6 +137,8 @@ export interface OcctWorkerProxy {
     getSurfaceArea(shape: ShapeHandle): Promise<number>;
     getLength(shape: ShapeHandle): Promise<number>;
     getCenterOfMass(shape: ShapeHandle): Promise<Vec3>;
+    shapeTolerance(shape: ShapeHandle): Promise<number>;
+    isDegenerate(edge: ShapeHandle): Promise<boolean>;
     surfaceCurvature(face: ShapeHandle, u: number, v: number): Promise<CurvatureData>;
 
     // Surfaces
@@ -149,6 +152,8 @@ export interface OcctWorkerProxy {
     // Curves
     curveType(edge: ShapeHandle): Promise<CurveKind>;
     curveData(edge: ShapeHandle): Promise<CurveData>;
+    curveOnSurfaceData(edge: ShapeHandle, face: ShapeHandle): Promise<CurveData>;
+    interpolateUVCurveOnSurface(face: ShapeHandle, points2d: Array<{ u: number; v: number }>, options?: { params?: number[]; periodic?: boolean; tolerance?: number }): Promise<ShapeHandle>;
     curveLength(edge: ShapeHandle): Promise<number>;
     getNurbsCurveData(edge: ShapeHandle): Promise<NurbsCurveData>;
     makeBSplineEdge(poles: number[], weights: number[], knots: number[], multiplicities: number[], degree: number, periodic?: boolean): Promise<ShapeHandle>;

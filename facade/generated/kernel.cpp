@@ -62,11 +62,13 @@
 #include <BRepSweep_Revol.hxx>
 #include <BRepTools.hxx>
 #include <BRepTools_History.hxx>
+#include <BRepTools_WireExplorer.hxx>
 #include <BRep_Builder.hxx>
 #include <BRep_Tool.hxx>
 #include <BinTools.hxx>
 #include <Bnd_Box.hxx>
 #include <ChFi3d_ChBuilder.hxx>
+#include <Convert_ParameterisationType.hxx>
 #include <Extrema_GenLocateExtPS.hxx>
 #include <Extrema_POnSurf.hxx>
 #include <GCPnts_AbscissaPoint.hxx>
@@ -74,9 +76,13 @@
 #include <GC_MakeArcOfCircle.hxx>
 #include <GProp_GProps.hxx>
 #include <Geom2dAPI_Interpolate.hxx>
+#include <Geom2dAdaptor_Curve.hxx>
+#include <Geom2dConvert.hxx>
 #include <Geom2d_BSplineCurve.hxx>
+#include <Geom2d_BezierCurve.hxx>
 #include <Geom2d_Curve.hxx>
 #include <Geom2d_Line.hxx>
+#include <Geom2d_TrimmedCurve.hxx>
 #include <GeomAPI_Interpolate.hxx>
 #include <GeomAPI_PointsToBSpline.hxx>
 #include <GeomAPI_PointsToBSplineSurface.hxx>
@@ -132,6 +138,8 @@
 #include <ShapeFix_Solid.hxx>
 #include <ShapeFix_Wire.hxx>
 #include <ShapeUpgrade_UnifySameDomain.hxx>
+#include <Standard_ConstructionError.hxx>
+#include <Standard_DomainError.hxx>
 #include <Standard_Failure.hxx>
 #include <Standard_Real.hxx>
 #include <StlAPI_Reader.hxx>
@@ -142,6 +150,7 @@
 #include <TDataStd_Name.hxx>
 #include <TDocStd_Application.hxx>
 #include <TDocStd_Document.hxx>
+#include <TopAbs.hxx>
 #include <TopAbs_Orientation.hxx>
 #include <TopAbs_ShapeEnum.hxx>
 #include <TopAbs_State.hxx>
@@ -168,18 +177,24 @@
 #include <gp.hxx>
 #include <gp_Ax1.hxx>
 #include <gp_Ax2.hxx>
+#include <gp_Ax22d.hxx>
 #include <gp_Ax3.hxx>
 #include <gp_Circ.hxx>
+#include <gp_Circ2d.hxx>
 #include <gp_Cone.hxx>
 #include <gp_Cylinder.hxx>
 #include <gp_Dir.hxx>
 #include <gp_Dir2d.hxx>
 #include <gp_Elips.hxx>
+#include <gp_Elips2d.hxx>
 #include <gp_GTrsf.hxx>
 #include <gp_Hypr.hxx>
+#include <gp_Hypr2d.hxx>
 #include <gp_Lin.hxx>
+#include <gp_Lin2d.hxx>
 #include <gp_Mat.hxx>
 #include <gp_Parab.hxx>
+#include <gp_Parab2d.hxx>
 #include <gp_Pln.hxx>
 #include <gp_Pnt.hxx>
 #include <gp_Pnt2d.hxx>
@@ -191,6 +206,7 @@
 #include <nearest_points.h>
 #include <point_in_solid.h>
 #include <stdexcept>
+#include <string>
 #include <thread_groove.h>
 #include <unordered_set>
 #include <vector>
@@ -3718,6 +3734,62 @@ uint32_t OcctKernel::edgeOnSurface(uint32_t faceId, std::vector<double> flatPoin
     }
 }
 
+uint32_t OcctKernel::interpolateUVCurveOnSurface(uint32_t faceId, std::vector<double> uvFlat, std::vector<double> paramsFlat, bool periodic, double tolerance) {
+    try {
+        requireFinite("interpolateUVCurveOnSurface", "uvFlat", uvFlat);
+        requireFinite("interpolateUVCurveOnSurface", "paramsFlat", paramsFlat);
+        requireFinite("interpolateUVCurveOnSurface", {{"tolerance", tolerance}});
+        const TopoDS_Shape& sFace = get(faceId);
+        if (sFace.IsNull() || sFace.ShapeType() != TopAbs_FACE)
+            throw Standard_DomainError("expected face");
+        TopoDS_Face face = TopoDS::Face(sFace);
+        if (uvFlat.size() < 4 || uvFlat.size() % 2 != 0)
+            throw Standard_ConstructionError("uvFlat must be n>=2 pairs");
+        const size_t n = uvFlat.size() / 2;
+        if (n > 1000000 || paramsFlat.size() > 1000001)
+            throw Standard_DomainError("too many points (max 1000000)");
+        if (periodic ? (n < 3 || paramsFlat.size() != n + 1) : (paramsFlat.size() != n))
+            throw Standard_ConstructionError("params length mismatch or periodic n < 3");
+        if (!(tolerance > 0.0))
+            throw Standard_ConstructionError("tolerance must be positive");
+        // Without the location argument, OCCT gives a moved copy of the surface, and a pcurve on a copy is not on the face.
+        TopLoc_Location loc;
+        Handle(Geom_Surface) surf = BRep_Tool::Surface(face, loc);
+        if (surf.IsNull())
+            throw Standard_ConstructionError("face has no surface");
+        Handle(NCollection_HArray1<gp_Pnt2d>) pts = new NCollection_HArray1<gp_Pnt2d>(1, static_cast<int>(n));
+        for (size_t k = 0; k < n; ++k)
+            pts->SetValue(static_cast<int>(k) + 1, gp_Pnt2d(uvFlat[2*k], uvFlat[2*k+1]));
+        // Geom2dAPI_Interpolate refuses close points without a reason, and never compares the last point with the first.
+        for (size_t k = 0; k + (periodic ? 0 : 1) < n; ++k) {
+            const size_t next = (k + 1) % n;
+            if (pts->Value(static_cast<int>(k) + 1).Distance(pts->Value(static_cast<int>(next) + 1)) < tolerance)
+                throw std::runtime_error("interpolateUVCurveOnSurface: points " + std::to_string(k) + " and " +
+                                         std::to_string(next) + " are closer than the tolerance");
+        }
+        Handle(NCollection_HArray1<Standard_Real>) par = new NCollection_HArray1<Standard_Real>(1, static_cast<int>(paramsFlat.size()));
+        for (size_t k = 0; k < paramsFlat.size(); ++k)
+            par->SetValue(static_cast<int>(k) + 1, paramsFlat[k]);
+        Geom2dAPI_Interpolate interp(pts, par, periodic, tolerance);
+        interp.Perform();
+        if (!interp.IsDone())
+            throw Standard_ConstructionError("Geom2dAPI_Interpolate failed");
+        Handle(Geom2d_Curve) curve = interp.Curve();
+        if (curve.IsNull())
+            throw Standard_ConstructionError("interpolate returned null curve");
+        BRepBuilderAPI_MakeEdge mk(curve, surf);
+        if (!mk.IsDone())
+            throw Standard_ConstructionError("MakeEdge failed");
+        TopoDS_Edge edge = mk.Edge();
+        if (!BRepLib::BuildCurves3d(edge, 1e-7, GeomAbs_C1, 14, 2000))
+            throw Standard_ConstructionError("BuildCurves3d failed");
+        edge.Move(loc);
+        return store(edge);
+    } catch (const Standard_Failure& e) {
+        throw std::runtime_error(failureMessage("interpolateUVCurveOnSurface", e));
+    }
+}
+
 uint32_t OcctKernel::addHolesInFace(uint32_t faceId, std::vector<uint32_t> holeWireIds) {
     try {
         TopoDS_Face face = TopoDS::Face(get(faceId));
@@ -4169,6 +4241,33 @@ std::vector<uint32_t> OcctKernel::iterShapes(uint32_t id) {
     }
 }
 
+std::vector<uint32_t> OcctKernel::wireEdgesOnFace(uint32_t wireId, uint32_t faceId) {
+    try {
+        const TopoDS_Shape& sWire = get(wireId);
+        const TopoDS_Shape& sFace = get(faceId);
+        if (sWire.IsNull() || sWire.ShapeType() != TopAbs_WIRE)
+            throw Standard_DomainError("wireId is not a wire");
+        if (sFace.IsNull() || sFace.ShapeType() != TopAbs_FACE)
+            throw Standard_DomainError("faceId is not a face");
+        TopoDS_Wire w = TopoDS::Wire(sWire);
+        TopoDS_Face f = TopoDS::Face(sFace);
+        size_t boundaryUses = 0;
+        for (TopoDS_Iterator it(w); it.More(); it.Next()) {
+            const TopAbs_Orientation side = it.Value().Orientation();
+            if (side == TopAbs_FORWARD || side == TopAbs_REVERSED) ++boundaryUses;
+        }
+        BatchScope result(*this, boundaryUses);
+        size_t walked = 0;
+        for (BRepTools_WireExplorer ex(w, f); ex.More(); ex.Next(), ++walked) result.add(ex.Current());
+        // The explorer stops without an error where it finds no next edge.
+        if (walked != boundaryUses)
+            throw Standard_DomainError("the edges of the wire do not form one chain on the face");
+        return result.take();
+    } catch (const Standard_Failure& e) {
+        throw std::runtime_error(failureMessage("wireEdgesOnFace", e));
+    }
+}
+
 std::vector<int> OcctKernel::edgeToFaceMap(uint32_t id, int hashUpperBound) {
     try {
         requireHashUpperBound(hashUpperBound);
@@ -4371,6 +4470,25 @@ double OcctKernel::getLength(uint32_t id) {
     }
 }
 
+double OcctKernel::shapeTolerance(uint32_t id) {
+    try {
+        const TopoDS_Shape& s = get(id);
+        switch (s.ShapeType()) {
+        case TopAbs_VERTEX:
+            return BRep_Tool::Tolerance(TopoDS::Vertex(s));
+        case TopAbs_EDGE:
+            return BRep_Tool::Tolerance(TopoDS::Edge(s));
+        case TopAbs_FACE:
+            return BRep_Tool::Tolerance(TopoDS::Face(s));
+        default:
+            throw Standard_DomainError("expected vertex, edge or face");
+        }
+        return 0.0;
+    } catch (const Standard_Failure& e) {
+        throw std::runtime_error(failureMessage("shapeTolerance", e));
+    }
+}
+
 std::vector<double> OcctKernel::getCenterOfMass(uint32_t id) {
     try {
         const auto& shape = get(id);
@@ -4380,6 +4498,16 @@ std::vector<double> OcctKernel::getCenterOfMass(uint32_t id) {
         return {com.X(), com.Y(), com.Z()};
     } catch (const Standard_Failure& e) {
         throw std::runtime_error(failureMessage("getCenterOfMass", e));
+    }
+}
+
+bool OcctKernel::isDegenerate(uint32_t id) {
+    try {
+        const TopoDS_Shape& s = get(id);
+        if (s.IsNull() || s.ShapeType() != TopAbs_EDGE) throw Standard_DomainError("expected edge");
+        return BRep_Tool::Degenerated(TopoDS::Edge(s));
+    } catch (const Standard_Failure& e) {
+        throw std::runtime_error(failureMessage("isDegenerate", e));
     }
 }
 
@@ -4908,6 +5036,113 @@ CurveData OcctKernel::curveData(uint32_t edgeId) {
         return result;
     } catch (const Standard_Failure& e) {
         throw std::runtime_error(failureMessage("curveData", e));
+    }
+}
+
+CurveData OcctKernel::curveOnSurfaceData(uint32_t edgeId, uint32_t faceId) {
+    try {
+        const TopoDS_Shape& sEdge = get(edgeId);
+        const TopoDS_Shape& sFace = get(faceId);
+        if (sEdge.IsNull() || sEdge.ShapeType() != TopAbs_EDGE || sFace.IsNull() || sFace.ShapeType() != TopAbs_FACE)
+            throw Standard_DomainError("expected (edge, face)");
+        // A seam edge stores two pcurves, and its orientation on the face picks one.
+        const TopoDS_Edge& e = TopoDS::Edge(sEdge);
+        const TopoDS_Face& f = TopoDS::Face(sFace);
+        Standard_Real first = 0.0, last = 0.0;
+        bool isStored = false;
+        Handle(Geom2d_Curve) c2 = BRep_Tool::CurveOnSurface(e, f, first, last, &isStored);
+        // On a plane without a stored pcurve, OCCT projects any edge, also one that is not on the face.
+        if (!isStored) {
+            TopExp_Explorer own(f, TopAbs_EDGE);
+            while (own.More() && !own.Current().IsSame(e)) own.Next();
+            if (!own.More()) c2.Nullify();
+        }
+        if (c2.IsNull())
+            throw Standard_ConstructionError("edge has no stored native pcurve on face");
+        Geom2dAdaptor_Curve ga(c2, first, last);
+        const GeomAbs_CurveType type = ga.GetType();
+        CurveData result;
+        result.kind = curveKindName(type);
+        result.first = first;
+        result.last = last;
+        auto pushFrame2D = [&result](const gp_Ax22d& ax, const gp_Pnt2d& loc) {
+            const double s = (ax.XDirection().X()*ax.YDirection().Y()
+                            - ax.XDirection().Y()*ax.YDirection().X()) >= 0.0 ? 1.0 : -1.0;
+            result.params = {loc.X(), loc.Y(), 0.0, 0.0, 0.0, s,
+                             ax.XDirection().X(), ax.XDirection().Y(), 0.0};
+        };
+        auto fillBspline = [&result](const Handle(Geom2d_BSplineCurve)& b) {
+            NurbsCurveData& out = result.bspline;
+            out.degree = b->Degree();
+            out.rational = b->IsRational();
+            out.periodic = b->IsPeriodic();
+            out.knots.clear();
+            out.multiplicities.clear();
+            out.poles.clear();
+            out.weights.clear();
+            for (int i = 1; i <= b->NbKnots(); ++i) {
+                out.knots.push_back(b->Knot(i));
+                out.multiplicities.push_back(b->Multiplicity(i));
+            }
+            for (int i = 1; i <= b->NbPoles(); ++i) {
+                out.poles.push_back(b->Pole(i).X());
+                out.poles.push_back(b->Pole(i).Y());
+                out.poles.push_back(0.0);
+                if (out.rational) out.weights.push_back(b->Weight(i));
+            }
+            result.hasBSpline = true;
+        };
+        switch (type) {
+        case GeomAbs_Line: {
+            const gp_Lin2d lin = ga.Line();
+            const gp_Pnt2d p = lin.Location();
+            const gp_Dir2d d = lin.Direction();
+            result.params = {p.X(), p.Y(), 0.0, d.X(), d.Y(), 0.0};
+            return result;
+        }
+        case GeomAbs_Circle: {
+            const gp_Circ2d c = ga.Circle();
+            pushFrame2D(c.Position(), c.Location());
+            result.params.push_back(c.Radius());
+            return result;
+        }
+        case GeomAbs_Ellipse: {
+            const gp_Elips2d el = ga.Ellipse();
+            pushFrame2D(el.Axis(), el.Location());
+            result.params.insert(result.params.end(), {el.MajorRadius(), el.MinorRadius()});
+            return result;
+        }
+        case GeomAbs_Hyperbola: {
+            const gp_Hypr2d hy = ga.Hyperbola();
+            pushFrame2D(hy.Axis(), hy.Location());
+            result.params.insert(result.params.end(), {hy.MajorRadius(), hy.MinorRadius()});
+            return result;
+        }
+        case GeomAbs_Parabola: {
+            const gp_Parab2d pa = ga.Parabola();
+            pushFrame2D(pa.Axis(), pa.Location());
+            result.params.push_back(pa.Focal());
+            return result;
+        }
+        case GeomAbs_BSplineCurve:
+            fillBspline(ga.BSpline());
+            return result;
+        case GeomAbs_BezierCurve:
+            fillBspline(Geom2dConvert::CurveToBSplineCurve(Handle(Geom2d_Curve)(ga.Bezier())));
+            return result;
+        default: {
+            try {
+                Handle(Geom2d_Curve) trimmed = new Geom2d_TrimmedCurve(c2, first, last);
+                Handle(Geom2d_BSplineCurve) conv = Geom2dConvert::CurveToBSplineCurve(trimmed);
+                if (!conv.IsNull()) fillBspline(conv);
+            } catch (const Standard_Failure&) {
+                result.hasBSpline = false;
+            }
+            return result;
+        }
+        }
+    } catch (const Standard_Failure& e) {
+        throw std::runtime_error(failureMessage("curveOnSurfaceData", e));
     }
 }
 

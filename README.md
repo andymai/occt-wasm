@@ -411,6 +411,140 @@ import { OcctKernel } from "occt-wasm";
 const kernel = await OcctKernel.init();
 ```
 
+## Edge Pcurves on a Face
+
+An edge that lies on a face can carry a pcurve: the edge's curve in the face's
+(u, v) parameter plane. `curveOnSurfaceData(edge, face)` returns that pcurve in
+the same `CurveData` union as `curveData`, using a 2D z = 0 encoding:
+
+- every point, direction and axis holds its 2D value in `x` and `y`, with `z === 0`;
+- a frame's handedness sits in `axis.z`, `+1` or `-1`;
+- a B-spline's `poles` are `[u, v, 0]` triples.
+
+`first` and `last` are the pcurve's parameter range, and `kind` uses the same
+names as `curveData`. A curve kind without exact parameters (`bezier`,
+`offset`, `other`) carries its B-spline form in `bspline` when OCCT can convert
+it. Evaluating the pcurve at a parameter gives a 2D point `(u, v)`; passing it
+to `pointOnSurface` returns the 3D point of the edge at that parameter. A seam
+edge has two pcurves, one on each side of the closed surface, and the
+orientation of the edge picks one: `wireEdgesOnFace` gives both uses. A reversed
+edge runs from `last` to `first`. OCCT stores no pcurve on most planar faces, and
+there the result is computed from the edge's 3D curve, for an edge of that face.
+An edge with a stored pcurve does not have to bound the face: an edge from
+`interpolateUVCurveOnSurface` works before it is part of a face. Any other edge
+throws.
+
+```typescript check kernel,box
+for (const face of kernel.getSubShapes(box, "face")) {
+  for (const edge of kernel.getSubShapes(face, "edge")) {
+    const pcurve = kernel.curveOnSurfaceData(edge, face);
+    if (pcurve.kind === "line") {
+      // A 2D line: x and y are the (u, v) coordinates, z is always 0
+      const mid = (pcurve.first + pcurve.last) / 2;
+      const u = pcurve.point.x + pcurve.direction.x * mid;
+      const v = pcurve.point.y + pcurve.direction.y * mid;
+      const onFace = kernel.pointOnSurface(face, u, v);
+      const onEdge = kernel.curvePointAtParam(edge, mid);
+      console.log(onFace, onEdge);
+    }
+    kernel.release(edge);
+  }
+  kernel.release(face);
+}
+```
+
+## Edges from Points on a Face
+
+`interpolateUVCurveOnSurface(face, points2d, options?)` builds an edge on a
+face's surface from points in the face's (u, v) parameter plane. The points are
+interpolated by a 2D B-spline; the edge keeps that B-spline as its pcurve on
+the face, and its 3D curve is built from the pcurve to a tolerance of 1e-7.
+
+- `points2d` holds `{ u, v }` points, as `uvFromPoint` gives them: at least 2, or
+  at least 3 when `periodic` is true. Every `u` and `v` must be finite.
+- `options.params` gives the parameter of each point: `points2d.length` values,
+  or one more when `periodic` is true: the parameter at which the curve is back
+  at the first point. It must be finite and strictly increasing, and defaults to
+  uniform values from 0 to 1.
+- `options.periodic` closes the curve back to the first point, so do not repeat
+  that point. Defaults to false.
+- `options.tolerance` is the smallest distance between two consecutive points, in
+  (u, v) units. Closer points throw. It does not change the curve, which passes
+  through each point. Defaults to `1e-9`.
+
+Invalid input throws. The returned edge is a new handle owned by the caller.
+
+```typescript check kernel,face
+const bounds = kernel.uvBounds(face);
+const cu = (bounds.uMin + bounds.uMax) / 2;
+const cv = (bounds.vMin + bounds.vMax) / 2;
+const ru = (bounds.uMax - bounds.uMin) / 4;
+const rv = (bounds.vMax - bounds.vMin) / 4;
+const points = Array.from({ length: 8 }, (_, i) => {
+  const angle = (2 * Math.PI * i) / 8;
+  return { u: cu + ru * Math.cos(angle), v: cv + rv * Math.sin(angle) };
+});
+const ring = kernel.interpolateUVCurveOnSurface(face, points, { periodic: true });
+console.log(kernel.curveIsClosed(ring));
+```
+
+## Wire Edges in Face Order
+
+`wireEdgesOnFace(wire, face)` walks a wire the way a face's boundary uses it
+and returns its edges in traversal order: one handle per edge use, so an edge
+the wire uses twice (a seam edge) appears twice. The face steers the traversal
+(branching and degenerate poles only); each returned edge carries the
+orientation of the input wire, which is composed into it.
+
+A wire taken from `getSubShapes(face, "wire")` already carries the face's
+orientation, so its edge uses then have the orientation the face's boundary
+uses. `getSubShapes(wire, "edge")` lists each distinct edge once; match returned
+uses against it with `isSame`. Each returned handle is a new arena shape that
+you release. A wire whose edges do not form one chain on the face throws.
+
+```typescript check kernel,face
+const wire = kernel.outerWire(face);
+for (const edge of kernel.wireEdgesOnFace(wire, face)) {
+  console.log(kernel.shapeOrientation(edge), kernel.getLength(edge));
+  kernel.release(edge);
+}
+kernel.release(wire);
+```
+
+## Shape Tolerances
+
+`shapeTolerance(shape)` returns the tolerance OCCT stores on a single vertex,
+edge or face, in model units (mm): that shape's own `BRep_Tool::Tolerance`
+value, not the largest tolerance among its sub-shapes
+(`BRep_Tool::MaxTolerance`). It is never less than 1e-7. Only those three shape types store a tolerance of
+their own; wires, shells, solids, compounds and compsolids are rejected.
+
+```typescript check kernel,box
+for (const kind of ["vertex", "edge", "face"] as const) {
+  for (const sub of kernel.getSubShapes(box, kind)) {
+    console.log(kind, kernel.shapeTolerance(sub));
+    kernel.release(sub);
+  }
+}
+```
+
+## Degenerate Edges
+
+`isDegenerate(edge)` reports whether OCCT flags an edge as degenerate: its
+3D curve collapses to a point, as on the pole edges of a sphere or the apex of
+a cone. It reads the flag stored on the edge (`BRep_Tool::Degenerated`) instead
+of measuring the geometry. Only edges carry this flag; any other shape type is
+rejected.
+
+```typescript check kernel,shape
+for (const edge of kernel.getSubShapes(shape, "edge")) {
+  if (kernel.isDegenerate(edge)) {
+    console.log("degenerate edge", kernel.shapeOrientation(edge));
+  }
+  kernel.release(edge);
+}
+```
+
 ## API Reference
 
 To generate the full docs locally, run `cd ts && npm run docs` (TypeDoc output).
@@ -421,14 +555,14 @@ To generate the full docs locally, run `cd ts && npm run docs` (TypeDoc output).
 | **Booleans**     | Fuse, cut, common, intersect, section (by shape or plane) + multi-shape variants, intersection cells           |
 | **Modeling**     | Extrude, revolve, fillet and chamfer (per-edge radii/distances, tapered fillets), concave fillet, shell, offset, offset of selected faces, stretch at a plane or behind a face, multi-face draft |
 | **Sweeps**       | Pipe, loft, sweep, oriented sweep (fixed/Frenet/up-axis/auxiliary), draft prism, extrusion laws                |
-| **Construction** | Vertices, edges (line/arc/circle/ellipse/bezier/helix), wires, faces, solids, compounds, sewing                |
+| **Construction** | Vertices, edges (line/arc/circle/ellipse/bezier/helix), wires, faces, solids, compounds, sewing, edges interpolated from UV points on a face (`interpolateUVCurveOnSurface`) |
 | **Transforms**   | Translate, rotate, scale, mirror, align to bounding box, 3x4 matrix, linear/circular patterns                  |
-| **Topology**     | Shape type queries, type predicates, sub-shape extraction, sub-shape positions and ancestors, adjacency, hash codes |
+| **Topology**     | Shape type queries, type predicates, sub-shape extraction, sub-shape positions and ancestors, adjacency, wire edge uses in face order (`wireEdgesOnFace`), hash codes |
 | **Tessellation** | Triangle meshes (absolute or relative deflection), wireframe polylines (curve-sampled or mesh-aligned), per-face and per-edge groups named by hash and position, batched meshing |
 | **I/O**          | STEP (choice of length unit and AP203/AP214/AP242 protocol), STL (ASCII + binary), BREP (text + binary) import/export |
-| **Query**        | Bounding box, volume, surface area, length, center of mass, inertia tensor, point-in-solid, curvature          |
+| **Query**        | Bounding box, volume, surface area, length, center of mass, inertia tensor, point-in-solid, curvature, shape tolerance, degenerate edge flag |
 | **Surfaces**     | Type, exact parameters, normal, UV bounds, point classification, B-spline construction                         |
-| **Curves**       | Type, exact parameters, point/tangent eval, parameters, NURBS data, interpolation (incl. clamped tangents), approximation (degree range, smoothing), project point |
+| **Curves**       | Type, exact parameters (incl. an edge's pcurve on a face via `curveOnSurfaceData`), point/tangent eval, parameters, NURBS data, interpolation (incl. clamped tangents), approximation (degree range, smoothing), project point |
 | **Projection**   | Hidden line removal (HLR), multiview SVG render (Front/Top/Right/Iso)                                          |
 | **Modifiers**    | Thicken, defeature, reverse, simplify, variable fillet, 2D wire offset                                         |
 | **Evolution**    | Face and edge history for extrude, revolve, pipe, sweep, loft, fuse, cut, fillet, chamfer, draft, shell, offset, face offset, stretch, thicken, unify, and the transforms |

@@ -790,6 +790,9 @@ class OcctKernel {
                          uint32_t initFaceId, std::vector<double> params);
     uint32_t edgeOnSurface(uint32_t faceId, std::vector<double> flatPoints, double tolerance,
                            bool closed);
+    uint32_t interpolateUVCurveOnSurface(uint32_t faceId, std::vector<double> uvFlat,
+                                         std::vector<double> paramsFlat, bool periodic,
+                                         double tolerance);
     uint32_t addHolesInFace(uint32_t faceId, std::vector<uint32_t> holeWireIds);
     uint32_t removeHolesFromFace(uint32_t faceId, std::vector<int> holeIndices);
     uint32_t solidFromShell(uint32_t shellId);
@@ -844,6 +847,7 @@ class OcctKernel {
     std::vector<uint32_t> sharedEdges(uint32_t faceA, uint32_t faceB);
     std::vector<uint32_t> adjacentFaces(uint32_t shapeId, uint32_t faceId);
     std::vector<uint32_t> iterShapes(uint32_t id);
+    std::vector<uint32_t> wireEdgesOnFace(uint32_t wireId, uint32_t faceId);
     std::vector<int> edgeToFaceMap(uint32_t id, int hashUpperBound);
     std::vector<int> subShapesIndexed(uint32_t shapeId, uint32_t partId,
                                       const std::string& shapeType);
@@ -882,7 +886,9 @@ class OcctKernel {
     double getVolume(uint32_t id);
     double getSurfaceArea(uint32_t id);
     double getLength(uint32_t id);
+    double shapeTolerance(uint32_t id);
     std::vector<double> getCenterOfMass(uint32_t id);
+    bool isDegenerate(uint32_t id);
     std::vector<double> getSurfaceCenterOfMass(uint32_t faceId);
     std::vector<double> getLinearCenterOfMass(uint32_t id);
     std::vector<double> surfaceCurvature(uint32_t faceId, double u, double v);
@@ -910,6 +916,7 @@ class OcctKernel {
     // --- Curve ops ---
     std::string curveType(uint32_t edgeId);
     CurveData curveData(uint32_t edgeId);
+    CurveData curveOnSurfaceData(uint32_t edgeId, uint32_t faceId);
     std::vector<double> curvePointAtParam(uint32_t edgeId, double param);
     std::vector<double> curveTangent(uint32_t edgeId, double param);
     std::vector<double> curveParameters(uint32_t edgeId);
