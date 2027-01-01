@@ -3729,6 +3729,34 @@ return props.Mass();",
         category: "query",
         return_type: ReturnType::Double,
     },
+    // The tolerance OCCT stores on a single vertex, edge or face (its own
+    // BRep_Tool::Tolerance, not the largest tolerance of its sub-shapes).
+    MethodSpec {
+        name: "shapeTolerance",
+        kind: MethodKind::CustomBody,
+        params: &[FacadeParam::ShapeId("id")],
+        occt_class: "",
+        ctor_args: "",
+        setup_code: "\
+const TopoDS_Shape& s = get(id);
+switch (s.ShapeType()) {
+case TopAbs_VERTEX:
+    return BRep_Tool::Tolerance(TopoDS::Vertex(s));
+case TopAbs_EDGE:
+    return BRep_Tool::Tolerance(TopoDS::Edge(s));
+case TopAbs_FACE:
+    return BRep_Tool::Tolerance(TopoDS::Face(s));
+default:
+    throw Standard_DomainError(\"expected vertex, edge or face\");
+}
+return 0.0;",
+        includes: &[
+            "BRep_Tool.hxx", "TopAbs.hxx", "TopoDS.hxx", "TopoDS_Shape.hxx", "TopoDS_Vertex.hxx",
+            "TopoDS_Edge.hxx", "TopoDS_Face.hxx", "Standard_DomainError.hxx",
+        ],
+        category: "query",
+        return_type: ReturnType::Double,
+    },
     MethodSpec {
         name: "getCenterOfMass",
         kind: MethodKind::CustomBody,

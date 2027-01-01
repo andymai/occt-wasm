@@ -4451,6 +4451,25 @@ double OcctKernel::getLength(uint32_t id) {
     }
 }
 
+double OcctKernel::shapeTolerance(uint32_t id) {
+    try {
+        const TopoDS_Shape& s = get(id);
+        switch (s.ShapeType()) {
+        case TopAbs_VERTEX:
+            return BRep_Tool::Tolerance(TopoDS::Vertex(s));
+        case TopAbs_EDGE:
+            return BRep_Tool::Tolerance(TopoDS::Edge(s));
+        case TopAbs_FACE:
+            return BRep_Tool::Tolerance(TopoDS::Face(s));
+        default:
+            throw Standard_DomainError("expected vertex, edge or face");
+        }
+        return 0.0;
+    } catch (const Standard_Failure& e) {
+        throw std::runtime_error(failureMessage("shapeTolerance", e));
+    }
+}
+
 std::vector<double> OcctKernel::getCenterOfMass(uint32_t id) {
     try {
         const auto& shape = get(id);

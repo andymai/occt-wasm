@@ -2331,6 +2331,33 @@ export class OcctKernel {
         return wrap("getLength", () => this.#raw.getLength(shape));
     }
 
+    /**
+     * The tolerance OCCT stores on a single vertex, edge or face, in model
+     * units (mm): that shape's own `BRep_Tool::Tolerance`. It is not the
+     * largest tolerance among its sub-shapes (`BRep_Tool::MaxTolerance` needs
+     * a traversal and is not what this returns).
+     *
+     * Only vertices, edges and faces store a tolerance of their own; a wire,
+     * shell, solid, compound or compsolid is rejected. A freshly built shape
+     * usually reports `Precision::Confusion()` (1e-7 mm); operations that merge
+     * or approximate geometry can raise it.
+     *
+     * @param shape - Vertex, edge or face whose stored tolerance to read.
+     * @returns The tolerance stored on that shape, in mm.
+     * @throws OcctError if `shape` is not a vertex, edge or face.
+     * @example
+     * ```ts
+     * for (const kind of ["vertex", "edge", "face"] as const) {
+     *   for (const sub of kernel.getSubShapes(box, kind)) {
+     *     console.log(kind, kernel.shapeTolerance(sub));
+     *   }
+     * }
+     * ```
+     */
+    shapeTolerance(shape: ShapeHandle): number {
+        return wrap("shapeTolerance", () => this.#raw.shapeTolerance(shape));
+    }
+
     getCenterOfMass(shape: ShapeHandle): Vec3 {
         return wrap("getCenterOfMass", () => {
             const v = this.#raw.getCenterOfMass(shape);
