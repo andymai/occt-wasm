@@ -162,6 +162,25 @@ describe("interpolateUVCurveOnSurface", () => {
         expect(kernel.shapeCount).toBe(before);
     });
 
+    it("accepts dense points, and names the points that are too close", () => {
+        const face = faceOfKind(kernel.makeCylinder(5, 10), "cylinder");
+        const ring = (n: number) => Array.from({ length: n }, (_, k) => {
+            const angle = (2 * Math.PI * k) / n;
+            return { x: 2 + 0.1 * Math.cos(angle), y: 5 + 0.1 * Math.sin(angle) };
+        });
+        const length = kernel.getLength(kernel.interpolateUVCurveOnSurface(face, ring(64), { periodic: true }));
+        expect(kernel.getLength(kernel.interpolateUVCurveOnSurface(face, ring(2000), { periodic: true }))).toBeCloseTo(length, 5);
+
+        const before = kernel.shapeCount;
+        const equal = [{ x: 0, y: 0 }, { x: 1, y: 1 }, { x: 1, y: 1 }, { x: 2, y: 0 }];
+        expect(() => kernel.interpolateUVCurveOnSurface(face, equal)).toThrow(/points 1 and 2 are closer than the tolerance/);
+        const repeated = [...ring(8), ring(8)[0]!];
+        expect(() => kernel.interpolateUVCurveOnSurface(face, repeated, { periodic: true })).toThrow(
+            /points 8 and 0 are closer than the tolerance/,
+        );
+        expect(kernel.shapeCount).toBe(before);
+    });
+
     it("rejects a shape that is not a face", () => {
         const box = kernel.makeBox(1, 1, 1);
         const before = kernel.shapeCount;

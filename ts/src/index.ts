@@ -1419,10 +1419,9 @@ export class OcctKernel {
      *
      * The edge keeps the interpolated B-spline as its pcurve on the face, and
      * its 3D curve is built from that pcurve to a tolerance of 1e-7. With
-     * `periodic: true` the curve closes from the last point back to the first;
-     * `params` then takes `points2d.length + 1` values whose first and last
-     * values are the shared parameter of the closing point. Without `periodic`,
-     * `params` takes one value per point.
+     * `periodic: true` the curve closes from the last point back to the first,
+     * so do not repeat the first point. `params` then takes one value more, the
+     * parameter at which the curve is back at the first point.
      *
      * @param face - Face on whose surface the edge lies.
      * @param points2d - Points `{ x, y }` in the face's (u, v) plane: at least
@@ -1433,8 +1432,9 @@ export class OcctKernel {
      *   increasing. Defaults to uniform values from 0 to 1.
      * @param options.periodic - Close the curve back to the first point.
      *   Defaults to false.
-     * @param options.tolerance - Interpolation tolerance, positive and finite.
-     *   Defaults to 1e-3.
+     * @param options.tolerance - Smallest distance between two consecutive
+     *   points, in (u, v) units. Closer points throw. It does not change the
+     *   curve, which passes through each point. Defaults to 1e-9.
      * @returns A new edge handle, owned by the caller, with the interpolated
      *   B-spline as its pcurve on `face`.
      * @throws OcctError if `points2d`, `params` or `tolerance` is invalid,
@@ -1470,7 +1470,7 @@ export class OcctKernel {
             if (options.params !== undefined && !Array.isArray(options.params)) {
                 throw new Error("interpolateUVCurveOnSurface: params must be an array");
             }
-            const tolerance = options.tolerance ?? 1e-3;
+            const tolerance = options.tolerance ?? 1e-9;
             if (!Number.isFinite(tolerance) || !(tolerance > 0)) {
                 throw new Error(
                     `interpolateUVCurveOnSurface: tolerance must be a positive finite number, got ${tolerance}`,

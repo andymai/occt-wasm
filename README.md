@@ -459,15 +459,16 @@ the face, and its 3D curve is built from the pcurve to a tolerance of 1e-7.
 - `points2d` holds `{ x, y }` points: at least 2, or at least 3 when `periodic`
   is true. Every `x` and `y` must be finite.
 - `options.params` gives the parameter of each point: `points2d.length` values,
-  or one more when `periodic` is true, where the first and last values bracket
-  the closing point. It must be finite and strictly increasing, and defaults to
+  or one more when `periodic` is true: the parameter at which the curve is back
+  at the first point. It must be finite and strictly increasing, and defaults to
   uniform values from 0 to 1.
-- `options.periodic` closes the curve back to the first point. Defaults to false.
-- `options.tolerance` is the interpolation tolerance, positive and finite.
-  Defaults to `1e-3`.
+- `options.periodic` closes the curve back to the first point, so do not repeat
+  that point. Defaults to false.
+- `options.tolerance` is the smallest distance between two consecutive points, in
+  (u, v) units. Closer points throw. It does not change the curve, which passes
+  through each point. Defaults to `1e-9`.
 
-Invalid input throws before the kernel runs. The returned edge is a new handle
-owned by the caller.
+Invalid input throws. The returned edge is a new handle owned by the caller.
 
 ```typescript check kernel,face
 const bounds = kernel.uvBounds(face);
@@ -479,7 +480,7 @@ const points = Array.from({ length: 8 }, (_, i) => {
   const angle = (2 * Math.PI * i) / 8;
   return { x: cu + ru * Math.cos(angle), y: cv + rv * Math.sin(angle) };
 });
-const ring = kernel.interpolateUVCurveOnSurface(face, points, { periodic: true, tolerance: 1e-6 });
+const ring = kernel.interpolateUVCurveOnSurface(face, points, { periodic: true });
 console.log(kernel.curveIsClosed(ring));
 ```
 

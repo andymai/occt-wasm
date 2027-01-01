@@ -2817,6 +2817,13 @@ if (surf.IsNull())
 Handle(NCollection_HArray1<gp_Pnt2d>) pts = new NCollection_HArray1<gp_Pnt2d>(1, static_cast<int>(n));
 for (size_t k = 0; k < n; ++k)
     pts->SetValue(static_cast<int>(k) + 1, gp_Pnt2d(uvFlat[2*k], uvFlat[2*k+1]));
+// Geom2dAPI_Interpolate refuses close points without a reason, and never compares the last point with the first.
+for (size_t k = 0; k + (periodic ? 0 : 1) < n; ++k) {
+    const size_t next = (k + 1) % n;
+    if (pts->Value(static_cast<int>(k) + 1).Distance(pts->Value(static_cast<int>(next) + 1)) < tolerance)
+        throw std::runtime_error(\"interpolateUVCurveOnSurface: points \" + std::to_string(k) + \" and \" +
+                                 std::to_string(next) + \" are closer than the tolerance\");
+}
 Handle(NCollection_HArray1<Standard_Real>) par = new NCollection_HArray1<Standard_Real>(1, static_cast<int>(paramsFlat.size()));
 for (size_t k = 0; k < paramsFlat.size(); ++k)
     par->SetValue(static_cast<int>(k) + 1, paramsFlat[k]);
@@ -2841,7 +2848,7 @@ return store(edge);",
             "NCollection_HArray1.hxx", "gp_Pnt2d.hxx", "TopAbs.hxx", "TopLoc_Location.hxx",
             "TopoDS.hxx", "TopoDS_Shape.hxx", "TopoDS_Edge.hxx", "TopoDS_Face.hxx", "GeomAbs_Shape.hxx",
             "Standard_ConstructionError.hxx", "Standard_DomainError.hxx", "Standard_Failure.hxx",
-            "vector",
+            "stdexcept", "string", "vector",
         ],
         category: "construction",
         return_type: ReturnType::ShapeId,
