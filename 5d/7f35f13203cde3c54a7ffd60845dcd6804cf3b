@@ -1,0 +1,35 @@
+.release-please-manifest.json
+  s_7a36596305f54d::t_bcd3da79d40103 3
+Cargo.lock
+  s_7a36596305f54d::t_8f4bc0a4bbee64 793
+crate/CHANGELOG.md
+  s_7a36596305f54d::t_823fce4b2ad09f 3-9
+crate/Cargo.toml
+  s_7a36596305f54d::t_27194cdfdf730d 3
+crate/src/lib.rs
+  s_16e4c3aefa66e5::t_5a18af10821654 50
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5d7f35f13203cde3c54a7ffd60845dcd6804cf3b",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    },
+    "s_7a36596305f54d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "08756a42-5d0b-4570-b98d-469e1e225896",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
