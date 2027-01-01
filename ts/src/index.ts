@@ -1424,8 +1424,9 @@ export class OcctKernel {
      * parameter at which the curve is back at the first point.
      *
      * @param face - Face on whose surface the edge lies.
-     * @param points2d - Points `{ x, y }` in the face's (u, v) plane: at least
-     *   2, or at least 3 when `periodic` is true. Each `x` and `y` must be finite.
+     * @param points2d - Points `{ u, v }` on the face, as {@link uvFromPoint}
+     *   gives them: at least 2, or at least 3 when `periodic` is true. Each `u`
+     *   and `v` must be finite.
      * @param options - Optional interpolation settings.
      * @param options.params - Parameter of each point: `points2d.length` values,
      *   or `points2d.length + 1` when `periodic`. Must be finite and strictly
@@ -1448,7 +1449,7 @@ export class OcctKernel {
      * const rv = (bounds.vMax - bounds.vMin) / 4;
      * const points = Array.from({ length: 8 }, (_, i) => {
      *   const angle = (2 * Math.PI * i) / 8;
-     *   return { x: cu + ru * Math.cos(angle), y: cv + rv * Math.sin(angle) };
+     *   return { u: cu + ru * Math.cos(angle), v: cv + rv * Math.sin(angle) };
      * });
      * // a closed loop on the face, kept as a pcurve on it
      * const ring = kernel.interpolateUVCurveOnSurface(face, points, { periodic: true });
@@ -1456,7 +1457,7 @@ export class OcctKernel {
      */
     interpolateUVCurveOnSurface(
         face: ShapeHandle,
-        points2d: Array<{ x: number; y: number }>,
+        points2d: Array<{ u: number; v: number }>,
         options: { params?: number[]; periodic?: boolean; tolerance?: number } = {},
     ): ShapeHandle {
         return wrap("interpolateUVCurveOnSurface", () => {
@@ -1485,10 +1486,10 @@ export class OcctKernel {
             }
             const uvFlat: number[] = [];
             for (const point of points2d) {
-                if (point === null || typeof point !== "object" || !Number.isFinite(point.x) || !Number.isFinite(point.y)) {
-                    throw new Error("interpolateUVCurveOnSurface: points2d must hold finite x and y");
+                if (point === null || typeof point !== "object" || !Number.isFinite(point.u) || !Number.isFinite(point.v)) {
+                    throw new Error("interpolateUVCurveOnSurface: points2d must hold finite u and v");
                 }
-                uvFlat.push(point.x, point.y);
+                uvFlat.push(point.u, point.v);
             }
             const expected = periodic ? n + 1 : n;
             const params = options.params

@@ -50,7 +50,7 @@ describe("interpolateUVCurveOnSurface", () => {
         const before = kernel.shapeCount;
         const edge = kernel.interpolateUVCurveOnSurface(
             face,
-            points2d.map((uv) => ({ x: uv.u, y: uv.v })),
+            points2d,
             { params },
         );
         expect(kernel.shapeCount).toBe(before + 1);
@@ -67,9 +67,9 @@ describe("interpolateUVCurveOnSurface", () => {
     it("uses uniform parameters when none are given", () => {
         const face = kernel.makeRectangle(10, 8);
         const points2d = [
-            { x: -3, y: -2 },
-            { x: 0, y: 1 },
-            { x: 2, y: -1 },
+            { u: -3, v: -2 },
+            { u: 0, v: 1 },
+            { u: 2, v: -1 },
         ];
         const edge = kernel.interpolateUVCurveOnSurface(face, points2d);
         const range = kernel.curveParameters(edge);
@@ -80,7 +80,7 @@ describe("interpolateUVCurveOnSurface", () => {
             const param = range.first + (i / (points2d.length - 1)) * (range.last - range.first);
             expectVec(
                 kernel.curvePointAtParam(edge, param),
-                kernel.pointOnSurface(face, uv.x, uv.y),
+                kernel.pointOnSurface(face, uv.u, uv.v),
             );
         }
     });
@@ -96,7 +96,7 @@ describe("interpolateUVCurveOnSurface", () => {
         const n = 8;
         const points2d = Array.from({ length: n }, (_, k) => {
             const angle = (2 * Math.PI * k) / n;
-            return { x: centerU + radiusU * Math.cos(angle), y: centerV + radiusV * Math.sin(angle) };
+            return { u: centerU + radiusU * Math.cos(angle), v: centerV + radiusV * Math.sin(angle) };
         });
         const edge = kernel.interpolateUVCurveOnSurface(face, points2d, { periodic: true, tolerance: 1e-6 });
         expect(kernel.curveIsClosed(edge)).toBe(true);
@@ -116,12 +116,12 @@ describe("interpolateUVCurveOnSurface", () => {
             const face = faceOfKind(solid, "cylinder");
             const points2d = Array.from({ length: 16 }, (_, k) => {
                 const angle = (-2 * Math.PI * k) / 16;
-                return { x: 2 + 0.3 * Math.cos(angle), y: 5 + 0.3 * Math.sin(angle) };
+                return { u: 2 + 0.3 * Math.cos(angle), v: 5 + 0.3 * Math.sin(angle) };
             });
             const edge = kernel.interpolateUVCurveOnSurface(face, points2d, { periodic: true });
             expect(kernel.curveOnSurfaceData(edge, face).kind).toBe("bspline");
             points2d.forEach((uv, k) => {
-                expectVec(kernel.curvePointAtParam(edge, k / 16), kernel.pointOnSurface(face, uv.x, uv.y));
+                expectVec(kernel.curvePointAtParam(edge, k / 16), kernel.pointOnSurface(face, uv.u, uv.v));
             });
             const holed = kernel.addHolesInFace(face, [kernel.makeWire([edge])]);
             expect(kernel.isValid(holed)).toBe(true);
@@ -134,8 +134,8 @@ describe("interpolateUVCurveOnSurface", () => {
     it("rejects invalid points, parameters and tolerance before calling the kernel", () => {
         const face = kernel.makeRectangle(10, 8);
         const before = kernel.shapeCount;
-        const two = [{ x: 0, y: 0 }, { x: 1, y: 1 }];
-        expect(() => kernel.interpolateUVCurveOnSurface(face, [{ x: 0, y: 0 }])).toThrow(/at least 2 points/);
+        const two = [{ u: 0, v: 0 }, { u: 1, v: 1 }];
+        expect(() => kernel.interpolateUVCurveOnSurface(face, [{ u: 0, v: 0 }])).toThrow(/at least 2 points/);
         expect(() => kernel.interpolateUVCurveOnSurface(face, two, { periodic: true })).toThrow(/at least 3 points/);
         expect(() => kernel.interpolateUVCurveOnSurface(face, two, { params: [0] })).toThrow(/params must have 2 values/);
         expect(() => kernel.interpolateUVCurveOnSurface(face, two, { params: [0, 0] })).toThrow(/strictly increasing/);
@@ -143,8 +143,8 @@ describe("interpolateUVCurveOnSurface", () => {
         expect(() => kernel.interpolateUVCurveOnSurface(face, two, { params: [0, NaN] })).toThrow(/params must be finite/);
         expect(() => kernel.interpolateUVCurveOnSurface(face, two, { tolerance: 0 })).toThrow(/tolerance must be a positive finite number/);
         expect(() => kernel.interpolateUVCurveOnSurface(face, two, { tolerance: NaN })).toThrow(/tolerance must be a positive finite number/);
-        expect(() => kernel.interpolateUVCurveOnSurface(face, [{ x: 0, y: NaN }, { x: 1, y: 1 }])).toThrow(/finite x and y/);
-        expect(() => kernel.interpolateUVCurveOnSurface(face, [{ x: 0, y: 0 }, { x: Infinity, y: 1 }])).toThrow(/finite x and y/);
+        expect(() => kernel.interpolateUVCurveOnSurface(face, [{ u: 0, v: NaN }, { u: 1, v: 1 }])).toThrow(/finite u and v/);
+        expect(() => kernel.interpolateUVCurveOnSurface(face, [{ u: 0, v: 0 }, { u: Infinity, v: 1 }])).toThrow(/finite u and v/);
         expect(() => kernel.interpolateUVCurveOnSurface(
             face,
             two,
@@ -152,7 +152,7 @@ describe("interpolateUVCurveOnSurface", () => {
         )).toThrow(/periodic must be a boolean/);
         expect(() => kernel.interpolateUVCurveOnSurface(
             face,
-            "nope" as unknown as Array<{ x: number; y: number }>,
+            "nope" as unknown as Array<{ u: number; v: number }>,
         )).toThrow(/points2d must be an array/);
         expect(() => kernel.interpolateUVCurveOnSurface(
             face,
@@ -166,13 +166,13 @@ describe("interpolateUVCurveOnSurface", () => {
         const face = faceOfKind(kernel.makeCylinder(5, 10), "cylinder");
         const ring = (n: number) => Array.from({ length: n }, (_, k) => {
             const angle = (2 * Math.PI * k) / n;
-            return { x: 2 + 0.1 * Math.cos(angle), y: 5 + 0.1 * Math.sin(angle) };
+            return { u: 2 + 0.1 * Math.cos(angle), v: 5 + 0.1 * Math.sin(angle) };
         });
         const length = kernel.getLength(kernel.interpolateUVCurveOnSurface(face, ring(64), { periodic: true }));
         expect(kernel.getLength(kernel.interpolateUVCurveOnSurface(face, ring(2000), { periodic: true }))).toBeCloseTo(length, 5);
 
         const before = kernel.shapeCount;
-        const equal = [{ x: 0, y: 0 }, { x: 1, y: 1 }, { x: 1, y: 1 }, { x: 2, y: 0 }];
+        const equal = [{ u: 0, v: 0 }, { u: 1, v: 1 }, { u: 1, v: 1 }, { u: 2, v: 0 }];
         expect(() => kernel.interpolateUVCurveOnSurface(face, equal)).toThrow(/points 1 and 2 are closer than the tolerance/);
         const repeated = [...ring(8), ring(8)[0]!];
         expect(() => kernel.interpolateUVCurveOnSurface(face, repeated, { periodic: true })).toThrow(
@@ -184,7 +184,7 @@ describe("interpolateUVCurveOnSurface", () => {
     it("rejects a shape that is not a face", () => {
         const box = kernel.makeBox(1, 1, 1);
         const before = kernel.shapeCount;
-        expect(() => kernel.interpolateUVCurveOnSurface(box, [{ x: 0, y: 0 }, { x: 1, y: 1 }])).toThrow(/expected face/);
+        expect(() => kernel.interpolateUVCurveOnSurface(box, [{ u: 0, v: 0 }, { u: 1, v: 1 }])).toThrow(/expected face/);
         expect(kernel.shapeCount).toBe(before);
     });
 
@@ -231,9 +231,9 @@ describe("interpolateUVCurveOnSurface", () => {
     it("interpolates a periodic loop through explicit parameters and closes on the first point", () => {
         const face = kernel.makeRectangle(10, 8);
         const loop = [
-            { x: -2, y: -1 },
-            { x: 0, y: 2 },
-            { x: 2, y: -1 },
+            { u: -2, v: -1 },
+            { u: 0, v: 2 },
+            { u: 2, v: -1 },
         ];
         const params = [0, 1, 2, 3];
         const before = kernel.shapeCount;
@@ -242,18 +242,18 @@ describe("interpolateUVCurveOnSurface", () => {
         expect(kernel.curveIsClosed(edge)).toBe(true);
         for (let i = 0; i < loop.length; i++) {
             const uv = loop[i]!;
-            expectVec(kernel.curvePointAtParam(edge, params[i]!), kernel.pointOnSurface(face, uv.x, uv.y));
+            expectVec(kernel.curvePointAtParam(edge, params[i]!), kernel.pointOnSurface(face, uv.u, uv.v));
         }
         const last = kernel.curvePointAtParam(edge, params[params.length - 1]!);
-        expectVec(last, kernel.pointOnSurface(face, loop[0]!.x, loop[0]!.y));
+        expectVec(last, kernel.pointOnSurface(face, loop[0]!.u, loop[0]!.v));
     });
 
     it("validates periodic parameters and reports kernel failures as OcctError", () => {
         const face = kernel.makeRectangle(10, 8);
         const loop = [
-            { x: 0, y: 0 },
-            { x: 1, y: 2 },
-            { x: 2, y: 0 },
+            { u: 0, v: 0 },
+            { u: 1, v: 2 },
+            { u: 2, v: 0 },
         ];
         const before = kernel.shapeCount;
         expect(() => kernel.interpolateUVCurveOnSurface(face, loop, { periodic: true, params: [0, 1, 2] }))

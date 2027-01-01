@@ -153,7 +153,7 @@ export interface OcctWorkerProxy {
     curveType(edge: ShapeHandle): Promise<CurveKind>;
     curveData(edge: ShapeHandle): Promise<CurveData>;
     curveOnSurfaceData(edge: ShapeHandle, face: ShapeHandle): Promise<CurveData>;
-    interpolateUVCurveOnSurface(face: ShapeHandle, points2d: Array<{ x: number; y: number }>, options?: { params?: number[]; periodic?: boolean; tolerance?: number }): Promise<ShapeHandle>;
+    interpolateUVCurveOnSurface(face: ShapeHandle, points2d: Array<{ u: number; v: number }>, options?: { params?: number[]; periodic?: boolean; tolerance?: number }): Promise<ShapeHandle>;
     curveLength(edge: ShapeHandle): Promise<number>;
     getNurbsCurveData(edge: ShapeHandle): Promise<NurbsCurveData>;
     makeBSplineEdge(poles: number[], weights: number[], knots: number[], multiplicities: number[], degree: number, periodic?: boolean): Promise<ShapeHandle>;

@@ -456,8 +456,8 @@ face's surface from points in the face's (u, v) parameter plane. The points are
 interpolated by a 2D B-spline; the edge keeps that B-spline as its pcurve on
 the face, and its 3D curve is built from the pcurve to a tolerance of 1e-7.
 
-- `points2d` holds `{ x, y }` points: at least 2, or at least 3 when `periodic`
-  is true. Every `x` and `y` must be finite.
+- `points2d` holds `{ u, v }` points, as `uvFromPoint` gives them: at least 2, or
+  at least 3 when `periodic` is true. Every `u` and `v` must be finite.
 - `options.params` gives the parameter of each point: `points2d.length` values,
   or one more when `periodic` is true: the parameter at which the curve is back
   at the first point. It must be finite and strictly increasing, and defaults to
@@ -478,7 +478,7 @@ const ru = (bounds.uMax - bounds.uMin) / 4;
 const rv = (bounds.vMax - bounds.vMin) / 4;
 const points = Array.from({ length: 8 }, (_, i) => {
   const angle = (2 * Math.PI * i) / 8;
-  return { x: cu + ru * Math.cos(angle), y: cv + rv * Math.sin(angle) };
+  return { u: cu + ru * Math.cos(angle), v: cv + rv * Math.sin(angle) };
 });
 const ring = kernel.interpolateUVCurveOnSurface(face, points, { periodic: true });
 console.log(kernel.curveIsClosed(ring));
