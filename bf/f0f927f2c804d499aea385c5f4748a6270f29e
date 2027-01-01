@@ -1,0 +1,20 @@
+README.md
+  h_b755e1950659f4 432-435,450,452,526,544
+test/curve-on-surface-data.test.ts
+  h_b755e1950659f4 382-402
+test/shape-tolerance.test.ts
+  h_b755e1950659f4 31,39,52
+ts/src/index.ts
+  h_b755e1950659f4 2357,2388,2854-2863,2872,2882,2884
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bff0f927f2c804d499aea385c5f4748a6270f29e",
+  "prompts": {},
+  "humans": {
+    "h_b755e1950659f4": {
+      "author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
