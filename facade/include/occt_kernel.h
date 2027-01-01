@@ -847,6 +847,7 @@ class OcctKernel {
     std::vector<uint32_t> sharedEdges(uint32_t faceA, uint32_t faceB);
     std::vector<uint32_t> adjacentFaces(uint32_t shapeId, uint32_t faceId);
     std::vector<uint32_t> iterShapes(uint32_t id);
+    std::vector<uint32_t> wireEdgesOnFace(uint32_t wireId, uint32_t faceId);
     std::vector<int> edgeToFaceMap(uint32_t id, int hashUpperBound);
     std::vector<int> subShapesIndexed(uint32_t shapeId, uint32_t partId,
                                       const std::string& shapeType);

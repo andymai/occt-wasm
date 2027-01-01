@@ -1968,6 +1968,38 @@ export class OcctKernel {
         return wrap("iterShapes", () => this.#vecToHandles(this.#raw.iterShapes(shape)));
     }
 
+    /**
+     * The edges of `wire` as `face` uses them, in boundary traversal order:
+     * one handle per edge use, so an edge used twice (a seam edge) appears
+     * twice.
+     *
+     * Orientation reflects the input wire's orientation, which is composed
+     * into each edge; the face orientation affects branch traversal only, not
+     * the orientation of the returned edges. A wire taken from
+     * `getSubShapes(face, "wire")` already has the face's orientation composed
+     * into it, so its edge handles then carry the orientation the face's
+     * boundary uses. To check membership against the wire's edges, compare with
+     * `getSubShapes(wire, "edge")`, which lists each distinct edge once.
+     *
+     * @param wire - Wire whose edge uses to walk.
+     * @param face - Face the wire bounds; used for boundary traversal order.
+     * @returns New edge handles, one per edge use, owned by the caller.
+     * @throws OcctError if `wire` is not a wire or `face` is not a face.
+     * @example
+     * ```ts
+     * const [face] = kernel.getSubShapes(box, "face");
+     * const [wire] = kernel.getSubShapes(face!, "wire");
+     * const uses = kernel.wireEdgesOnFace(wire!, face!);
+     * for (const edge of uses) {
+     *   console.log(kernel.shapeOrientation(edge), kernel.getLength(edge));
+     *   kernel.release(edge);
+     * }
+     * ```
+     */
+    wireEdgesOnFace(wire: ShapeHandle, face: ShapeHandle): ShapeHandle[] {
+        return wrap("wireEdgesOnFace", () => this.#vecToHandles(this.#raw.wireEdgesOnFace(wire, face)));
+    }
+
     /** Returns a flat array mapping edge hashes to face hashes. */
     edgeToFaceMap(shape: ShapeHandle, hashUpperBound: number): number[] {
         return wrap("edgeToFaceMap", () => {

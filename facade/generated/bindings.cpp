@@ -284,6 +284,7 @@ EMSCRIPTEN_BINDINGS(occt_wasm) {
         .function("hashCode", &OcctKernel::hashCode)
         .function("shapeOrientation", &OcctKernel::shapeOrientation)
         .function("iterShapes", &OcctKernel::iterShapes)
+        .function("wireEdgesOnFace", &OcctKernel::wireEdgesOnFace)
         .function("edgeToFaceMap", &OcctKernel::edgeToFaceMap)
         .function("subShapesIndexed", &OcctKernel::subShapesIndexed)
         .function("ancestorsIndexed", &OcctKernel::ancestorsIndexed)

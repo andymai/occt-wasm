@@ -481,6 +481,33 @@ const ring = kernel.interpolateUVCurveOnSurface(face, points, { periodic: true, 
 console.log(kernel.curveIsClosed(ring));
 ```
 
+## Wire Edges in Face Order
+
+`wireEdgesOnFace(wire, face)` walks a wire the way a face's boundary uses it
+and returns its edges in traversal order: one handle per edge use, so an edge
+the wire uses twice (a seam edge) appears twice. The face steers the traversal
+(branching and degenerate poles only); each returned edge carries the
+orientation of the input wire, which is composed into it.
+
+A wire taken from `getSubShapes(face, "wire")` already carries the face's
+orientation, so its edge uses then have the orientation the face's boundary
+uses. `getSubShapes(wire, "edge")` lists each distinct edge once; match returned
+uses against it with `isSame`. Each returned handle is a new arena shape that
+you release.
+
+```typescript check kernel,box
+const [face] = kernel.getSubShapes(box, "face");
+if (face) {
+  const [wire] = kernel.getSubShapes(face, "wire");
+  if (wire) {
+    for (const edge of kernel.wireEdgesOnFace(wire, face)) {
+      console.log(kernel.shapeOrientation(edge), kernel.getLength(edge));
+      kernel.release(edge);
+    }
+  }
+}
+```
+
 ## API Reference
 
 To generate the full docs locally, run `cd ts && npm run docs` (TypeDoc output).
@@ -493,7 +520,7 @@ To generate the full docs locally, run `cd ts && npm run docs` (TypeDoc output).
 | **Sweeps**       | Pipe, loft, sweep, oriented sweep (fixed/Frenet/up-axis/auxiliary), draft prism, extrusion laws                |
 | **Construction** | Vertices, edges (line/arc/circle/ellipse/bezier/helix), wires, faces, solids, compounds, sewing, edges interpolated from UV points on a face (`interpolateUVCurveOnSurface`) |
 | **Transforms**   | Translate, rotate, scale, mirror, align to bounding box, 3x4 matrix, linear/circular patterns                  |
-| **Topology**     | Shape type queries, type predicates, sub-shape extraction, sub-shape positions and ancestors, adjacency, hash codes |
+| **Topology**     | Shape type queries, type predicates, sub-shape extraction, sub-shape positions and ancestors, adjacency, wire edge uses in face order (`wireEdgesOnFace`), hash codes |
 | **Tessellation** | Triangle meshes (absolute or relative deflection), wireframe polylines (curve-sampled or mesh-aligned), per-face and per-edge groups named by hash and position, batched meshing |
 | **I/O**          | STEP (choice of length unit and AP203/AP214/AP242 protocol), STL (ASCII + binary), BREP (text + binary) import/export |
 | **Query**        | Bounding box, volume, surface area, length, center of mass, inertia tensor, point-in-solid, curvature          |

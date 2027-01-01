@@ -386,6 +386,7 @@ export interface OcctRawKernel {
     sharedEdges(faceA: number, faceB: number): EmbindVectorU32;
     adjacentFaces(shapeId: number, faceId: number): EmbindVectorU32;
     iterShapes(id: number): EmbindVectorU32;
+    wireEdgesOnFace(wireId: number, faceId: number): EmbindVectorU32;
     edgeToFaceMap(id: number, hashUpperBound: number): EmbindVectorI32;
     subShapesIndexed(shapeId: number, partId: number, shapeType: string): EmbindVectorI32;
     ancestorsIndexed(id: number, subType: string, ancestorType: string): EmbindVectorI32;

@@ -3437,6 +3437,35 @@ return result.take();",
         category: "topology",
         return_type: ReturnType::VectorShapeIds,
     },
+    // The edges of `wire` in boundary traversal order as seen on `face`: one
+    // entry per edge use (a seam edge appears twice), each oriented along the
+    // traversal of `wire` (its orientation composed from the wire's). The face's
+    // orientation only steers branch traversal, not each entry's orientation.
+    MethodSpec {
+        name: "wireEdgesOnFace",
+        kind: MethodKind::CustomBody,
+        params: &[FacadeParam::ShapeId("wireId"), FacadeParam::ShapeId("faceId")],
+        occt_class: "",
+        ctor_args: "",
+        setup_code: "\
+const TopoDS_Shape& sWire = get(wireId);
+const TopoDS_Shape& sFace = get(faceId);
+if (sWire.IsNull() || sWire.ShapeType() != TopAbs_WIRE)
+    throw Standard_DomainError(\"wireId is not a wire\");
+if (sFace.IsNull() || sFace.ShapeType() != TopAbs_FACE)
+    throw Standard_DomainError(\"faceId is not a face\");
+TopoDS_Wire w = TopoDS::Wire(sWire);
+TopoDS_Face f = TopoDS::Face(sFace);
+BatchScope result(*this, 64);
+for (BRepTools_WireExplorer ex(w, f); ex.More(); ex.Next()) result.add(ex.Current());
+return result.take();",
+        includes: &[
+            "BRepTools_WireExplorer.hxx", "TopAbs.hxx", "TopoDS.hxx", "TopoDS_Shape.hxx",
+            "TopoDS_Wire.hxx", "TopoDS_Face.hxx", "TopoDS_Edge.hxx", "Standard_DomainError.hxx",
+        ],
+        category: "topology",
+        return_type: ReturnType::VectorShapeIds,
+    },
     MethodSpec {
         name: "edgeToFaceMap",
         kind: MethodKind::CustomBody,
