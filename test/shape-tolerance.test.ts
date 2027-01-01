@@ -28,7 +28,7 @@ afterEach(() => kernel.releaseAll());
 afterAll(() => kernel[Symbol.dispose]());
 
 describe("shapeTolerance", () => {
-    it("reads a non-negative finite tolerance from every vertex, edge and face of a box", () => {
+    it("reads a finite tolerance of 1e-7 or more from every vertex, edge and face of a box", () => {
         const box = kernel.makeBox(10, 20, 30);
         for (const type of ["vertex", "edge", "face"] as const) {
             const shapes = kernel.getSubShapes(box, type);
@@ -36,7 +36,7 @@ describe("shapeTolerance", () => {
             for (const shape of shapes) {
                 const tolerance = kernel.shapeTolerance(shape);
                 expect(Number.isFinite(tolerance)).toBe(true);
-                expect(tolerance).toBeGreaterThanOrEqual(0);
+                expect(tolerance).toBeGreaterThanOrEqual(1e-7);
                 expect(tolerance).toBeLessThanOrEqual(1e-3);
             }
         }
@@ -49,7 +49,7 @@ describe("shapeTolerance", () => {
                 for (const sub of kernel.getSubShapes(shape, type)) {
                     const tolerance = kernel.shapeTolerance(sub);
                     expect(Number.isFinite(tolerance)).toBe(true);
-                    expect(tolerance).toBeGreaterThanOrEqual(0);
+                    expect(tolerance).toBeGreaterThanOrEqual(1e-7);
                     expect(tolerance).toBeLessThanOrEqual(1e-3);
                 }
             }

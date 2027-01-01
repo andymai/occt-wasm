@@ -379,6 +379,27 @@ describe("curveOnSurfaceData", () => {
         expect(kernel.shapeCount).toBe(before);
     });
 
+    it("reads a stored pcurve of an edge that does not bound the face", () => {
+        const side = faceOfKind(kernel.makeCylinder(5, 10), "cylinder");
+        const points = Array.from({ length: 8 }, (_, k) => {
+            const angle = (-2 * Math.PI * k) / 8;
+            return { u: 2 + 0.3 * Math.cos(angle), v: 5 + 0.3 * Math.sin(angle) };
+        });
+        const ring = kernel.interpolateUVCurveOnSurface(side, points, { periodic: true });
+        const holed = kernel.addHolesInFace(side, [kernel.makeWire([ring])]);
+        const filled = kernel.removeHolesFromFace(holed, [0]);
+        const hole = kernel
+            .getSubShapes(holed, "edge")
+            .find((edge) => kernel.curveOnSurfaceData(edge, holed).kind === "bspline")!;
+        const bounds = (face: ShapeHandle): boolean => kernel.getSubShapes(face, "edge").some((edge) => kernel.isSame(edge, hole));
+        expect([bounds(side), bounds(holed), bounds(filled)]).toEqual([false, true, false]);
+
+        const built = kernel.curveOnSurfaceData(ring, side);
+        expect(built.kind).toBe("bspline");
+        expect(kernel.curveOnSurfaceData(hole, holed)).toEqual(built);
+        expect(kernel.curveOnSurfaceData(hole, filled)).toEqual(built);
+    });
+
     it("reports failures as OcctError with the method as operation", () => {
         const box = kernel.makeBox(1, 1, 1);
         const face = kernel.getSubShapes(box, "face")[0]!;

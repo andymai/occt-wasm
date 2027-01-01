@@ -429,8 +429,10 @@ to `pointOnSurface` returns the 3D point of the edge at that parameter. A seam
 edge has two pcurves, one on each side of the closed surface, and the
 orientation of the edge picks one: `wireEdgesOnFace` gives both uses. A reversed
 edge runs from `last` to `first`. OCCT stores no pcurve on most planar faces, and
-there the result is computed from the edge's 3D curve. An edge that is not on the
-face throws.
+there the result is computed from the edge's 3D curve, for an edge of that face.
+An edge with a stored pcurve does not have to bound the face: an edge from
+`interpolateUVCurveOnSurface` works before it is part of a face. Any other edge
+throws.
 
 ```typescript check kernel,box
 for (const face of kernel.getSubShapes(box, "face")) {
@@ -445,7 +447,9 @@ for (const face of kernel.getSubShapes(box, "face")) {
       const onEdge = kernel.curvePointAtParam(edge, mid);
       console.log(onFace, onEdge);
     }
+    kernel.release(edge);
   }
+  kernel.release(face);
 }
 ```
 
@@ -519,6 +523,7 @@ their own; wires, shells, solids, compounds and compsolids are rejected.
 for (const kind of ["vertex", "edge", "face"] as const) {
   for (const sub of kernel.getSubShapes(box, kind)) {
     console.log(kind, kernel.shapeTolerance(sub));
+    kernel.release(sub);
   }
 }
 ```
@@ -536,6 +541,7 @@ for (const edge of kernel.getSubShapes(shape, "edge")) {
   if (kernel.isDegenerate(edge)) {
     console.log("degenerate edge", kernel.shapeOrientation(edge));
   }
+  kernel.release(edge);
 }
 ```
 

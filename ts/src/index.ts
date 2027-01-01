@@ -2354,6 +2354,7 @@ export class OcctKernel {
      * for (const kind of ["vertex", "edge", "face"] as const) {
      *   for (const sub of kernel.getSubShapes(box, kind)) {
      *     console.log(kind, kernel.shapeTolerance(sub));
+     *     kernel.release(sub);
      *   }
      * }
      * ```
@@ -2384,6 +2385,7 @@ export class OcctKernel {
      *   if (kernel.isDegenerate(edge)) {
      *     console.log("degenerate pole edge");
      *   }
+     *   kernel.release(edge);
      * }
      * ```
      */
@@ -2849,10 +2851,16 @@ export class OcctKernel {
      * `bspline` when OCCT can convert it.
      *
      * OCCT stores no pcurve on most planar faces, for example after a transform
-     * or a STEP import. There the result is computed from the edge's 3D curve.
-     * A seam edge has two pcurves, one on each side of the closed surface, and the orientation of
-     * the edge on the face picks one: {@link wireEdgesOnFace} gives both uses.
-     * For every other edge the orientations do not change the result.
+     * or a STEP import. There the result is computed from the edge's 3D curve,
+     * for an edge of that face. An edge with a stored pcurve does not have to
+     * bound the face: an edge from {@link interpolateUVCurveOnSurface} works
+     * before it is part of a face.
+     *
+     * A seam edge has two pcurves, one on each side of the closed surface, and
+     * the orientation of the edge on the face picks one: {@link wireEdgesOnFace}
+     * gives both uses. For every other edge the orientations do not change the
+     * result.
+     *
      * Evaluating the returned curve at a parameter gives a 2D point `(u, v)`
      * whose {@link pointOnSurface} value is the 3D point of the edge at that
      * parameter. A reversed edge runs from `last` to `first`.
@@ -2861,7 +2869,7 @@ export class OcctKernel {
      * @param face - Face in whose parameter plane the pcurve is defined.
      * @returns The pcurve as a {@link CurveData} value in the 2D z = 0 encoding.
      * @throws OcctError if `edge` is not an edge, `face` is not a face, or the
-     *   edge is not on the face.
+     *   edge has no stored pcurve on the face and is not an edge of a planar face.
      * @example
      * ```ts
      * for (const face of kernel.getSubShapes(box, "face")) {
@@ -2871,7 +2879,9 @@ export class OcctKernel {
      *       // point and direction live in the (u, v) plane: z is always 0
      *       console.log(pcurve.point.x, pcurve.point.y, pcurve.direction.x, pcurve.direction.y);
      *     }
+     *     kernel.release(edge);
      *   }
+     *   kernel.release(face);
      * }
      * ```
      */
