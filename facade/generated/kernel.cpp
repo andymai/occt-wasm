@@ -3752,7 +3752,9 @@ uint32_t OcctKernel::interpolateUVCurveOnSurface(uint32_t faceId, std::vector<do
             throw Standard_ConstructionError("params length mismatch or periodic n < 3");
         if (!(tolerance > 0.0))
             throw Standard_ConstructionError("tolerance must be positive");
-        Handle(Geom_Surface) surf = BRep_Tool::Surface(face);
+        // Without the location argument, OCCT gives a moved copy of the surface, and a pcurve on a copy is not on the face.
+        TopLoc_Location loc;
+        Handle(Geom_Surface) surf = BRep_Tool::Surface(face, loc);
         if (surf.IsNull())
             throw Standard_ConstructionError("face has no surface");
         Handle(NCollection_HArray1<gp_Pnt2d>) pts = new NCollection_HArray1<gp_Pnt2d>(1, static_cast<int>(n));
@@ -3774,6 +3776,7 @@ uint32_t OcctKernel::interpolateUVCurveOnSurface(uint32_t faceId, std::vector<do
         TopoDS_Edge edge = mk.Edge();
         if (!BRepLib::BuildCurves3d(edge, 1e-7, GeomAbs_C1, 14, 2000))
             throw Standard_ConstructionError("BuildCurves3d failed");
+        edge.Move(loc);
         return store(edge);
     } catch (const Standard_Failure& e) {
         throw std::runtime_error(failureMessage("interpolateUVCurveOnSurface", e));

@@ -2809,7 +2809,9 @@ if (periodic ? (n < 3 || paramsFlat.size() != n + 1) : (paramsFlat.size() != n))
     throw Standard_ConstructionError(\"params length mismatch or periodic n < 3\");
 if (!(tolerance > 0.0))
     throw Standard_ConstructionError(\"tolerance must be positive\");
-Handle(Geom_Surface) surf = BRep_Tool::Surface(face);
+// Without the location argument, OCCT gives a moved copy of the surface, and a pcurve on a copy is not on the face.
+TopLoc_Location loc;
+Handle(Geom_Surface) surf = BRep_Tool::Surface(face, loc);
 if (surf.IsNull())
     throw Standard_ConstructionError(\"face has no surface\");
 Handle(NCollection_HArray1<gp_Pnt2d>) pts = new NCollection_HArray1<gp_Pnt2d>(1, static_cast<int>(n));
@@ -2831,12 +2833,13 @@ if (!mk.IsDone())
 TopoDS_Edge edge = mk.Edge();
 if (!BRepLib::BuildCurves3d(edge, 1e-7, GeomAbs_C1, 14, 2000))
     throw Standard_ConstructionError(\"BuildCurves3d failed\");
+edge.Move(loc);
 return store(edge);",
         includes: &[
             "BRep_Tool.hxx", "BRepBuilderAPI_MakeEdge.hxx", "BRepLib.hxx", "Geom_Surface.hxx",
             "Geom2d_Curve.hxx", "Geom2d_BSplineCurve.hxx", "Geom2dAPI_Interpolate.hxx",
-            "NCollection_HArray1.hxx", "gp_Pnt2d.hxx", "TopAbs.hxx", "TopoDS.hxx", "TopoDS_Shape.hxx",
-            "TopoDS_Edge.hxx", "TopoDS_Face.hxx", "GeomAbs_Shape.hxx",
+            "NCollection_HArray1.hxx", "gp_Pnt2d.hxx", "TopAbs.hxx", "TopLoc_Location.hxx",
+            "TopoDS.hxx", "TopoDS_Shape.hxx", "TopoDS_Edge.hxx", "TopoDS_Face.hxx", "GeomAbs_Shape.hxx",
             "Standard_ConstructionError.hxx", "Standard_DomainError.hxx", "Standard_Failure.hxx",
             "vector",
         ],

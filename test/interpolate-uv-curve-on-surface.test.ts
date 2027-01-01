@@ -109,6 +109,28 @@ describe("interpolateUVCurveOnSurface", () => {
         }
     });
 
+    it("keeps the pcurve on a face that has a location, so the edge can cut a hole in it", () => {
+        const cylinder = kernel.makeCylinder(5, 10);
+        const moved = kernel.located(cylinder, [0, -1, 0, 5, 1, 0, 0, 6, 0, 0, 1, 7]);
+        const areas = [cylinder, moved].map((solid) => {
+            const face = faceOfKind(solid, "cylinder");
+            const points2d = Array.from({ length: 16 }, (_, k) => {
+                const angle = (-2 * Math.PI * k) / 16;
+                return { x: 2 + 0.3 * Math.cos(angle), y: 5 + 0.3 * Math.sin(angle) };
+            });
+            const edge = kernel.interpolateUVCurveOnSurface(face, points2d, { periodic: true });
+            expect(kernel.curveOnSurfaceData(edge, face).kind).toBe("bspline");
+            points2d.forEach((uv, k) => {
+                expectVec(kernel.curvePointAtParam(edge, k / 16), kernel.pointOnSurface(face, uv.x, uv.y));
+            });
+            const holed = kernel.addHolesInFace(face, [kernel.makeWire([edge])]);
+            expect(kernel.isValid(holed)).toBe(true);
+            return kernel.getSurfaceArea(face) - kernel.getSurfaceArea(holed);
+        });
+        expect(areas[0]).toBeCloseTo(5 * Math.PI * 0.3 * 0.3, 3);
+        expect(areas[1]).toBeCloseTo(areas[0]!, 9);
+    });
+
     it("rejects invalid points, parameters and tolerance before calling the kernel", () => {
         const face = kernel.makeRectangle(10, 8);
         const before = kernel.shapeCount;
