@@ -153,22 +153,34 @@ describe("curveOnSurfaceData", () => {
         }
     });
 
-    it("reports the frame handedness in axis.z, flipping on a mirrored face", () => {
+    it("reports the frame handedness in axis.z on both planar caps", () => {
         const cylinder = kernel.makeCylinder(5, 10);
-        const face = faceOfKind(cylinder, "plane");
-        const edge = kernel.getSubShapes(face, "edge").find((e) => kernel.curveType(e) === "circle");
-        if (edge === undefined) throw new Error("no circle edge");
-        const before = kernel.curveOnSurfaceData(edge, face);
-        if (before.kind !== "circle") throw new Error(before.kind);
+        const planes = kernel.getSubShapes(cylinder, "face").filter((f) => kernel.surfaceType(f) === "plane");
+        expect(planes.length).toBe(2);
+        for (const face of planes) {
+            const edge = kernel.getSubShapes(face, "edge").find((e) => kernel.curveType(e) === "circle");
+            if (edge === undefined) throw new Error("no circle edge");
+            const data = kernel.curveOnSurfaceData(edge, face);
+            if (data.kind !== "circle") throw new Error(data.kind);
+            expect(Math.abs(data.axis.z)).toBeCloseTo(1, 12);
+            // pcurvePoint builds yDirection from axis.z, so the 3D match checks
+            // that the reported handedness sign is the right one.
+            const mid = (data.first + data.last) / 2;
+            const uv = pcurvePoint(data, mid);
+            expectVec(kernel.pointOnSurface(face, uv.u, uv.v), kernel.curvePointAtParam(edge, mid));
+        }
+    });
 
+    it("does not find a stored pcurve on a planar face after a mirror copy (GOTCHA)", () => {
+        const cylinder = kernel.makeCylinder(5, 10);
         const mirrored = kernel.mirror(cylinder, p(0, 0, 0), p(1, 0, 0));
         const mFace = faceOfKind(mirrored, "plane");
         const mEdge = kernel.getSubShapes(mFace, "edge").find((e) => kernel.curveType(e) === "circle");
         if (mEdge === undefined) throw new Error("no mirrored circle edge");
-        const after = kernel.curveOnSurfaceData(mEdge, mFace);
-        if (after.kind !== "circle") throw new Error(after.kind);
-        expect(Math.abs(after.axis.z)).toBeCloseTo(1, 12);
-        expect(after.axis.z).toBeCloseTo(-before.axis.z, 12);
+        // GOTCHA: BRepTools_TrsfModification::NewCurve2d skips planar faces, so
+        // a transform copy drops their stored pcurves; CurveOnSurface falls back
+        // to projecting onto the plane and reports isStored = false.
+        expect(() => kernel.curveOnSurfaceData(mEdge, mFace)).toThrow(/no stored native pcurve/);
     });
 
     it("reads the lateral face of a cylinder: lines for the seam and both rims", () => {
@@ -219,10 +231,15 @@ describe("curveOnSurfaceData", () => {
     });
 
     it("reads a B-spline pcurve with its poles in the z=0 plane", () => {
-        const profile = kernel.makeBezierEdge([p(0, 0, 0), p(2, 3, 0), p(4, 0, 0)]);
-        const swept = kernel.extrude(profile, 0, 0, 10);
-        const face = kernel.getSubShapes(swept, "face")[0]!;
-        const edge = kernel.edgeOnSurface(face, [p(1, 1.5, 1), p(2, 2.6, 5), p(3, 1.5, 9)]);
+        const box = kernel.makeBox(10, 20, 30);
+        // The z = 0 planar face. An extrusion face's surface is unbounded along
+        // v, which makes GeomProjLib::Curve2d fail in edgeOnSurface.
+        const face = kernel.getSubShapes(box, "face").find((f) => {
+            const bounds = kernel.getBoundingBox(f);
+            return Math.abs(bounds.zmin) < 1e-6 && Math.abs(bounds.zmax) < 1e-6;
+        });
+        if (face === undefined) throw new Error("no z=0 face");
+        const edge = kernel.edgeOnSurface(face, [p(1, 1.5, 0), p(2, 2.6, 0), p(3, 1.5, 0)]);
         const data = kernel.curveOnSurfaceData(edge, face);
         expect(data.first).toBeLessThan(data.last);
         const bspline = "bspline" in data ? data.bspline : undefined;
