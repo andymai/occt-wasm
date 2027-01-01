@@ -51,6 +51,7 @@ fn compile_facade(sh: &Shell, root: &Path) -> Result<Vec<PathBuf>> {
 
     let mut sources: Vec<PathBuf> = vec![
         root.join("facade/src/kernel.cpp"),
+        root.join("facade/src/nearest_points.cpp"),
         root.join("facade/src/thread_groove.cpp"),
     ];
 
