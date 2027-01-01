@@ -1,5 +1,13 @@
 # Changelog
 
+## [5.32.1](https://github.com/andymai/occt-wasm/compare/v5.32.0...v5.32.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **facade:** do not put a point outside of a freeform solid inside it ([#718](https://github.com/andymai/occt-wasm/issues/718)) ([7d5318a](https://github.com/andymai/occt-wasm/commit/7d5318a85637fab62dc1a3dfca929d1fdea28af2))
+* **facade:** find the nearest points of two curved faces ([#717](https://github.com/andymai/occt-wasm/issues/717)) ([6f9eddd](https://github.com/andymai/occt-wasm/commit/6f9edddbe2648f73e59a46c1f09f8179d925bb13))
+
 ## [5.32.0](https://github.com/andymai/occt-wasm/compare/v5.31.3...v5.32.0) (2026-12-31)
 
 
