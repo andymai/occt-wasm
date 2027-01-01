@@ -188,6 +188,7 @@
 #include <gp_Trsf.hxx>
 #include <gp_Vec.hxx>
 #include <memory>
+#include <nearest_points.h>
 #include <stdexcept>
 #include <thread_groove.h>
 #include <unordered_set>
@@ -4080,11 +4081,11 @@ std::vector<int> OcctKernel::subShapeHashes(uint32_t id, const std::string& shap
 
 double OcctKernel::distanceBetween(uint32_t a, uint32_t b) {
     try {
-        BRepExtrema_DistShapeShape dist(get(a), get(b));
-        if (!dist.IsDone()) {
+        const auto nearest = occtwasm::nearestPoints(get(a), get(b));
+        if (!nearest) {
             throw std::runtime_error("distanceBetween: computation failed");
         }
-        return dist.Value();
+        return nearest->distance;
     } catch (const Standard_Failure& e) {
         throw std::runtime_error(failureMessage("distanceBetween", e));
     }
@@ -4092,13 +4093,12 @@ double OcctKernel::distanceBetween(uint32_t a, uint32_t b) {
 
 std::vector<double> OcctKernel::closestPoints(uint32_t a, uint32_t b) {
     try {
-        BRepExtrema_DistShapeShape dist(get(a), get(b));
-        if (!dist.IsDone() || dist.NbSolution() == 0) {
+        const auto nearest = occtwasm::nearestPoints(get(a), get(b));
+        if (!nearest) {
             throw std::runtime_error("closestPoints: computation failed");
         }
-        const gp_Pnt onA = dist.PointOnShape1(1);
-        const gp_Pnt onB = dist.PointOnShape2(1);
-        return {dist.Value(), onA.X(), onA.Y(), onA.Z(), onB.X(), onB.Y(), onB.Z()};
+        const auto& [distance, onA, onB] = *nearest;
+        return {distance, onA.X(), onA.Y(), onA.Z(), onB.X(), onB.Y(), onB.Z()};
     } catch (const Standard_Failure& e) {
         throw std::runtime_error(failureMessage("closestPoints", e));
     }

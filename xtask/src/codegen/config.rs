@@ -3261,12 +3261,12 @@ return result;",
         occt_class: "",
         ctor_args: "",
         setup_code: "\
-BRepExtrema_DistShapeShape dist(get(a), get(b));
-if (!dist.IsDone()) {
+const auto nearest = occtwasm::nearestPoints(get(a), get(b));
+if (!nearest) {
     throw std::runtime_error(\"distanceBetween: computation failed\");
 }
-return dist.Value();",
-        includes: &["BRepExtrema_DistShapeShape.hxx"],
+return nearest->distance;",
+        includes: &["nearest_points.h"],
         category: "topology",
         return_type: ReturnType::Double,
     },
@@ -3278,14 +3278,13 @@ return dist.Value();",
         ctor_args: "",
         // Returns [distance, aX, aY, aZ, bX, bY, bZ].
         setup_code: "\
-BRepExtrema_DistShapeShape dist(get(a), get(b));
-if (!dist.IsDone() || dist.NbSolution() == 0) {
+const auto nearest = occtwasm::nearestPoints(get(a), get(b));
+if (!nearest) {
     throw std::runtime_error(\"closestPoints: computation failed\");
 }
-const gp_Pnt onA = dist.PointOnShape1(1);
-const gp_Pnt onB = dist.PointOnShape2(1);
-return {dist.Value(), onA.X(), onA.Y(), onA.Z(), onB.X(), onB.Y(), onB.Z()};",
-        includes: &["BRepExtrema_DistShapeShape.hxx", "gp_Pnt.hxx"],
+const auto& [distance, onA, onB] = *nearest;
+return {distance, onA.X(), onA.Y(), onA.Z(), onB.X(), onB.Y(), onB.Z()};",
+        includes: &["nearest_points.h"],
         category: "topology",
         return_type: ReturnType::VectorDouble,
     },

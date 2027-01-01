@@ -35,6 +35,38 @@ describe("closestPoints", () => {
         expect(found.pointOnB.y).toBeCloseTo((distance - 6) * y, 4);
     });
 
+    // The distance to the center of a ball, minus its radius, is the right distance to the ball.
+    const expectRightDistance = (shape: ShapeHandle, radius: number, x: number, y: number, z: number): void => {
+        const ball = kernel.translate(kernel.makeSphere(radius), x, y, z);
+        const expected = kernel.distanceBetween(shape, kernel.makeVertex(x, y, z)) - radius;
+        for (const [a, b] of [[shape, ball], [ball, shape]] as const) {
+            const found = kernel.closestPoints(a, b);
+            expect(kernel.distanceBetween(a, b)).toBeCloseTo(expected, 6);
+            expect(found.distance).toBeCloseTo(expected, 6);
+            expect(apart(found.pointOnA, found.pointOnB)).toBeCloseTo(expected, 6);
+            for (const [{ x, y, z }, surface] of [[found.pointOnA, a], [found.pointOnB, b]] as const) {
+                expect(kernel.distanceBetween(kernel.makeCompound([surface]), kernel.makeVertex(x, y, z))).toBeCloseTo(0, 6);
+            }
+        }
+    };
+
+    it.each([3.5, 4, 4.5, 5])("loft through a circle of radius %d and a ball next to its seam", (radius) => {
+        const circle = (r: number, z: number): ShapeHandle =>
+            kernel.makeWire([kernel.makeCircleEdge({ x: 0, y: 0, z }, { x: 0, y: 0, z: 1 }, r)]);
+        const loft = kernel.loft([circle(3, 0), circle(radius, 2.5), circle(6, 5)], true, false);
+        expectRightDistance(loft, 4, 8.2, 1.5, -0.1);
+    });
+
+    it.each([0.5, 1, 2])("cone and a ball of radius %d with its seam next to the cone", (radius) => {
+        expectRightDistance(kernel.makeCone(5, 1, 6), radius, -9, 0, 9);
+    });
+
+    it.each([25, 35])("torus at %d degrees and a ball", (degrees) => {
+        const axis = { point: { x: 0, y: 0, z: 0 }, direction: { x: 1, y: 0, z: 0 } };
+        const torus = kernel.rotate(kernel.makeTorus(4, 3), axis, (degrees * Math.PI) / 180);
+        expectRightDistance(torus, 3, 1, 3, 9);
+    });
+
     it("gives the points in the order of the shapes", () => {
         const box = kernel.makeBox(10, 10, 10);
         const ball = kernel.translate(kernel.makeSphere(2), 5, 5, 20);
