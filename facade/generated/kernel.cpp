@@ -4482,6 +4482,16 @@ std::vector<double> OcctKernel::getCenterOfMass(uint32_t id) {
     }
 }
 
+bool OcctKernel::degeneratedShape(uint32_t id) {
+    try {
+        const TopoDS_Shape& s = get(id);
+        if (s.IsNull() || s.ShapeType() != TopAbs_EDGE) throw Standard_DomainError("expected edge");
+        return BRep_Tool::Degenerated(TopoDS::Edge(s));
+    } catch (const Standard_Failure& e) {
+        throw std::runtime_error(failureMessage("degeneratedShape", e));
+    }
+}
+
 std::vector<double> OcctKernel::getInertia(uint32_t id) {
     try {
         const auto& shape = get(id);

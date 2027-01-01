@@ -3773,6 +3773,24 @@ return {com.X(), com.Y(), com.Z()};",
         category: "query",
         return_type: ReturnType::VectorDouble,
     },
+    // Whether an edge is flagged degenerated (e.g. the pole edge of a sphere).
+    MethodSpec {
+        name: "degeneratedShape",
+        kind: MethodKind::CustomBody,
+        params: &[FacadeParam::ShapeId("id")],
+        occt_class: "",
+        ctor_args: "",
+        setup_code: "\
+const TopoDS_Shape& s = get(id);
+if (s.IsNull() || s.ShapeType() != TopAbs_EDGE) throw Standard_DomainError(\"expected edge\");
+return BRep_Tool::Degenerated(TopoDS::Edge(s));",
+        includes: &[
+            "BRep_Tool.hxx", "TopAbs.hxx", "TopoDS.hxx", "TopoDS_Shape.hxx", "TopoDS_Edge.hxx",
+            "Standard_DomainError.hxx",
+        ],
+        category: "query",
+        return_type: ReturnType::Bool,
+    },
     MethodSpec {
         name: "getInertia",
         kind: MethodKind::CustomBody,
