@@ -1,0 +1,39 @@
+README.md
+  s_59becc539218a8::t_78bb130bcdd285 528,536
+crate/src/kernel_generated.rs
+  s_59becc539218a8::t_8e7bb4c2f76fab 282,628,3944,3947,3950
+facade/generated/bindings.cpp
+  s_59becc539218a8::t_aed5cdbf0ab20d 303
+facade/generated/kernel.cpp
+  s_59becc539218a8::t_aedfd3552f4f08 4504,4510
+facade/include/occt_kernel.h
+  s_59becc539218a8::t_9247b94a980c08 891
+test/is-degenerate.test.ts
+  s_59becc539218a8::t_fe442917e0659a 2,31,36,44,47,55,64-66,72,82,88-89,95,108,110-111
+test/worker-proxy.test.ts
+  s_59becc539218a8::t_0fd2b44565e40d 13
+ts/src/index.ts
+  s_59becc539218a8::t_88f63d920fdebd 2372,2377,2379,2383,2389-2390
+ts/src/raw-types.ts
+  s_59becc539218a8::t_cc3ef1c71bf614 433
+ts/src/worker.ts
+  s_59becc539218a8::t_21e9ee294e0ff5 141
+xtask/src/codegen/config.rs
+  s_59becc539218a8::t_132667da9d70a7 3798
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "965cc43c208a9713d80e2830dae70038e626355d",
+  "prompts": {},
+  "sessions": {
+    "s_59becc539218a8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e538b4fe-a03c-41b0-b24f-60af092ea6fd",
+        "model": "unknown"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
