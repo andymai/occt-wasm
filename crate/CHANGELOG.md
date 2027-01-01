@@ -1,5 +1,12 @@
 # Changelog
 
+## [8.12.0](https://github.com/andymai/occt-wasm/compare/crate-v8.11.1...crate-v8.12.0) (2027-01-01)
+
+
+### Features
+
+* **facade:** add curve-on-surface, wire order, tolerance and degenerate edge methods ([#726](https://github.com/andymai/occt-wasm/issues/726)) ([2d2a482](https://github.com/andymai/occt-wasm/commit/2d2a4823ae3236f7851f15b7bb4cad347edd5abb))
+
 ## [8.11.1](https://github.com/andymai/occt-wasm/compare/crate-v8.11.0...crate-v8.11.1) (2027-01-01)
 
 
