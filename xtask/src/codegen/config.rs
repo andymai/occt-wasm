@@ -2818,11 +2818,11 @@ for (size_t k = 0; k < n; ++k)
 Handle(NCollection_HArray1<Standard_Real>) par = new NCollection_HArray1<Standard_Real>(1, static_cast<int>(paramsFlat.size()));
 for (size_t k = 0; k < paramsFlat.size(); ++k)
     par->SetValue(static_cast<int>(k) + 1, paramsFlat[k]);
-Handle(Geom2dAPI_Interpolate) interp = new Geom2dAPI_Interpolate(pts, par, periodic, tolerance);
-interp->Perform();
-if (!interp->IsDone())
+Geom2dAPI_Interpolate interp(pts, par, periodic, tolerance);
+interp.Perform();
+if (!interp.IsDone())
     throw Standard_ConstructionError(\"Geom2dAPI_Interpolate failed\");
-Handle(Geom2d_Curve) curve = interp->Curve();
+Handle(Geom2d_Curve) curve = interp.Curve();
 if (curve.IsNull())
     throw Standard_ConstructionError(\"interpolate returned null curve\");
 BRepBuilderAPI_MakeEdge mk(curve, surf);
