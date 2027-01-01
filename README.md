@@ -411,6 +411,22 @@ import { OcctKernel } from "occt-wasm";
 const kernel = await OcctKernel.init();
 ```
 
+## Shape Tolerances
+
+`shapeTolerance(shape)` returns the tolerance OCCT stores on a single vertex,
+edge or face, in model units (mm): that shape's own `BRep_Tool::Tolerance`
+value, not the largest tolerance among its sub-shapes
+(`BRep_Tool::MaxTolerance`). Only those three shape types store a tolerance of
+their own; wires, shells, solids, compounds and compsolids are rejected.
+
+```typescript check kernel,box
+for (const kind of ["vertex", "edge", "face"] as const) {
+  for (const sub of kernel.getSubShapes(box, kind)) {
+    console.log(kind, kernel.shapeTolerance(sub));
+  }
+}
+```
+
 ## API Reference
 
 To generate the full docs locally, run `cd ts && npm run docs` (TypeDoc output).
@@ -426,7 +442,7 @@ To generate the full docs locally, run `cd ts && npm run docs` (TypeDoc output).
 | **Topology**     | Shape type queries, type predicates, sub-shape extraction, sub-shape positions and ancestors, adjacency, hash codes |
 | **Tessellation** | Triangle meshes (absolute or relative deflection), wireframe polylines (curve-sampled or mesh-aligned), per-face and per-edge groups named by hash and position, batched meshing |
 | **I/O**          | STEP (choice of length unit and AP203/AP214/AP242 protocol), STL (ASCII + binary), BREP (text + binary) import/export |
-| **Query**        | Bounding box, volume, surface area, length, center of mass, inertia tensor, point-in-solid, curvature          |
+| **Query**        | Bounding box, volume, surface area, length, center of mass, inertia tensor, point-in-solid, curvature, shape tolerance |
 | **Surfaces**     | Type, exact parameters, normal, UV bounds, point classification, B-spline construction                         |
 | **Curves**       | Type, exact parameters, point/tangent eval, parameters, NURBS data, interpolation (incl. clamped tangents), approximation (degree range, smoothing), project point |
 | **Projection**   | Hidden line removal (HLR), multiview SVG render (Front/Top/Right/Iso)                                          |

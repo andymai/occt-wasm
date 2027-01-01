@@ -882,6 +882,7 @@ class OcctKernel {
     double getVolume(uint32_t id);
     double getSurfaceArea(uint32_t id);
     double getLength(uint32_t id);
+    double shapeTolerance(uint32_t id);
     std::vector<double> getCenterOfMass(uint32_t id);
     std::vector<double> getSurfaceCenterOfMass(uint32_t faceId);
     std::vector<double> getLinearCenterOfMass(uint32_t id);

@@ -296,6 +296,7 @@ EMSCRIPTEN_BINDINGS(occt_wasm) {
         .function("getVolume", &OcctKernel::getVolume)
         .function("getSurfaceArea", &OcctKernel::getSurfaceArea)
         .function("getLength", &OcctKernel::getLength)
+        .function("shapeTolerance", &OcctKernel::shapeTolerance)
         .function("getCenterOfMass", &OcctKernel::getCenterOfMass)
         .function("getInertia", &OcctKernel::getInertia)
         .function("containsPoint", &OcctKernel::containsPoint)

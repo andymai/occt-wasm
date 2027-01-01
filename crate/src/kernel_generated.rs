@@ -275,6 +275,7 @@ pub(crate) struct GeneratedFuncs {
     fn_get_volume: TypedFunc<(u32,), f64>,
     fn_get_surface_area: TypedFunc<(u32,), f64>,
     fn_get_length: TypedFunc<(u32,), f64>,
+    fn_shape_tolerance: TypedFunc<(u32,), f64>,
     fn_get_center_of_mass: TypedFunc<(u32,), i32>,
     fn_get_inertia: TypedFunc<(u32,), i32>,
     fn_contains_point: TypedFunc<(u32, f64, f64, f64, f64), i32>,
@@ -613,6 +614,7 @@ impl GeneratedFuncs {
             fn_get_volume: instance.get_typed_func(&mut store, "occt_get_volume")?,
             fn_get_surface_area: instance.get_typed_func(&mut store, "occt_get_surface_area")?,
             fn_get_length: instance.get_typed_func(&mut store, "occt_get_length")?,
+            fn_shape_tolerance: instance.get_typed_func(&mut store, "occt_shape_tolerance")?,
             fn_get_center_of_mass: instance
                 .get_typed_func(&mut store, "occt_get_center_of_mass")?,
             fn_get_inertia: instance.get_typed_func(&mut store, "occt_get_inertia")?,
@@ -3848,6 +3850,15 @@ impl crate::kernel::OcctKernel {
             .fn_get_length
             .call(&mut self.store, (id.0,))?;
         self.check_error("get_length")?;
+        Ok(result)
+    }
+
+    pub fn shape_tolerance(&mut self, id: ShapeHandle) -> OcctResult<f64> {
+        let result = self
+            .generated
+            .fn_shape_tolerance
+            .call(&mut self.store, (id.0,))?;
+        self.check_error("shape_tolerance")?;
         Ok(result)
     }
 

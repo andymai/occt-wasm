@@ -132,6 +132,7 @@
 #include <ShapeFix_Solid.hxx>
 #include <ShapeFix_Wire.hxx>
 #include <ShapeUpgrade_UnifySameDomain.hxx>
+#include <Standard_DomainError.hxx>
 #include <Standard_Failure.hxx>
 #include <Standard_Real.hxx>
 #include <StlAPI_Reader.hxx>
@@ -142,6 +143,7 @@
 #include <TDataStd_Name.hxx>
 #include <TDocStd_Application.hxx>
 #include <TDocStd_Document.hxx>
+#include <TopAbs.hxx>
 #include <TopAbs_Orientation.hxx>
 #include <TopAbs_ShapeEnum.hxx>
 #include <TopAbs_State.hxx>
@@ -4368,6 +4370,25 @@ double OcctKernel::getLength(uint32_t id) {
         return props.Mass();
     } catch (const Standard_Failure& e) {
         throw std::runtime_error(failureMessage("getLength", e));
+    }
+}
+
+double OcctKernel::shapeTolerance(uint32_t id) {
+    try {
+        const TopoDS_Shape& s = get(id);
+        switch (s.ShapeType()) {
+        case TopAbs_VERTEX:
+            return BRep_Tool::Tolerance(TopoDS::Vertex(s));
+        case TopAbs_EDGE:
+            return BRep_Tool::Tolerance(TopoDS::Edge(s));
+        case TopAbs_FACE:
+            return BRep_Tool::Tolerance(TopoDS::Face(s));
+        default:
+            throw Standard_DomainError("expected vertex, edge or face");
+        }
+        return 0.0;
+    } catch (const Standard_Failure& e) {
+        throw std::runtime_error(failureMessage("shapeTolerance", e));
     }
 }
 
