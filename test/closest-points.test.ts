@@ -95,7 +95,10 @@ describe("closestPoints", () => {
                 expect(kernel.distanceBetween(a, b)).toBeCloseTo(surfaces, 6);
                 expect(apart(found.pointOnA, found.pointOnB)).toBeCloseTo(surfaces, 6);
             }
-            expect(kernel.classifyPoint(solid, corner, 1e-3)).toBe("out");
+            for (const shape of [solid, kernel.makeCompound([solid])]) {
+                expect(kernel.classifyPoint(shape, corner, 1e-3)).toBe("out");
+                expect(kernel.containsPoint(shape, corner, 1e-3)).toBe(false);
+            }
         });
 
         it("has a distance of 0 to a ball inside it, and more to a ball in its cavity", () => {
@@ -105,7 +108,7 @@ describe("closestPoints", () => {
             expect(kernel.distanceBetween(ball(0.5), solid)).toBe(0);
             expect(kernel.classifyPoint(solid, { x: 0.8, y: 0, z: 3 }, 1e-3)).toBe("in");
 
-            const hollow = kernel.cut(solid, ball(2));
+            const hollow = kernel.getSubShapes(kernel.cut(solid, ball(2)), "solid")[0]!;
             expect(kernel.distanceBetween(hollow, ball(0.5))).toBeCloseTo(1.5, 6);
             expect(kernel.classifyPoint(hollow, { x: 0.8, y: 0, z: 3 }, 1e-3)).toBe("out");
         });

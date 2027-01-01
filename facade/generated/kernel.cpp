@@ -4401,10 +4401,11 @@ bool OcctKernel::containsPoint(uint32_t id, double x, double y, double z, double
     try {
         requireFinite("containsPoint", {{"x", x}, {"y", y}, {"z", z}, {"tolerance", tolerance}});
         const auto& shape = get(id);
+        const gp_Pnt point(x, y, z);
         BRepClass3d_SolidClassifier classifier(shape);
-        classifier.Perform(gp_Pnt(x, y, z), tolerance);
+        classifier.Perform(point, tolerance);
         TopAbs_State state = classifier.State();
-        return state == TopAbs_IN || state == TopAbs_ON;
+        return state == TopAbs_ON || (state == TopAbs_IN && !occtwasm::isOutside(shape, point));
     } catch (const Standard_Failure& e) {
         throw std::runtime_error(failureMessage("containsPoint", e));
     }

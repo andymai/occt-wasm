@@ -1182,8 +1182,15 @@ bool pointsAgree(const SolidBoolean& boolean, double size) {
 
 } // namespace
 
-bool occtwasm::isOutside(const TopoDS_Shape& solid, const gp_Pnt& point) {
-    if (solid.ShapeType() != TopAbs_SOLID) {
+bool occtwasm::isOutside(const TopoDS_Shape& shape, const gp_Pnt& point) {
+    // A boolean gives a compound, also around one solid.
+    TopExp_Explorer solids(shape, TopAbs_SOLID);
+    if (!solids.More() || TopExp_Explorer(shape, TopAbs_FACE, TopAbs_SOLID).More()) {
+        return false;
+    }
+    const TopoDS_Shape solid = solids.Current();
+    solids.Next();
+    if (solids.More()) {
         return false;
     }
     bool isFreeform = false;
