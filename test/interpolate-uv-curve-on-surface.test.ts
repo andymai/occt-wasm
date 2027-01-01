@@ -73,11 +73,13 @@ describe("interpolateUVCurveOnSurface", () => {
         ];
         const edge = kernel.interpolateUVCurveOnSurface(face, points2d);
         const range = kernel.curveParameters(edge);
-        expect(range.last - range.first).toBeCloseTo(2, 6);
+        expect(range.first).toBeCloseTo(0, 6);
+        expect(range.last).toBeCloseTo(1, 6);
         for (let i = 0; i < points2d.length; i++) {
             const uv = points2d[i]!;
+            const param = range.first + (i / (points2d.length - 1)) * (range.last - range.first);
             expectVec(
-                kernel.curvePointAtParam(edge, range.first + i),
+                kernel.curvePointAtParam(edge, param),
                 kernel.pointOnSurface(face, uv.x, uv.y),
             );
         }
