@@ -44,6 +44,9 @@ describe("closestPoints", () => {
             expect(kernel.distanceBetween(a, b)).toBeCloseTo(expected, 6);
             expect(found.distance).toBeCloseTo(expected, 6);
             expect(apart(found.pointOnA, found.pointOnB)).toBeCloseTo(expected, 6);
+            for (const [{ x, y, z }, surface] of [[found.pointOnA, a], [found.pointOnB, b]] as const) {
+                expect(kernel.distanceBetween(kernel.makeCompound([surface]), kernel.makeVertex(x, y, z))).toBeCloseTo(0, 6);
+            }
         }
     };
 

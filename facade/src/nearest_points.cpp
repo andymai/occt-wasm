@@ -1,14 +1,10 @@
 // The distance of two shapes, with a second search between their faces.
 //
 // For two faces, OCCT starts one search at the nearest pair of sample points.
-// It drops the result outside of the faces, which a search across the seam of
-// a loft gives, because that seam is not periodic. It also leaves a result on
-// the border of a face to its edge search, and that search can miss it.
-//
-// The search here starts at each local minimum of the sampled distance, stays
-// within the faces, and also accepts their borders. It only ever replaces a
-// distance with the distance of two points that lie on both shapes, so no
-// result can become too small.
+// It drops a result across the seam of a loft, which is not periodic, and
+// leaves one on the border of a face to an edge search that can miss it.
+// The search here starts at each local minimum of the samples and stays within
+// the faces. It only replaces a distance with that of two points on the shapes.
 
 #include "nearest_points.h"
 
@@ -65,9 +61,10 @@ struct FaceSamples {
     }
 
     void sample() {
-        if (!points.empty()) {
+        if (points.size() == kCount) {
             return;
         }
+        points.clear();
         for (int i = 0; i < kCount; i++) {
             const auto [u, v] = parameters(i);
             points.push_back(surface.Value(u, v).XYZ());
