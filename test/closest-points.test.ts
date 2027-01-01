@@ -67,6 +67,53 @@ describe("closestPoints", () => {
         expectRightDistance(torus, 3, 1, 3, 9);
     });
 
+    describe("a solid of revolution with a spline", () => {
+        const origin = { x: 0, y: 0, z: 0 };
+        const turned = (): ShapeHandle => {
+            const points = [6, 3, 5, 5, 6].map((x, i) => ({ x, y: 0, z: 1.5 * i }));
+            const top = { x: 0, y: 0, z: 6 };
+            const outline = kernel.makeWire([
+                kernel.interpolatePoints(points),
+                kernel.makeLineEdge(points[4]!, top),
+                kernel.makeLineEdge(top, origin),
+                kernel.makeLineEdge(origin, points[0]!),
+            ]);
+            const solid = kernel.revolve(kernel.makeFace(outline), { point: origin, direction: { x: 0, y: 0, z: 1 } }, 2 * Math.PI);
+            return kernel.rotate(solid, { point: origin, direction: { x: 0, y: 1, z: 0 } }, Math.PI / 12);
+        };
+
+        // A ray of OCCT misses the nearest hit on this solid, so its classifier says that the box is inside.
+        it("is apart from a box next to it", () => {
+            const solid = turned();
+            const corner = { x: 1, y: -8, z: 11 };
+            const box = kernel.translate(kernel.makeBox(1, 1, 1), corner.x, corner.y, corner.z);
+            const surfaces = kernel.distanceBetween(kernel.makeCompound([solid]), kernel.makeCompound([box]));
+
+            expect(surfaces).toBeGreaterThan(5);
+            for (const [a, b] of [[solid, box], [box, solid]] as const) {
+                const found = kernel.closestPoints(a, b);
+                expect(kernel.distanceBetween(a, b)).toBeCloseTo(surfaces, 6);
+                expect(apart(found.pointOnA, found.pointOnB)).toBeCloseTo(surfaces, 6);
+            }
+            for (const shape of [solid, kernel.makeCompound([solid])]) {
+                expect(kernel.classifyPoint(shape, corner, 1e-3)).toBe("out");
+                expect(kernel.containsPoint(shape, corner, 1e-3)).toBe(false);
+            }
+        });
+
+        it("has a distance of 0 to a ball inside it, and more to a ball in its cavity", () => {
+            const solid = turned();
+            const ball = (radius: number): ShapeHandle => kernel.translate(kernel.makeSphere(radius), 0.8, 0, 3);
+            expect(kernel.distanceBetween(solid, ball(0.5))).toBe(0);
+            expect(kernel.distanceBetween(ball(0.5), solid)).toBe(0);
+            expect(kernel.classifyPoint(solid, { x: 0.8, y: 0, z: 3 }, 1e-3)).toBe("in");
+
+            const hollow = kernel.getSubShapes(kernel.cut(solid, ball(2)), "solid")[0]!;
+            expect(kernel.distanceBetween(hollow, ball(0.5))).toBeCloseTo(1.5, 6);
+            expect(kernel.classifyPoint(hollow, { x: 0.8, y: 0, z: 3 }, 1e-3)).toBe("out");
+        });
+    });
+
     it("gives the points in the order of the shapes", () => {
         const box = kernel.makeBox(10, 10, 10);
         const ball = kernel.translate(kernel.makeSphere(2), 5, 5, 20);

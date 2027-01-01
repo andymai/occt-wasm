@@ -7,12 +7,15 @@
 // the faces. It only replaces a distance with that of two points on the shapes.
 
 #include "nearest_points.h"
+#include "point_in_solid.h"
 
 #include <BRepAdaptor_Surface.hxx>
 #include <BRepBndLib.hxx>
+#include <BRepClass3d_SolidClassifier.hxx>
 #include <BRepClass_FaceClassifier.hxx>
 #include <BRepExtrema_DistShapeShape.hxx>
 #include <BRepTools.hxx>
+#include <BRep_Builder.hxx>
 #include <BRep_Tool.hxx>
 #include <Bnd_Box.hxx>
 #include <GeomAbs_SurfaceType.hxx>
@@ -24,6 +27,7 @@
 #include <TopExp_Explorer.hxx>
 #include <TopTools_ShapeMapHasher.hxx>
 #include <TopoDS.hxx>
+#include <TopoDS_Compound.hxx>
 #include <TopoDS_Face.hxx>
 #include <gp_Pnt2d.hxx>
 #include <gp_Vec.hxx>
@@ -280,12 +284,61 @@ std::vector<FaceSamples> facesOf(const TopoDS_Shape& shape) {
     return samples;
 }
 
+// A point of one shape inside the other, where OCCT found one. Its claim can be
+// wrong, and then it did not look for another one.
+std::optional<gp_Pnt> innerPoint(const TopoDS_Shape& a, const TopoDS_Shape& b,
+                                 const BRepExtrema_DistShapeShape& found) {
+    NCollection_IndexedMap<TopoDS_Shape, TopTools_ShapeMapHasher> verticesOfB;
+    TopExp::MapShapes(b, TopAbs_VERTEX, verticesOfB);
+    const gp_Pnt claimed = found.PointOnShape1(1);
+    if (!isOutside(verticesOfB.Contains(found.SupportOnShape1(1)) ? a : b, claimed)) {
+        return claimed;
+    }
+    for (const auto& [solid, other] : {std::pair{a, b}, std::pair{b, a}}) {
+        if (solid.ShapeType() != TopAbs_SOLID && solid.ShapeType() != TopAbs_COMPSOLID) {
+            continue;
+        }
+        // Where the surfaces do not meet, one vertex decides for all that is connected to it.
+        for (const auto& [part, whole] :
+             {std::pair{TopAbs_SHELL, TopAbs_SHAPE}, std::pair{TopAbs_FACE, TopAbs_SHELL},
+              std::pair{TopAbs_EDGE, TopAbs_FACE}, std::pair{TopAbs_VERTEX, TopAbs_EDGE}}) {
+            for (TopExp_Explorer ex(other, part, whole); ex.More(); ex.Next()) {
+                const TopExp_Explorer vertex(ex.Current(), TopAbs_VERTEX);
+                if (!vertex.More()) {
+                    continue;
+                }
+                const gp_Pnt point = BRep_Tool::Pnt(TopoDS::Vertex(vertex.Current()));
+                const BRepClass3d_SolidClassifier classifier(solid, point, 1.0e-3);
+                if (classifier.State() == TopAbs_IN && !isOutside(solid, point)) {
+                    return point;
+                }
+            }
+        }
+    }
+    return std::nullopt;
+}
+
+// OCCT looks for a point inside a solid, but not inside a compound.
+TopoDS_Compound withoutInside(const TopoDS_Shape& shape) {
+    TopoDS_Compound compound;
+    BRep_Builder builder;
+    builder.MakeCompound(compound);
+    builder.Add(compound, shape);
+    return compound;
+}
+
 } // namespace
 
 std::optional<NearestPoints> nearestPoints(const TopoDS_Shape& a, const TopoDS_Shape& b) {
     BRepExtrema_DistShapeShape extrema(a, b);
     if (!extrema.IsDone() || extrema.NbSolution() == 0) {
         return std::nullopt;
+    }
+    if (extrema.InnerSolution()) {
+        if (const auto point = innerPoint(a, b, extrema)) {
+            return NearestPoints{0, *point, *point};
+        }
+        return nearestPoints(withoutInside(a), withoutInside(b));
     }
     NearestPoints best{extrema.Value(), extrema.PointOnShape1(1), extrema.PointOnShape2(1)};
     if (best.distance <= Precision::Confusion() || !TopExp_Explorer(a, TopAbs_FACE).More() ||

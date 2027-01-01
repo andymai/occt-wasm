@@ -3686,13 +3686,15 @@ return {m(1, 1), m(1, 2), m(1, 3),
         ctor_args: "",
         setup_code: "\
 const auto& shape = get(id);
+const gp_Pnt point(x, y, z);
 BRepClass3d_SolidClassifier classifier(shape);
-classifier.Perform(gp_Pnt(x, y, z), tolerance);
+classifier.Perform(point, tolerance);
 TopAbs_State state = classifier.State();
-return state == TopAbs_IN || state == TopAbs_ON;",
+return state == TopAbs_ON || (state == TopAbs_IN && !occtwasm::isOutside(shape, point));",
         includes: &[
             "BRepClass3d_SolidClassifier.hxx",
             "gp_Pnt.hxx",
+            "point_in_solid.h",
             "TopAbs_State.hxx",
         ],
         category: "query",
@@ -4189,11 +4191,12 @@ return state;",
         occt_class: "",
         ctor_args: "",
         setup_code: "\
+const gp_Pnt point(x, y, z);
 BRepClass3d_SolidClassifier classifier(get(id));
-classifier.Perform(gp_Pnt(x, y, z), tolerance);
+classifier.Perform(point, tolerance);
 switch (classifier.State()) {
 case TopAbs_IN:
-    return \"in\";
+    return occtwasm::isOutside(get(id), point) ? \"out\" : \"in\";
 case TopAbs_OUT:
     return \"out\";
 case TopAbs_ON:
@@ -4204,6 +4207,7 @@ default:
         includes: &[
             "BRepClass3d_SolidClassifier.hxx",
             "gp_Pnt.hxx",
+            "point_in_solid.h",
             "TopAbs_State.hxx",
         ],
         category: "query",
