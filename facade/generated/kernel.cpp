@@ -5026,10 +5026,9 @@ CurveData OcctKernel::curveOnSurfaceData(uint32_t edgeId, uint32_t faceId) {
         const TopoDS_Shape& sFace = get(faceId);
         if (sEdge.IsNull() || sEdge.ShapeType() != TopAbs_EDGE || sFace.IsNull() || sFace.ShapeType() != TopAbs_FACE)
             throw Standard_DomainError("expected (edge, face)");
-        TopoDS_Edge e = TopoDS::Edge(sEdge);
-        e.Orientation(TopAbs_FORWARD);
-        TopoDS_Face f = TopoDS::Face(sFace);
-        f.Orientation(TopAbs_FORWARD);
+        // A seam edge stores two pcurves, and its orientation on the face picks one.
+        const TopoDS_Edge& e = TopoDS::Edge(sEdge);
+        const TopoDS_Face& f = TopoDS::Face(sFace);
         Standard_Real first = 0.0, last = 0.0;
         bool isStored = false;
         Handle(Geom2d_Curve) c2 = BRep_Tool::CurveOnSurface(e, f, first, last, &isStored);

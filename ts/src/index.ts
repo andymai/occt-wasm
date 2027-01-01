@@ -2844,11 +2844,13 @@ export class OcctKernel {
      * parameters (`bezier`, `offset`, `other`) carries its B-spline form in
      * `bspline` when OCCT can convert it.
      *
-     * Only a pcurve stored with the edge on that face is returned; the
-     * orientations of both handles are ignored, so a reversed face handle
-     * gives the same data. Evaluating the returned curve at a parameter gives
-     * a 2D point `(u, v)` whose {@link pointOnSurface} value is the 3D point
-     * of the edge at that parameter.
+     * Only a pcurve stored with the edge on that face is returned. A seam edge
+     * has two, one on each side of the closed surface, and the orientation of
+     * the edge on the face picks one: {@link wireEdgesOnFace} gives both uses.
+     * For every other edge the orientations do not change the result.
+     * Evaluating the returned curve at a parameter gives a 2D point `(u, v)`
+     * whose {@link pointOnSurface} value is the 3D point of the edge at that
+     * parameter. A reversed edge runs from `last` to `first`.
      *
      * @param edge - Edge whose pcurve on `face` to read.
      * @param face - Face in whose parameter plane the pcurve is defined.

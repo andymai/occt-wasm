@@ -264,6 +264,30 @@ describe("curveOnSurfaceData", () => {
         expect(reversed).toEqual(forward);
     });
 
+    it("gives each use of a seam edge its own side, so the flat boundary closes", () => {
+        const shapes = [kernel.makeCylinder(5, 10), kernel.makeCone(5, 2, 8), kernel.makeSphere(3), kernel.makeTorus(8, 2)];
+        let seams = 0;
+        for (const shape of shapes) {
+            for (const solid of [shape, kernel.reverseShape(shape)]) {
+                for (const face of kernel.getSubShapes(solid, "face")) {
+                    const wire = kernel.getSubShapes(face, "wire")[0]!;
+                    const uses = kernel.wireEdgesOnFace(wire, face);
+                    seams += uses.length - kernel.getSubShapes(wire, "edge").length;
+                    const ends = uses.map((edge) => {
+                        const data = kernel.curveOnSurfaceData(edge, face);
+                        const range = [pcurvePoint(data, data.first), pcurvePoint(data, data.last)] as const;
+                        return kernel.shapeOrientation(edge) === "reversed" ? [range[1], range[0]] as const : range;
+                    });
+                    ends.forEach(([, end], i) => {
+                        const [start] = ends[(i + 1) % ends.length]!;
+                        expect(Math.hypot(end.u - start.u, end.v - start.v)).toBeLessThan(1e-9);
+                    });
+                }
+            }
+        }
+        expect(seams).toBe(10);
+    });
+
     it("rejects shapes that are not an edge or a face", () => {
         const box = kernel.makeBox(1, 1, 1);
         const face = kernel.getSubShapes(box, "face")[0]!;
