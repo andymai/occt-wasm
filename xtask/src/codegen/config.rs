@@ -3466,12 +3466,22 @@ if (sFace.IsNull() || sFace.ShapeType() != TopAbs_FACE)
     throw Standard_DomainError(\"faceId is not a face\");
 TopoDS_Wire w = TopoDS::Wire(sWire);
 TopoDS_Face f = TopoDS::Face(sFace);
-BatchScope result(*this, 64);
-for (BRepTools_WireExplorer ex(w, f); ex.More(); ex.Next()) result.add(ex.Current());
+size_t boundaryUses = 0;
+for (TopoDS_Iterator it(w); it.More(); it.Next()) {
+    const TopAbs_Orientation side = it.Value().Orientation();
+    if (side == TopAbs_FORWARD || side == TopAbs_REVERSED) ++boundaryUses;
+}
+BatchScope result(*this, boundaryUses);
+size_t walked = 0;
+for (BRepTools_WireExplorer ex(w, f); ex.More(); ex.Next(), ++walked) result.add(ex.Current());
+// The explorer stops without an error where it finds no next edge.
+if (walked != boundaryUses)
+    throw Standard_DomainError(\"the edges of the wire do not form one chain on the face\");
 return result.take();",
         includes: &[
-            "BRepTools_WireExplorer.hxx", "TopAbs.hxx", "TopoDS.hxx", "TopoDS_Shape.hxx",
-            "TopoDS_Wire.hxx", "TopoDS_Face.hxx", "TopoDS_Edge.hxx", "Standard_DomainError.hxx",
+            "BRepTools_WireExplorer.hxx", "TopAbs.hxx", "TopAbs_Orientation.hxx", "TopoDS.hxx",
+            "TopoDS_Iterator.hxx", "TopoDS_Shape.hxx", "TopoDS_Wire.hxx", "TopoDS_Face.hxx",
+            "TopoDS_Edge.hxx", "Standard_DomainError.hxx",
         ],
         category: "topology",
         return_type: ReturnType::VectorShapeIds,

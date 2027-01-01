@@ -1979,21 +1979,23 @@ export class OcctKernel {
      * `getSubShapes(face, "wire")` already has the face's orientation composed
      * into it, so its edge handles then carry the orientation the face's
      * boundary uses. To check membership against the wire's edges, compare with
-     * `getSubShapes(wire, "edge")`, which lists each distinct edge once.
+     * `getSubShapes(wire, "edge")`, which lists each distinct edge once. Edges
+     * that are internal or external to the wire are left out.
      *
      * @param wire - Wire whose edge uses to walk.
      * @param face - Face the wire bounds; used for boundary traversal order.
      * @returns New edge handles, one per edge use, owned by the caller.
-     * @throws OcctError if `wire` is not a wire or `face` is not a face.
+     * @throws OcctError if `wire` is not a wire, `face` is not a face, or the
+     *   edges do not form one chain on the face, for example because the wire
+     *   belongs to another face.
      * @example
      * ```ts
-     * const [face] = kernel.getSubShapes(box, "face");
-     * const [wire] = kernel.getSubShapes(face!, "wire");
-     * const uses = kernel.wireEdgesOnFace(wire!, face!);
-     * for (const edge of uses) {
+     * const wire = kernel.outerWire(face);
+     * for (const edge of kernel.wireEdgesOnFace(wire, face)) {
      *   console.log(kernel.shapeOrientation(edge), kernel.getLength(edge));
      *   kernel.release(edge);
      * }
+     * kernel.release(wire);
      * ```
      */
     wireEdgesOnFace(wire: ShapeHandle, face: ShapeHandle): ShapeHandle[] {

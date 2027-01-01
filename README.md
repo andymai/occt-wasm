@@ -496,19 +496,15 @@ A wire taken from `getSubShapes(face, "wire")` already carries the face's
 orientation, so its edge uses then have the orientation the face's boundary
 uses. `getSubShapes(wire, "edge")` lists each distinct edge once; match returned
 uses against it with `isSame`. Each returned handle is a new arena shape that
-you release.
+you release. A wire whose edges do not form one chain on the face throws.
 
-```typescript check kernel,box
-const [face] = kernel.getSubShapes(box, "face");
-if (face) {
-  const [wire] = kernel.getSubShapes(face, "wire");
-  if (wire) {
-    for (const edge of kernel.wireEdgesOnFace(wire, face)) {
-      console.log(kernel.shapeOrientation(edge), kernel.getLength(edge));
-      kernel.release(edge);
-    }
-  }
+```typescript check kernel,face
+const wire = kernel.outerWire(face);
+for (const edge of kernel.wireEdgesOnFace(wire, face)) {
+  console.log(kernel.shapeOrientation(edge), kernel.getLength(edge));
+  kernel.release(edge);
 }
+kernel.release(wire);
 ```
 
 ## Shape Tolerances

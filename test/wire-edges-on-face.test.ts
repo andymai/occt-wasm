@@ -5,7 +5,7 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach } from "vitest";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { OcctKernel, ShapeHandle, ShapeOrientation } from "../ts/src/index.js";
+import type { OcctKernel, ShapeHandle, ShapeOrientation, Vec3 } from "../ts/src/index.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -132,6 +132,42 @@ describe("wireEdgesOnFace", () => {
             expect(match).toBeDefined();
             expect(kernel.shapeOrientation(match!)).toBe(flip(kernel.shapeOrientation(edge)));
         }
+    });
+
+    it("starts each edge where the last one ends, unlike the order the wire stores", () => {
+        const ends = (edge: ShapeHandle): [Vec3, Vec3] => {
+            const { first, last } = kernel.curveParameters(edge);
+            const points: [Vec3, Vec3] = [kernel.curvePointAtParam(edge, first), kernel.curvePointAtParam(edge, last)];
+            return kernel.shapeOrientation(edge) === "reversed" ? [points[1], points[0]] : points;
+        };
+        const gaps = (edges: ShapeHandle[]): number => {
+            const spans = edges.map(ends);
+            return spans.filter(([, end], i) => {
+                const [start] = spans[(i + 1) % spans.length]!;
+                return Math.hypot(end.x - start.x, end.y - start.y, end.z - start.z) > 1e-6;
+            }).length;
+        };
+        const box = kernel.makeBox(10, 20, 30);
+        const solids = [box, kernel.fillet(box, kernel.getSubShapes(box, "edge"), 2)];
+        let storedGaps = 0;
+        for (const solid of solids) {
+            for (const face of kernel.getSubShapes(solid, "face")) {
+                if (kernel.surfaceType(face) === "sphere") continue;
+                const wire = kernel.outerWire(face);
+                expect(gaps(kernel.wireEdgesOnFace(wire, face))).toBe(0);
+                storedGaps += gaps(kernel.iterShapes(wire));
+            }
+        }
+        expect(storedGaps).toBeGreaterThan(0);
+    });
+
+    it("rejects a wire that the face does not bound, instead of a partial list", () => {
+        const side = (radius: number) => faceOfKind(kernel.makeCylinder(radius, 10), "cylinder");
+        const wire = kernel.outerWire(side(5));
+        const other = side(3);
+        const before = kernel.shapeCount;
+        expect(() => kernel.wireEdgesOnFace(wire, other)).toThrow(/do not form one chain on the face/);
+        expect(kernel.shapeCount).toBe(before);
     });
 
     it("rejects a shape that is not a wire or a face", () => {
