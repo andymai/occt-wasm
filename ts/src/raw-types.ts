@@ -335,6 +335,7 @@ export interface OcctRawKernel {
     makeNonPlanarFace(wireId: number): number;
     fillSurface(freeEdgeIds: EmbindVectorU32, supportedEdgeIds: EmbindVectorU32, supportFaceIds: EmbindVectorU32, supportOrders: EmbindVectorI32, guideEdgeIds: EmbindVectorU32, flatPoints: EmbindVectorF64, initFaceId: number, params: EmbindVectorF64): number;
     edgeOnSurface(faceId: number, flatPoints: EmbindVectorF64, tolerance: number, closed: boolean): number;
+    interpolateUVCurveOnSurface(faceId: number, uvFlat: EmbindVectorF64, paramsFlat: EmbindVectorF64, periodic: boolean, tolerance: number): number;
     addHolesInFace(faceId: number, holeWireIds: EmbindVectorU32): number;
     removeHolesFromFace(faceId: number, holeIndices: EmbindVectorI32): number;
     solidFromShell(shellId: number): number;

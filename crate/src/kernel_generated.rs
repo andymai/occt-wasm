@@ -225,6 +225,7 @@ pub(crate) struct GeneratedFuncs {
         u32,
     >,
     fn_edge_on_surface: TypedFunc<(u32, i32, i32, f64, i32), u32>,
+    fn_interpolate_uv_curve_on_surface: TypedFunc<(u32, i32, i32, i32, i32, i32, f64), u32>,
     fn_add_holes_in_face: TypedFunc<(u32, i32, i32), u32>,
     fn_remove_holes_from_face: TypedFunc<(u32, i32, i32), u32>,
     fn_solid_from_shell: TypedFunc<(u32,), u32>,
@@ -578,6 +579,8 @@ impl GeneratedFuncs {
                 .get_typed_func(&mut store, "occt_make_non_planar_face")?,
             fn_fill_surface: instance.get_typed_func(&mut store, "occt_fill_surface")?,
             fn_edge_on_surface: instance.get_typed_func(&mut store, "occt_edge_on_surface")?,
+            fn_interpolate_uv_curve_on_surface: instance
+                .get_typed_func(&mut store, "occt_interpolate_uv_curve_on_surface")?,
             fn_add_holes_in_face: instance.get_typed_func(&mut store, "occt_add_holes_in_face")?,
             fn_remove_holes_from_face: instance
                 .get_typed_func(&mut store, "occt_remove_holes_from_face")?,
@@ -3235,6 +3238,48 @@ impl crate::kernel::OcctKernel {
         self.check_error("edge_on_surface")?;
         if result == 0 {
             return Err(self.read_last_error("edge_on_surface"));
+        }
+        Ok(ShapeHandle(result))
+    }
+
+    pub fn interpolate_uv_curve_on_surface(
+        &mut self,
+        face_id: ShapeHandle,
+        uv_flat: &[f64],
+        params_flat: &[f64],
+        periodic: bool,
+        tolerance: f64,
+    ) -> OcctResult<ShapeHandle> {
+        let uv_flat_bytes: Vec<u8> = uv_flat.iter().flat_map(|v| v.to_le_bytes()).collect();
+        let uv_flat_ptr = self.write_bytes(&uv_flat_bytes)?;
+        let uv_flat_len = uv_flat.len() as u32;
+        let params_flat_bytes: Vec<u8> = params_flat.iter().flat_map(|v| v.to_le_bytes()).collect();
+        let params_flat_ptr = match self.write_bytes(&params_flat_bytes) {
+            Ok(ptr) => ptr,
+            Err(e) => {
+                let _ = self.free_bytes(uv_flat_ptr);
+                return Err(e);
+            }
+        };
+        let params_flat_len = params_flat.len() as u32;
+        let result = self.generated.fn_interpolate_uv_curve_on_surface.call(
+            &mut self.store,
+            (
+                face_id.0,
+                uv_flat_ptr as i32,
+                uv_flat_len as i32,
+                params_flat_ptr as i32,
+                params_flat_len as i32,
+                i32::from(periodic),
+                tolerance,
+            ),
+        );
+        self.free_bytes(uv_flat_ptr)?;
+        self.free_bytes(params_flat_ptr)?;
+        let result = result?;
+        self.check_error("interpolate_uv_curve_on_surface")?;
+        if result == 0 {
+            return Err(self.read_last_error("interpolate_uv_curve_on_surface"));
         }
         Ok(ShapeHandle(result))
     }

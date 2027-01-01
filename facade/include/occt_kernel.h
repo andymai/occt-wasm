@@ -790,6 +790,9 @@ class OcctKernel {
                          uint32_t initFaceId, std::vector<double> params);
     uint32_t edgeOnSurface(uint32_t faceId, std::vector<double> flatPoints, double tolerance,
                            bool closed);
+    uint32_t interpolateUVCurveOnSurface(uint32_t faceId, std::vector<double> uvFlat,
+                                         std::vector<double> paramsFlat, bool periodic,
+                                         double tolerance);
     uint32_t addHolesInFace(uint32_t faceId, std::vector<uint32_t> holeWireIds);
     uint32_t removeHolesFromFace(uint32_t faceId, std::vector<int> holeIndices);
     uint32_t solidFromShell(uint32_t shellId);

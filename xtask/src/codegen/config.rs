@@ -2779,6 +2779,70 @@ return store(edge);",
         category: "construction",
         return_type: ReturnType::ShapeId,
     },
+    // An edge lying on `face`'s surface through (u, v) points in the surface's
+    // parameter plane, interpolated by a 2D B-spline through the parameters
+    // (periodic joins the last point to the first). The 3D curve is built from
+    // the pcurve so the edge carries it on the face.
+    MethodSpec {
+        name: "interpolateUVCurveOnSurface",
+        kind: MethodKind::CustomBody,
+        params: &[
+            FacadeParam::ShapeId("faceId"),
+            FacadeParam::VectorDouble("uvFlat"),
+            FacadeParam::VectorDouble("paramsFlat"),
+            FacadeParam::Bool("periodic"),
+            FacadeParam::Double("tolerance"),
+        ],
+        occt_class: "",
+        ctor_args: "",
+        setup_code: "\
+const TopoDS_Shape& sFace = get(faceId);
+if (sFace.IsNull() || sFace.ShapeType() != TopAbs_FACE)
+    throw Standard_DomainError(\"expected face\");
+TopoDS_Face face = TopoDS::Face(sFace);
+if (uvFlat.size() < 4 || uvFlat.size() % 2 != 0)
+    throw Standard_ConstructionError(\"uvFlat must be n>=2 pairs\");
+const size_t n = uvFlat.size() / 2;
+if (n > 1000000 || paramsFlat.size() > 1000001)
+    throw Standard_DomainError(\"too many points (max 1000000)\");
+if (periodic ? (n < 3 || paramsFlat.size() != n + 1) : (paramsFlat.size() != n))
+    throw Standard_ConstructionError(\"params length mismatch or periodic n < 3\");
+if (!(tolerance > 0.0))
+    throw Standard_ConstructionError(\"tolerance must be positive\");
+Handle(Geom_Surface) surf = BRep_Tool::Surface(face);
+if (surf.IsNull())
+    throw Standard_ConstructionError(\"face has no surface\");
+Handle(NCollection_HArray1<gp_Pnt2d>) pts = new NCollection_HArray1<gp_Pnt2d>(1, static_cast<int>(n));
+for (size_t k = 0; k < n; ++k)
+    pts->SetValue(static_cast<int>(k) + 1, gp_Pnt2d(uvFlat[2*k], uvFlat[2*k+1]));
+Handle(NCollection_HArray1<Standard_Real>) par = new NCollection_HArray1<Standard_Real>(1, static_cast<int>(paramsFlat.size()));
+for (size_t k = 0; k < paramsFlat.size(); ++k)
+    par->SetValue(static_cast<int>(k) + 1, paramsFlat[k]);
+Handle(Geom2dAPI_Interpolate) interp = new Geom2dAPI_Interpolate(pts, par, periodic, tolerance);
+interp->Perform();
+if (!interp->IsDone())
+    throw Standard_ConstructionError(\"Geom2dAPI_Interpolate failed\");
+Handle(Geom2d_Curve) curve = interp->Curve();
+if (curve.IsNull())
+    throw Standard_ConstructionError(\"interpolate returned null curve\");
+BRepBuilderAPI_MakeEdge mk(curve, surf);
+if (!mk.IsDone())
+    throw Standard_ConstructionError(\"MakeEdge failed\");
+TopoDS_Edge edge = mk.Edge();
+if (!BRepLib::BuildCurves3d(edge, 1e-7, GeomAbs_C1, 14, 2000))
+    throw Standard_ConstructionError(\"BuildCurves3d failed\");
+return store(edge);",
+        includes: &[
+            "BRep_Tool.hxx", "BRepBuilderAPI_MakeEdge.hxx", "BRepLib.hxx", "Geom_Surface.hxx",
+            "Geom2d_Curve.hxx", "Geom2d_BSplineCurve.hxx", "Geom2dAPI_Interpolate.hxx",
+            "NCollection_HArray1.hxx", "gp_Pnt2d.hxx", "TopAbs.hxx", "TopoDS.hxx", "TopoDS_Shape.hxx",
+            "TopoDS_Edge.hxx", "TopoDS_Face.hxx", "GeomAbs_Shape.hxx",
+            "Standard_ConstructionError.hxx", "Standard_DomainError.hxx", "Standard_Failure.hxx",
+            "vector",
+        ],
+        category: "construction",
+        return_type: ReturnType::ShapeId,
+    },
     MethodSpec {
         name: "addHolesInFace",
         kind: MethodKind::CustomBody,
