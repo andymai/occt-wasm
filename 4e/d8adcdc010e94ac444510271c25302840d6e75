@@ -1,0 +1,52 @@
+crate/tests/integration.rs
+  s_adfa5711487af8::t_f381aa26fc2655 681-697
+  s_16e4c3aefa66e5::t_8412c14e99e87b 680
+README.md
+  s_adfa5711487af8::t_416ce6b8184a28 324
+xtask/src/codegen/config.rs
+  s_adfa5711487af8::t_e29c3a6473504e 6907,6912
+  s_16e4c3aefa66e5::t_18de23e3b2311b 6828-6829,6863-6864,6930,6935-6936
+ts/src/xcaf-document.ts
+  s_adfa5711487af8::t_e29c3a6473504e 173-181
+  s_adfa5711487af8::t_5bdbbb3eb498ae 182-184
+facade/include/occt_kernel.h
+  s_adfa5711487af8::t_e29c3a6473504e 50-51,57-58
+  s_adfa5711487af8::t_ce5b74ff366162 52-56
+  s_16e4c3aefa66e5::t_079ea52889b3d9 59-67,928-929
+test/xcaf-sole-member.test.ts
+  s_adfa5711487af8::t_f5d099956bcbf3 1-80,82-181,186,197-198,203-204,208-209
+  s_adfa5711487af8::t_1784fc3f6d23dd 81
+  s_adfa5711487af8::t_c80991bdb21bc5 182-185
+  s_adfa5711487af8::t_d50d95aafe9da2 187-189,194-196
+  s_adfa5711487af8::t_a307da4cd88a93 199-202
+  s_adfa5711487af8::t_5738894cd46551 205-207
+  s_adfa5711487af8::t_d427ffd563af02 210-212
+facade/generated/kernel.cpp
+  s_16e4c3aefa66e5::t_afe4d233f01e47 6450-6451,6473-6474,6503,6508,6526,6531-6532
+facade/src/kernel.cpp
+  s_16e4c3aefa66e5::t_fa4f867576f7fc 246-258,318-355
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4ed8adcdc010e94ac444510271c25302840d6e75",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    },
+    "s_adfa5711487af8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0054ddd3-2b7f-4c27-ac9c-e3ad27edf891",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
