@@ -1,0 +1,37 @@
+.release-please-manifest.json
+  s_7a36596305f54d::t_a2fa42fed1edd0 3
+Cargo.lock
+  s_7a36596305f54d::t_c1d304ebe9381f 793
+crate/CHANGELOG.md
+  s_7a36596305f54d::t_3f83d43060627c 3-9
+crate/Cargo.toml
+  s_7a36596305f54d::t_16b87c4de302b4 3
+crate/SOURCE.txt
+  s_7a36596305f54d::t_0af453a1bce4b5 8
+crate/src/lib.rs
+  s_16e4c3aefa66e5::t_11fc8038c7c308 50
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d7ea71ecb3e6852c00e78e98bd3df2144aff768b",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    },
+    "s_7a36596305f54d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "08756a42-5d0b-4570-b98d-469e1e225896",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
