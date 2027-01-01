@@ -1,0 +1,39 @@
+.github/workflows/ci.yml
+  s_43b19256ab0fd7::t_1991bb8b25df16 28
+.github/workflows/crate-test.yml
+  s_16e4c3aefa66e5::t_39d7224263ab97 38
+.github/workflows/osv-scan.yml
+  s_7a36596305f54d::t_486ca4b2975b80 31,45
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f0aee81191fd1ff9d80867be975c0cde0f0f099e",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    },
+    "s_43b19256ab0fd7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ab253e74-6d82-452f-ab47-6cdb23e00980",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    },
+    "s_7a36596305f54d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "08756a42-5d0b-4570-b98d-469e1e225896",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
