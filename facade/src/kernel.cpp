@@ -1,5 +1,6 @@
 #include "occt_kernel.h"
 #include "on_copies.h"
+#include "point_in_solid.h"
 
 #include <BOPAlgo_ArgumentAnalyzer.hxx>
 #include <BOPDS_Curve.hxx>
@@ -25,6 +26,7 @@
 #include <BRepBuilderAPI_NurbsConvert.hxx>
 #include <BRepBuilderAPI_TransitionMode.hxx>
 #include <BRepCheck_Analyzer.hxx>
+#include <BRepClass3d_SolidClassifier.hxx>
 #include <BRepExtrema_DistShapeShape.hxx>
 #include <BRepFilletAPI_MakeFillet.hxx>
 #include <BRepGProp.hxx>
@@ -1179,6 +1181,49 @@ bool pointsAgree(const SolidBoolean& boolean, double size) {
 }
 
 } // namespace
+
+bool occtwasm::isOutside(const TopoDS_Shape& solid, const gp_Pnt& point) {
+    if (solid.ShapeType() != TopAbs_SOLID) {
+        return false;
+    }
+    bool isFreeform = false;
+    for (TopExp_Explorer ex(solid, TopAbs_FACE); ex.More(); ex.Next()) {
+        const TopAbs_Orientation side = ex.Current().Orientation();
+        const GeomAbs_SurfaceType type =
+            BRepAdaptor_Surface(TopoDS::Face(ex.Current()), false).GetType();
+        // A face within the solid adds a hit, and the box of a tilted torus is too small for a ray.
+        if (side == TopAbs_INTERNAL || side == TopAbs_EXTERNAL || type == GeomAbs_Torus) {
+            return false;
+        }
+        isFreeform = isFreeform || type > GeomAbs_Torus;
+    }
+    if (!isFreeform) {
+        return false;
+    }
+    // A reversed solid holds all that is around it.
+    BRepClass3d_SolidClassifier around(solid);
+    around.PerformInfinitePoint(Precision::Confusion());
+    if (around.State() != TopAbs_OUT) {
+        return false;
+    }
+
+    Rays rays;
+    rays.add(solid);
+    const gp_Dir directions[] = {{0.36, 0.48, 0.8},     {-0.71, 0.31, 0.63}, {0.22, -0.87, 0.44},
+                                 {-0.43, -0.52, -0.74}, {0.81, 0.21, -0.55}, {-0.33, 0.67, -0.66},
+                                 {0.91, -0.37, 0.19}};
+    int margin = 0;
+    for (const gp_Dir& to : directions) {
+        try {
+            margin += rays.have(gp_Lin(point, to)) ? -1 : 1;
+        } catch (const Standard_Failure&) { // no answer from this ray
+        }
+        if (std::abs(margin) == 3) {
+            break;
+        }
+    }
+    return margin == 3;
+}
 
 bool losesCrossing(BOPDS_DS& intersection, const TopoDS_Shape& result) {
     NCollection_IndexedMap<TopoDS_Shape, TopTools_ShapeMapHasher> edges;

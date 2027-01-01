@@ -4189,11 +4189,12 @@ return state;",
         occt_class: "",
         ctor_args: "",
         setup_code: "\
+const gp_Pnt point(x, y, z);
 BRepClass3d_SolidClassifier classifier(get(id));
-classifier.Perform(gp_Pnt(x, y, z), tolerance);
+classifier.Perform(point, tolerance);
 switch (classifier.State()) {
 case TopAbs_IN:
-    return \"in\";
+    return occtwasm::isOutside(get(id), point) ? \"out\" : \"in\";
 case TopAbs_OUT:
     return \"out\";
 case TopAbs_ON:
@@ -4204,6 +4205,7 @@ default:
         includes: &[
             "BRepClass3d_SolidClassifier.hxx",
             "gp_Pnt.hxx",
+            "point_in_solid.h",
             "TopAbs_State.hxx",
         ],
         category: "query",
