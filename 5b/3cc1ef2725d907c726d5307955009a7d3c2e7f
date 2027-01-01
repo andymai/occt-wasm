@@ -1,0 +1,27 @@
+README.md
+  s_59becc539218a8::t_25b872071a08f4 462-463,465-469,471,483
+test/interpolate-uv-curve-on-surface.test.ts
+  s_59becc539218a8::t_f0cb1fb983a8e4 165-183
+ts/src/index.ts
+  s_59becc539218a8::t_ba4e37efb0059f 1422-1424,1435-1437,1473
+xtask/src/codegen/config.rs
+  s_59becc539218a8::t_826ecb277d37f5 2820-2826,2851
+facade/generated/kernel.cpp
+  s_59becc539218a8::t_b381187eadcc3f 3763-3769
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5b3cc1ef2725d907c726d5307955009a7d3c2e7f",
+  "prompts": {},
+  "sessions": {
+    "s_59becc539218a8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e538b4fe-a03c-41b0-b24f-60af092ea6fd",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
