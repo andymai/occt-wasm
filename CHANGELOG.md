@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.33.0](https://github.com/andymai/occt-wasm/compare/v5.32.1...v5.33.0) (2027-01-01)
+
+
+### Features
+
+* **facade:** add curve-on-surface, wire order, tolerance and degenerate edge methods ([#726](https://github.com/andymai/occt-wasm/issues/726)) ([2d2a482](https://github.com/andymai/occt-wasm/commit/2d2a4823ae3236f7851f15b7bb4cad347edd5abb))
+
 ## [5.32.1](https://github.com/andymai/occt-wasm/compare/v5.32.0...v5.32.1) (2027-01-01)
 
 
