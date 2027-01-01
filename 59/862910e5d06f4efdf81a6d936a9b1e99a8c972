@@ -1,0 +1,23 @@
+.release-please-manifest.json
+  s_7a36596305f54d::t_8ae4d3b87a776a 2
+CHANGELOG.md
+  s_7a36596305f54d::t_e1af33373971dd 3-10
+ts/package.json
+  s_7a36596305f54d::t_297d4fbf9606ff 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "59862910e5d06f4efdf81a6d936a9b1e99a8c972",
+  "prompts": {},
+  "sessions": {
+    "s_7a36596305f54d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "08756a42-5d0b-4570-b98d-469e1e225896",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
