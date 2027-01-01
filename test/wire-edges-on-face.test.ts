@@ -93,7 +93,8 @@ describe("wireEdgesOnFace", () => {
         const reversedFace = kernel.reverseShape(face);
         const wire = kernel.getSubShapes(face, "wire")[0]!;
 
-        const withFace = kernel.wireEdgesOnFace(wire, face).map((edge) => kernel.shapeOrientation(edge));
+        const withFaceEdges = kernel.wireEdgesOnFace(wire, face);
+        const withFace = withFaceEdges.map((edge) => kernel.shapeOrientation(edge));
         const withReversedFace = kernel
             .wireEdgesOnFace(wire, reversedFace)
             .map((edge) => kernel.shapeOrientation(edge));
@@ -104,12 +105,14 @@ describe("wireEdgesOnFace", () => {
         expect(withReversedFace).toEqual(withFace);
 
         const reversedWire = kernel.reverseShape(wire);
-        const withReversedWire = kernel
-            .wireEdgesOnFace(reversedWire, face)
-            .map((edge) => kernel.shapeOrientation(edge));
-        expect(withReversedWire.length).toBe(withFace.length);
-        for (let i = 0; i < withFace.length; i++) {
-            expect(withReversedWire[i]).toBe(flip(withFace[i]!));
+        const withReversedWireEdges = kernel.wireEdgesOnFace(reversedWire, face);
+        expect(withReversedWireEdges.length).toBe(withFaceEdges.length);
+        // Reversing the wire reverses the traversal cycle and can move the start
+        // edge, so compare orientation per edge rather than by position.
+        for (const edge of withFaceEdges) {
+            const match = withReversedWireEdges.find((candidate) => kernel.isSame(edge, candidate));
+            expect(match).toBeDefined();
+            expect(kernel.shapeOrientation(match!)).toBe(flip(kernel.shapeOrientation(edge)));
         }
     });
 
@@ -119,13 +122,15 @@ describe("wireEdgesOnFace", () => {
         const reversedFace = kernel.reverseShape(face);
         const forwardWire = kernel.getSubShapes(face, "wire")[0]!;
         const reversedWire = kernel.getSubShapes(reversedFace, "wire")[0]!;
-        const forward = kernel.wireEdgesOnFace(forwardWire, face).map((edge) => kernel.shapeOrientation(edge));
-        const reversed = kernel
-            .wireEdgesOnFace(reversedWire, reversedFace)
-            .map((edge) => kernel.shapeOrientation(edge));
-        expect(reversed.length).toBe(forward.length);
-        for (let i = 0; i < forward.length; i++) {
-            expect(reversed[i]).toBe(flip(forward[i]!));
+        const forwardEdges = kernel.wireEdgesOnFace(forwardWire, face);
+        const reversedEdges = kernel.wireEdgesOnFace(reversedWire, reversedFace);
+        expect(reversedEdges.length).toBe(forwardEdges.length);
+        // Reversing the wire reverses the traversal cycle and can move the start
+        // edge, so compare orientation per edge rather than by position.
+        for (const edge of forwardEdges) {
+            const match = reversedEdges.find((candidate) => kernel.isSame(edge, candidate));
+            expect(match).toBeDefined();
+            expect(kernel.shapeOrientation(match!)).toBe(flip(kernel.shapeOrientation(edge)));
         }
     });
 
