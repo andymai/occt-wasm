@@ -132,6 +132,7 @@
 #include <ShapeFix_Solid.hxx>
 #include <ShapeFix_Wire.hxx>
 #include <ShapeUpgrade_UnifySameDomain.hxx>
+#include <Standard_DomainError.hxx>
 #include <Standard_Failure.hxx>
 #include <Standard_Real.hxx>
 #include <StlAPI_Reader.hxx>
@@ -142,6 +143,7 @@
 #include <TDataStd_Name.hxx>
 #include <TDocStd_Application.hxx>
 #include <TDocStd_Document.hxx>
+#include <TopAbs.hxx>
 #include <TopAbs_Orientation.hxx>
 #include <TopAbs_ShapeEnum.hxx>
 #include <TopAbs_State.hxx>
@@ -4380,6 +4382,16 @@ std::vector<double> OcctKernel::getCenterOfMass(uint32_t id) {
         return {com.X(), com.Y(), com.Z()};
     } catch (const Standard_Failure& e) {
         throw std::runtime_error(failureMessage("getCenterOfMass", e));
+    }
+}
+
+bool OcctKernel::degeneratedShape(uint32_t id) {
+    try {
+        const TopoDS_Shape& s = get(id);
+        if (s.IsNull() || s.ShapeType() != TopAbs_EDGE) throw Standard_DomainError("expected edge");
+        return BRep_Tool::Degenerated(TopoDS::Edge(s));
+    } catch (const Standard_Failure& e) {
+        throw std::runtime_error(failureMessage("degeneratedShape", e));
     }
 }
 

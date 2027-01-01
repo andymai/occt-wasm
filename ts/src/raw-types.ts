@@ -427,6 +427,7 @@ export interface OcctRawKernel {
     getSurfaceArea(id: number): number;
     getLength(id: number): number;
     getCenterOfMass(id: number): EmbindVectorF64;
+    degeneratedShape(id: number): boolean;
     getInertia(id: number): EmbindVectorF64;
     containsPoint(id: number, x: number, y: number, z: number, tolerance: number): boolean;
     castRays(id: number, rays: EmbindVectorF64, tolerance: number): EmbindVectorF64;

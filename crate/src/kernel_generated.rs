@@ -276,6 +276,7 @@ pub(crate) struct GeneratedFuncs {
     fn_get_surface_area: TypedFunc<(u32,), f64>,
     fn_get_length: TypedFunc<(u32,), f64>,
     fn_get_center_of_mass: TypedFunc<(u32,), i32>,
+    fn_degenerated_shape: TypedFunc<(u32,), i32>,
     fn_get_inertia: TypedFunc<(u32,), i32>,
     fn_contains_point: TypedFunc<(u32, f64, f64, f64, f64), i32>,
     fn_cast_rays: TypedFunc<(u32, i32, i32, f64), i32>,
@@ -615,6 +616,7 @@ impl GeneratedFuncs {
             fn_get_length: instance.get_typed_func(&mut store, "occt_get_length")?,
             fn_get_center_of_mass: instance
                 .get_typed_func(&mut store, "occt_get_center_of_mass")?,
+            fn_degenerated_shape: instance.get_typed_func(&mut store, "occt_degenerated_shape")?,
             fn_get_inertia: instance.get_typed_func(&mut store, "occt_get_inertia")?,
             fn_contains_point: instance.get_typed_func(&mut store, "occt_contains_point")?,
             fn_cast_rays: instance.get_typed_func(&mut store, "occt_cast_rays")?,
@@ -3860,6 +3862,17 @@ impl crate::kernel::OcctKernel {
             return Err(self.read_last_error("get_center_of_mass"));
         }
         self.read_vec_f64_result()
+    }
+
+    pub fn degenerated_shape(&mut self, id: ShapeHandle) -> OcctResult<bool> {
+        let result = self
+            .generated
+            .fn_degenerated_shape
+            .call(&mut self.store, (id.0,))?;
+        if result < 0 {
+            return Err(self.read_last_error("degenerated_shape"));
+        }
+        Ok(result != 0)
     }
 
     pub fn get_inertia(&mut self, id: ShapeHandle) -> OcctResult<Vec<f64>> {

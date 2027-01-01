@@ -411,6 +411,22 @@ import { OcctKernel } from "occt-wasm";
 const kernel = await OcctKernel.init();
 ```
 
+## Degenerate Edges
+
+`degeneratedShape(shape)` reports whether OCCT flags an edge as degenerate: its
+3D curve collapses to a point, as on the pole edges of a sphere or the apex of
+a cone. It reads the flag stored on the edge (`BRep_Tool::Degenerated`) instead
+of measuring the geometry. Only edges carry this flag; any other shape type is
+rejected.
+
+```typescript check kernel,shape
+for (const edge of kernel.getSubShapes(shape, "edge")) {
+  if (kernel.degeneratedShape(edge)) {
+    console.log("degenerate edge", kernel.shapeOrientation(edge));
+  }
+}
+```
+
 ## API Reference
 
 To generate the full docs locally, run `cd ts && npm run docs` (TypeDoc output).
@@ -426,7 +442,7 @@ To generate the full docs locally, run `cd ts && npm run docs` (TypeDoc output).
 | **Topology**     | Shape type queries, type predicates, sub-shape extraction, sub-shape positions and ancestors, adjacency, hash codes |
 | **Tessellation** | Triangle meshes (absolute or relative deflection), wireframe polylines (curve-sampled or mesh-aligned), per-face and per-edge groups named by hash and position, batched meshing |
 | **I/O**          | STEP (choice of length unit and AP203/AP214/AP242 protocol), STL (ASCII + binary), BREP (text + binary) import/export |
-| **Query**        | Bounding box, volume, surface area, length, center of mass, inertia tensor, point-in-solid, curvature          |
+| **Query**        | Bounding box, volume, surface area, length, center of mass, inertia tensor, point-in-solid, curvature, degenerate edge flag |
 | **Surfaces**     | Type, exact parameters, normal, UV bounds, point classification, B-spline construction                         |
 | **Curves**       | Type, exact parameters, point/tangent eval, parameters, NURBS data, interpolation (incl. clamped tangents), approximation (degree range, smoothing), project point |
 | **Projection**   | Hidden line removal (HLR), multiview SVG render (Front/Top/Right/Iso)                                          |

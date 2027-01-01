@@ -297,6 +297,7 @@ EMSCRIPTEN_BINDINGS(occt_wasm) {
         .function("getSurfaceArea", &OcctKernel::getSurfaceArea)
         .function("getLength", &OcctKernel::getLength)
         .function("getCenterOfMass", &OcctKernel::getCenterOfMass)
+        .function("degeneratedShape", &OcctKernel::degeneratedShape)
         .function("getInertia", &OcctKernel::getInertia)
         .function("containsPoint", &OcctKernel::containsPoint)
         .function("castRays", &OcctKernel::castRays)

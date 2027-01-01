@@ -883,6 +883,7 @@ class OcctKernel {
     double getSurfaceArea(uint32_t id);
     double getLength(uint32_t id);
     std::vector<double> getCenterOfMass(uint32_t id);
+    bool degeneratedShape(uint32_t id);
     std::vector<double> getSurfaceCenterOfMass(uint32_t faceId);
     std::vector<double> getLinearCenterOfMass(uint32_t id);
     std::vector<double> surfaceCurvature(uint32_t faceId, double u, double v);
