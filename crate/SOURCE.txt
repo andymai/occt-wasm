@@ -7,7 +7,7 @@ Technology software.
 occt-wasm:   https://github.com/andymai/occt-wasm
 Release tag: crate-v8.12.0  # x-release-please-version
 OCCT:        https://github.com/andymai/OCCT
-OCCT commit: f0cc1171d8e00a507556be67f6be6d8ab2f74169
+OCCT commit: 637c8d3b185f7b5330f5885cd66f60ecf124ba85
 
 The release tag pins that OCCT commit as its `occt` submodule.
 
