@@ -1,0 +1,19 @@
+.github/workflows/bench-noise.yml
+  s_abe24e0cd2b5f1::t_614e342b8ba006 22,25
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b69a475b22b85109c6ef5b75eeeb7f9556f54821",
+  "prompts": {},
+  "sessions": {
+    "s_abe24e0cd2b5f1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0fde48e8-30aa-4576-aaa2-04768ec81072",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
