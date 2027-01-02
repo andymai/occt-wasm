@@ -1,5 +1,13 @@
 # Changelog
 
+## [8.12.1](https://github.com/andymai/occt-wasm/compare/crate-v8.12.0...crate-v8.12.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* **occt:** give equal corners equal patches when a fillet is wider than the corner radius ([#732](https://github.com/andymai/occt-wasm/issues/732)) ([7483aa9](https://github.com/andymai/occt-wasm/commit/7483aa9fbab272a24846f7386feabf39ed6a84ac))
+* **occt:** keep the vertex where the rims of two holes touch ([#735](https://github.com/andymai/occt-wasm/issues/735)) ([4f8e404](https://github.com/andymai/occt-wasm/commit/4f8e404d7dfa3a80b348c8afc4c13a5f08370907))
+
 ## [8.12.0](https://github.com/andymai/occt-wasm/compare/crate-v8.11.1...crate-v8.12.0) (2027-01-01)
 
 
