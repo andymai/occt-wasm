@@ -27,6 +27,8 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           submodules: recursive
+          # On a pull request, HEAD is the merge commit, and the benchmarks need its first parent.
+          fetch-depth: 2
 
       # The image bakes the OCCT sources its libs came from. Compare the inputs of
       # the library build only: the baked tree also holds build directories.
@@ -89,12 +91,47 @@ jobs:
             echo "::endgroup::"
           done
 
+      # The image holds the libraries of one OCCT commit, so a base with another
+      # commit cannot be built here. The benchmarks then use the stored baseline.
+      - name: Build the base branch for the benchmarks
+        if: ${{ !inputs.release }}
+        shell: bash
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          if [ "$(git rev-parse HEAD^1:occt)" != "$(git rev-parse HEAD:occt)" ]; then
+            echo "::notice::The occt submodule changed, so the benchmarks use benchmarks/baseline.json."
+            exit 0
+          fi
+          git worktree add --detach "$RUNNER_TEMP/base" HEAD^1
+          ln -s "$GITHUB_WORKSPACE/occt/build" "$RUNNER_TEMP/base/occt/build"
+          ln -s "$GITHUB_WORKSPACE/3rdparty" "$RUNNER_TEMP/base/3rdparty"
+          cd "$RUNNER_TEMP/base"
+          CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target" cargo xtask build
+          mv dist "$GITHUB_WORKSPACE/dist-base"
+
       - name: Run benchmarks & check for regressions
         if: ${{ !inputs.release }}
         shell: bash
         run: |
-          npx vitest run test/bench.test.ts
-          node scripts/bench-check.js
+          mkdir benchmarks/rounds
+          cp -r dist dist-head
+          sides="head"
+          if [ -d dist-base ]; then sides="base head"; fi
+          for round in 1 2 3 4 5; do
+            for side in $sides; do
+              # The base branch may lack a method that a new benchmark calls. bench-check.js
+              # fails when the base has no result for a benchmark of its own baseline.json.
+              BENCH_DIST_DIR="dist-$side" BENCH_RESULTS_PATH="benchmarks/rounds/$side-$round.json" \
+                npx vitest run test/bench.test.ts || [ "$side" = base ]
+            done
+          done
+          files() { printf "%s:" benchmarks/rounds/"$1"-*.json | sed 's/:$//'; }
+          if [ -d dist-base ]; then
+            export BENCH_BASELINE_PATH="$(files base)"
+            export BENCH_BASE_REQUIRED_PATH="$RUNNER_TEMP/base/benchmarks/baseline.json"
+          fi
+          BENCH_RESULTS_PATH="$(files head)" BENCH_REQUIRED_PATH=benchmarks/baseline.json \
+            node scripts/bench-check.js
 
       # Refreshing benchmarks/baseline.json requires numbers measured on runner
       # hardware, so the results have to leave the runner. Uploaded even when the
@@ -104,7 +141,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: benchmark-results
-          path: benchmarks/last-run.json
+          path: benchmarks/rounds/
           retention-days: 7
 
       - name: Upload build artifact

@@ -17,9 +17,12 @@ let Module: any;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 let kernel: any;
 
+const DIST_DIR = resolve(process.env["BENCH_DIST_DIR"] ?? resolve(__dirname, "../dist"));
+const RESULTS_PATH = process.env["BENCH_RESULTS_PATH"] ?? resolve(__dirname, "../benchmarks/last-run.json");
+
 beforeAll(async () => {
-    const wasmPath = resolve(__dirname, "../dist/occt-wasm.wasm");
-    const jsPath = resolve(__dirname, "../dist/occt-wasm.js");
+    const wasmPath = resolve(DIST_DIR, "occt-wasm.wasm");
+    const jsPath = resolve(DIST_DIR, "occt-wasm.js");
     const createOcctWasm = (await import(jsPath)).default;
     Module = await createOcctWasm({
         locateFile: (path: string) => {
@@ -47,12 +50,9 @@ afterAll(() => {
     // scripts/bench-check.js then rejects via its missing-benchmark check.
     const medians = Object.fromEntries(ALL_RESULTS.map((r) => [r.name, r.median]));
     try {
-        writeFileSync(
-            resolve(__dirname, "../benchmarks/last-run.json"),
-            JSON.stringify(medians, null, 2) + "\n"
-        );
+        writeFileSync(RESULTS_PATH, JSON.stringify(medians, null, 2) + "\n");
     } catch (err) {
-        console.error("bench.test.ts: failed to write benchmarks/last-run.json:", err);
+        console.error(`bench.test.ts: failed to write ${RESULTS_PATH}:`, err);
     }
 });
 
