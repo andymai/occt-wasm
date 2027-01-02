@@ -1,0 +1,21 @@
+.github/workflows/bench-noise.yml
+  s_f09af1145b2deb::t_501f470919f332 1-64
+slow.patch
+  s_f09af1145b2deb::t_3d038ad9885d51 1-30
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "122c1fd09b0ea3c0c9d6eb081937d227c65c234f",
+  "prompts": {},
+  "sessions": {
+    "s_f09af1145b2deb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c1375484-d592-4d3d-bac8-a0a90764d0a9",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
