@@ -120,7 +120,7 @@ jobs:
           for round in 1 2 3 4 5; do
             for side in $sides; do
               # The base branch may lack a method that a new benchmark calls. bench-check.js
-              # fails when the base has no result for a benchmark of baseline.json.
+              # fails when the base has no result for a benchmark of its own baseline.json.
               BENCH_DIST_DIR="dist-$side" BENCH_RESULTS_PATH="benchmarks/rounds/$side-$round.json" \
                 npx vitest run test/bench.test.ts || [ "$side" = base ]
             done
@@ -128,6 +128,7 @@ jobs:
           files() { printf "%s:" benchmarks/rounds/"$1"-*.json | sed 's/:$//'; }
           if [ -d dist-base ]; then
             export BENCH_BASELINE_PATH="$(files base)"
+            export BENCH_BASE_REQUIRED_PATH="$RUNNER_TEMP/base/benchmarks/baseline.json"
           fi
           BENCH_RESULTS_PATH="$(files head)" BENCH_REQUIRED_PATH=benchmarks/baseline.json \
             node scripts/bench-check.js

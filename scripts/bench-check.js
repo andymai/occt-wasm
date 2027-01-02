@@ -66,9 +66,11 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const STORED_BASELINE_PATH = resolve(__dirname, '../benchmarks/baseline.json');
 const BASELINE_PATHS = (process.env.BENCH_BASELINE_PATH ?? STORED_BASELINE_PATH).split(':');
 const RESULTS_PATHS = (process.env.BENCH_RESULTS_PATH ?? resolve(__dirname, '../benchmarks/last-run.json')).split(':');
-// Names every benchmark that has to be in the results. A measured baseline cannot:
-// it runs the same bench.test.ts, so a removed benchmark is absent from both sides.
+// The stored baselines of the head and of the base branch. They name the benchmarks that
+// must have a result. A measured baseline cannot do that: it runs the same bench.test.ts,
+// so a removed benchmark is absent from both sides.
 const REQUIRED_PATH = process.env.BENCH_REQUIRED_PATH;
+const BASE_REQUIRED_PATH = process.env.BENCH_BASE_REQUIRED_PATH;
 const THRESHOLD = 0.15; // 15% relative regression threshold
 // Ignore regressions smaller than this in absolute terms. Sub-millisecond
 // benchmarks swing ~0.5ms run to run from timer and scheduling jitter alone
@@ -83,11 +85,15 @@ const MIN_SHARED_FOR_NORMALIZATION = 5;
 
 const readJson = (path) => JSON.parse(readFileSync(path, 'utf-8'));
 
-/** The fastest round of each benchmark. One that is absent from a round is left out. */
-function fastestOf(paths) {
-    const rounds = paths.map(readJson);
-    const names = Object.keys(rounds[0]).filter((name) => rounds.every((round) => name in round));
-    return Object.fromEntries(names.map((name) => [name, Math.min(...rounds.map((round) => round[name]))]));
+const namesIn = (path) => (path ? Object.keys(readJson(path)) : []);
+
+/** The fastest round of each benchmark, from the rounds that have it. */
+function fastestOf(rounds) {
+    const fastest = {};
+    for (const [name, ms] of rounds.flatMap(Object.entries)) {
+        fastest[name] = Math.min(ms, fastest[name] ?? Infinity);
+    }
+    return fastest;
 }
 
 // A baseline that the caller measured has to be there, or a failed run of it would pass the gate.
@@ -101,7 +107,8 @@ if (absent.length > 0) {
     process.exit(1);
 }
 
-const results = fastestOf(RESULTS_PATHS);
+const resultRounds = RESULTS_PATHS.map(readJson);
+const results = fastestOf(resultRounds);
 const hasBaseline = BASELINE_PATHS.some((path) => existsSync(path));
 
 // With no baseline there is nothing to gate against — note and exit cleanly.
@@ -131,17 +138,22 @@ if (!hasBaseline) {
     process.exit(0);
 }
 
-const baseline = fastestOf(BASELINE_PATHS);
+const baseline = fastestOf(BASELINE_PATHS.map(readJson));
 
 // Every benchmark in the baseline must appear in the results. A missing one
 // means the run was empty or partial, so the regression gate never actually ran
 // for it — fail loudly (on stderr, like the missing-file error) instead of
 // passing silently.
-const required = new Set([...Object.keys(baseline), ...Object.keys(REQUIRED_PATH ? readJson(REQUIRED_PATH) : {})]);
-const missing = [...required].filter((name) => !(name in results && name in baseline));
+// A lost round of the base only costs a sample, so one result there is sufficient, and a
+// benchmark that the base branch does not know yet needs none.
+const required = new Set([...Object.keys(results), ...Object.keys(baseline), ...namesIn(REQUIRED_PATH)]);
+const knownToBase = new Set(namesIn(BASE_REQUIRED_PATH));
+const missing = [...required].filter(
+    (name) => !resultRounds.every((round) => name in round) || (knownToBase.has(name) && !(name in baseline)),
+);
 if (missing.length > 0) {
     console.error(`\nERROR: ${missing.length} baseline benchmark(s) missing from results:`);
-    for (const name of missing) console.error(`  - ${name}${name in results ? ' (baseline run)' : ''}`);
+    for (const name of missing) console.error(`  - ${name}${name in baseline ? '' : ' (no baseline run has it)'}`);
     console.error('The benchmark run was empty or partial; the regression gate cannot run. Failing.');
     process.exit(1);
 }

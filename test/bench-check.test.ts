@@ -45,7 +45,7 @@ type Rounds = Record<string, number> | Record<string, number>[];
 function check(
     results: Rounds,
     baseline: Rounds = BASELINE,
-    required?: Record<string, number>
+    required?: { head: Record<string, number>; base: Record<string, number> }
 ): { status: number; stdout: string } {
     const write = (name: string, rounds: Rounds) =>
         [rounds].flat().map((round, index) => {
@@ -59,7 +59,10 @@ function check(
             ...process.env,
             BENCH_BASELINE_PATH: write("baseline", baseline),
             BENCH_RESULTS_PATH: write("results", results),
-            ...(required && { BENCH_REQUIRED_PATH: write("required", required) }),
+            ...(required && {
+                BENCH_REQUIRED_PATH: write("required", required.head),
+                BENCH_BASE_REQUIRED_PATH: write("base-required", required.base),
+            }),
         },
     });
     return { status: proc.status ?? -1, stdout: proc.stdout + proc.stderr };
@@ -181,10 +184,22 @@ describe("bench-check", () => {
         expect(slow.stdout).toContain("1 benchmark(s) regressed");
     });
 
-    it("fails when one round lacks a benchmark", () => {
+    it("fails when one round of the results lacks a benchmark, also a new one", () => {
+        const withNew = { ...scale(1), "brand new ×1": 9 };
+        for (const rounds of [[withNew, scale(1)], [scale(1), withNew]]) {
+            const { status, stdout } = check(rounds);
+            expect(status).toBe(1);
+            expect(stdout).toContain("brand new ×1");
+        }
+    });
+
+    it("accepts a baseline round that lacks a benchmark, and fails when all of them do", () => {
         const partial = scale(1);
         delete partial["fuse ×10"];
-        const { status, stdout } = check([scale(1), partial]);
+        const required = { head: BASELINE, base: BASELINE };
+        expect(check(scale(1), [partial, scale(1)], required).status).toBe(0);
+
+        const { status, stdout } = check(scale(1), [partial, partial], required);
         expect(status).toBe(1);
         expect(stdout).toContain("fuse ×10");
     });
@@ -201,7 +216,8 @@ describe("bench-check", () => {
     });
 
     it("accepts a new benchmark that the base branch cannot run", () => {
-        const { status, stdout } = check({ ...scale(1), "brand new ×1": 9 }, BASELINE, BASELINE);
+        const withNew = { ...scale(1), "brand new ×1": 9 };
+        const { status, stdout } = check(withNew, BASELINE, { head: withNew, base: BASELINE });
         expect(status).toBe(0);
         expect(stdout).toContain("brand new ×1: NEW (no baseline)");
     });
@@ -209,7 +225,7 @@ describe("bench-check", () => {
     it("fails when a required benchmark is absent from both sides", () => {
         const fewer = scale(1);
         delete fewer["fuse ×10"];
-        const { status, stdout } = check(fewer, fewer, BASELINE);
+        const { status, stdout } = check(fewer, fewer, { head: BASELINE, base: BASELINE });
         expect(status).toBe(1);
         expect(stdout).toContain("fuse ×10");
     });
