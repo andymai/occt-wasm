@@ -40,20 +40,26 @@ let dir: string;
 const scale = (factor: number): Record<string, number> =>
     Object.fromEntries(Object.entries(BASELINE).map(([name, ms]) => [name, ms * factor]));
 
+type Rounds = Record<string, number> | Record<string, number>[];
+
 function check(
-    results: Record<string, number>,
-    baseline: Record<string, number> = BASELINE
+    results: Rounds,
+    baseline: Rounds = BASELINE,
+    required?: Record<string, number>
 ): { status: number; stdout: string } {
-    const baselinePath = join(dir, "baseline.json");
-    const resultsPath = join(dir, "last-run.json");
-    writeFileSync(baselinePath, JSON.stringify(baseline));
-    writeFileSync(resultsPath, JSON.stringify(results));
+    const write = (name: string, rounds: Rounds) =>
+        [rounds].flat().map((round, index) => {
+            const path = join(dir, `${name}-${index}.json`);
+            writeFileSync(path, JSON.stringify(round));
+            return path;
+        }).join(":");
     const proc = spawnSync("node", [SCRIPT], {
         encoding: "utf8",
         env: {
             ...process.env,
-            BENCH_BASELINE_PATH: baselinePath,
-            BENCH_RESULTS_PATH: resultsPath,
+            BENCH_BASELINE_PATH: write("baseline", baseline),
+            BENCH_RESULTS_PATH: write("results", results),
+            ...(required && { BENCH_REQUIRED_PATH: write("required", required) }),
         },
     });
     return { status: proc.status ?? -1, stdout: proc.stdout + proc.stderr };
@@ -161,6 +167,51 @@ describe("bench-check", () => {
         const { status, stdout } = check(results);
         expect(status).toBe(0);
         expect(stdout).toContain("brand new benchmark: NEW (no baseline)");
+    });
+
+    it("takes the fastest round of each benchmark on both sides", () => {
+        const slowed = { ...scale(1.2), "booleanPipeline ×3": BASELINE["booleanPipeline ×3"]! * 2 };
+        const fast = check([slowed, scale(1)], [scale(1), scale(1.4)]);
+        expect(fast.status).toBe(0);
+
+        const regressed = { ...scale(1), "booleanPipeline ×3": BASELINE["booleanPipeline ×3"]! * 1.2 };
+        const slow = check([slowed, regressed], [scale(1), scale(1.4)]);
+        expect(slow.status).toBe(1);
+        expect(slow.stdout).toContain("REGRESSION: booleanPipeline ×3");
+        expect(slow.stdout).toContain("1 benchmark(s) regressed");
+    });
+
+    it("fails when one round lacks a benchmark", () => {
+        const partial = scale(1);
+        delete partial["fuse ×10"];
+        const { status, stdout } = check([scale(1), partial]);
+        expect(status).toBe(1);
+        expect(stdout).toContain("fuse ×10");
+    });
+
+    it("fails when the measured baseline was not written", () => {
+        const resultsPath = join(dir, "only-results.json");
+        writeFileSync(resultsPath, JSON.stringify(scale(1)));
+        const proc = spawnSync("node", [SCRIPT], {
+            encoding: "utf8",
+            env: { ...process.env, BENCH_BASELINE_PATH: join(dir, "absent.json"), BENCH_RESULTS_PATH: resultsPath },
+        });
+        expect(proc.status).toBe(1);
+        expect(proc.stderr).toContain("absent.json");
+    });
+
+    it("accepts a new benchmark that the base branch cannot run", () => {
+        const { status, stdout } = check({ ...scale(1), "brand new ×1": 9 }, BASELINE, BASELINE);
+        expect(status).toBe(0);
+        expect(stdout).toContain("brand new ×1: NEW (no baseline)");
+    });
+
+    it("fails when a required benchmark is absent from both sides", () => {
+        const fewer = scale(1);
+        delete fewer["fuse ×10"];
+        const { status, stdout } = check(fewer, fewer, BASELINE);
+        expect(status).toBe(1);
+        expect(stdout).toContain("fuse ×10");
     });
 
     it("skips normalization when too few benchmarks are shared to trust the median", () => {

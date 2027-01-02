@@ -8,6 +8,18 @@
  * noise); the raw-slower guard drops normalization artifacts, where a run that was
  * faster than baseline gets inflated past baseline (see the regression loop).
  *
+ * CI measures the baseline too: it builds the base branch and runs the benchmarks on
+ * both builds in turns, on one runner. benchmarks/baseline.json cannot do that job,
+ * because the relative cost of the benchmarks depends on the CPU. Unchanged code gave
+ * booleanPipeline a normalized 1.02x of its stored value on slow runners and 1.14x on
+ * fast ones, so the 15% limit failed unchanged code on one and missed a 20% slowdown
+ * on the other. The stored file is the baseline only when the occt submodule changes,
+ * since the builder image holds the libraries of one OCCT commit.
+ *
+ * Both paths accept several files, one per round, separated by ":". The fastest
+ * round of each benchmark counts: another job on the host makes a round slower, and
+ * never faster.
+ *
  * Results are normalized by a runner speed factor before that comparison. Back
  * to back CI runs of identical code differ by 23-42% per benchmark on shared
  * ubuntu-latest runners, and the difference is uniform: a slow runner is slow on
@@ -38,7 +50,7 @@
  *   npx vitest run test/bench.test.ts && node scripts/bench-check.js
  *   node scripts/bench-check.js --update-baseline   # after a run
  *
- * --update-baseline writes that run's raw medians. Normalization means the
+ * --update-baseline writes the raw medians of the results. Normalization means the
  * absolute level no longer has to match runner hardware, only the relative cost
  * between benchmarks does, so a local run can seed a baseline. Reconcile a few
  * CI runs (the benchmark-results artifact) before committing one: booleanPipeline
@@ -51,10 +63,12 @@ import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-// Overridable so test/bench-check.test.ts can drive the gate against fixtures
-// without clobbering the committed baseline.
-const BASELINE_PATH = process.env.BENCH_BASELINE_PATH ?? resolve(__dirname, '../benchmarks/baseline.json');
-const RESULTS_PATH = process.env.BENCH_RESULTS_PATH ?? resolve(__dirname, '../benchmarks/last-run.json');
+const STORED_BASELINE_PATH = resolve(__dirname, '../benchmarks/baseline.json');
+const BASELINE_PATHS = (process.env.BENCH_BASELINE_PATH ?? STORED_BASELINE_PATH).split(':');
+const RESULTS_PATHS = (process.env.BENCH_RESULTS_PATH ?? resolve(__dirname, '../benchmarks/last-run.json')).split(':');
+// Names every benchmark that has to be in the results. A measured baseline cannot:
+// it runs the same bench.test.ts, so a removed benchmark is absent from both sides.
+const REQUIRED_PATH = process.env.BENCH_REQUIRED_PATH;
 const THRESHOLD = 0.15; // 15% relative regression threshold
 // Ignore regressions smaller than this in absolute terms. Sub-millisecond
 // benchmarks swing ~0.5ms run to run from timer and scheduling jitter alone
@@ -67,21 +81,34 @@ const MIN_ABSOLUTE_MS = 1.0;
 // regression, so normalization is skipped rather than trusted.
 const MIN_SHARED_FOR_NORMALIZATION = 5;
 
-if (!existsSync(RESULTS_PATH)) {
+const readJson = (path) => JSON.parse(readFileSync(path, 'utf-8'));
+
+/** The fastest round of each benchmark. One that is absent from a round is left out. */
+function fastestOf(paths) {
+    const rounds = paths.map(readJson);
+    const names = Object.keys(rounds[0]).filter((name) => rounds.every((round) => name in round));
+    return Object.fromEntries(names.map((name) => [name, Math.min(...rounds.map((round) => round[name]))]));
+}
+
+// A baseline that the caller measured has to be there, or a failed run of it would pass the gate.
+const measured = [...RESULTS_PATHS, ...(process.env.BENCH_BASELINE_PATH ? BASELINE_PATHS : [])];
+const absent = measured.filter((path) => !existsSync(path));
+if (absent.length > 0) {
     console.error(
-        `No benchmark results at ${RESULTS_PATH}.\n` +
+        `No benchmark results at ${absent.join(', ')}.\n` +
         'Run `npx vitest run test/bench.test.ts` first (it writes that file).'
     );
     process.exit(1);
 }
 
-const results = JSON.parse(readFileSync(RESULTS_PATH, 'utf-8'));
+const results = fastestOf(RESULTS_PATHS);
+const hasBaseline = BASELINE_PATHS.some((path) => existsSync(path));
 
 // With no baseline there is nothing to gate against — note and exit cleanly.
 // With a baseline, empty/partial results are a FAILURE, not a pass: it usually
 // means the suite didn't fully run (a crash or filter), and the missing-benchmark
 // check below turns that into a hard failure.
-if (Object.keys(results).length === 0 && !existsSync(BASELINE_PATH)) {
+if (Object.keys(results).length === 0 && !hasBaseline) {
     console.log('No benchmark results recorded (and no baseline to check).');
     process.exit(0);
 }
@@ -93,27 +120,28 @@ for (const [name, median] of Object.entries(results)) {
 
 // Update baseline mode
 if (process.argv.includes('--update-baseline')) {
-    writeFileSync(BASELINE_PATH, JSON.stringify(results, null, 2) + '\n');
-    console.log(`\nBaseline updated at ${BASELINE_PATH}`);
+    writeFileSync(STORED_BASELINE_PATH, JSON.stringify(results, null, 2) + '\n');
+    console.log(`\nBaseline updated at ${STORED_BASELINE_PATH}`);
     process.exit(0);
 }
 
 // Compare against baseline
-if (!existsSync(BASELINE_PATH)) {
+if (!hasBaseline) {
     console.log('\nNo baseline found. Run with --update-baseline to create one.');
     process.exit(0);
 }
 
-const baseline = JSON.parse(readFileSync(BASELINE_PATH, 'utf-8'));
+const baseline = fastestOf(BASELINE_PATHS);
 
 // Every benchmark in the baseline must appear in the results. A missing one
 // means the run was empty or partial, so the regression gate never actually ran
 // for it — fail loudly (on stderr, like the missing-file error) instead of
 // passing silently.
-const missing = Object.keys(baseline).filter((name) => !(name in results));
+const required = new Set([...Object.keys(baseline), ...Object.keys(REQUIRED_PATH ? readJson(REQUIRED_PATH) : {})]);
+const missing = [...required].filter((name) => !(name in results && name in baseline));
 if (missing.length > 0) {
     console.error(`\nERROR: ${missing.length} baseline benchmark(s) missing from results:`);
-    for (const name of missing) console.error(`  - ${name}`);
+    for (const name of missing) console.error(`  - ${name}${name in results ? ' (baseline run)' : ''}`);
     console.error('The benchmark run was empty or partial; the regression gate cannot run. Failing.');
     process.exit(1);
 }
