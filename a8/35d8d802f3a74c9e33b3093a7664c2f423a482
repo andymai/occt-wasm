@@ -1,0 +1,27 @@
+.github/workflows/build-wasm.yml
+  s_abe24e0cd2b5f1::t_2cb5b6f99718c1 30-31,94-111,116-133,143
+.gitignore
+  s_abe24e0cd2b5f1::t_ce97dd39d79ac3 39
+CLAUDE.md
+  s_abe24e0cd2b5f1::t_4c435ec576433b 28
+scripts/bench-check.js
+  s_abe24e0cd2b5f1::t_413c3dc618211d 11-22,53,66-71,84-96,98,104-105,111,123-124,129,134,140-141,144
+test/bench-check.test.ts
+  s_abe24e0cd2b5f1::t_5ea1bf3d5009b6 43-44,46-48,50-55,60-62,172-216
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a835d8d802f3a74c9e33b3093a7664c2f423a482",
+  "prompts": {},
+  "sessions": {
+    "s_abe24e0cd2b5f1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0fde48e8-30aa-4576-aaa2-04768ec81072",
+        "model": "unknown"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
